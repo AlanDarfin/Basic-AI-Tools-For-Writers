@@ -364,9 +364,13 @@ body.is-mobile :where(.writer-v11-studio-modal,.writer-v102-spaces-modal,
 @media(max-width:720px){
  body.is-mobile :is(.writer-v11-studio-modal,.writer-v102-spaces-modal) .modal-content{
   max-height:85vh;
-  max-height:min(85dvh,calc(100dvh - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--basic-ui-space-4,16px)));
   overflow-y:auto;
   overscroll-behavior-y:contain;
+ }
+ @supports (height:1dvh){
+  body.is-mobile :is(.writer-v11-studio-modal,.writer-v102-spaces-modal) .modal-content{
+   max-height:min(85dvh,calc(100dvh - env(safe-area-inset-bottom,0px) - env(safe-area-inset-top,0px) - var(--basic-ui-space-4,16px)));
+  }
  }
  body.is-mobile :where(.writer-v11-studio-actions,.writer-v11-chapter-actions,
   .writer-v95-timeline-toolbar,.writer-v102-spaces-manager) :is(button,select){

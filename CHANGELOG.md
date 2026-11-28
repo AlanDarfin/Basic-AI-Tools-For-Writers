@@ -1,5 +1,14 @@
 # Changelog — Basic
 
+## 16.0.1 — Build reproduzível e compatibilidade CSS
+
+- Reconstrução independente dos arquivos distribuídos, incluindo o índice de configurações.
+- CI remove os artefatos antes de compilar e compara os resultados com os arquivos versionados.
+- Removido `text-justify:auto`; fallbacks de cor e altura separados por `@supports`; seletor Soundscapes usa sua classe existente.
+- Mantidos o recuo de parágrafos e o Pandoc opcional, com esclarecimentos em SECURITY.md.
+
+[Notas completas em português e inglês](docs/releases/16.0.1.md)
+
 ## 16.0.0 — Modernização do CSS e JavaScript
 
 - 124 módulos JavaScript e 53 módulos CSS organizados por domínio, preservando ordem e IDs.

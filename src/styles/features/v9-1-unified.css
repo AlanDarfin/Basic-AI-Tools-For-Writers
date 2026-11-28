@@ -251,7 +251,7 @@
  background:#111;
  overflow:hidden;
 }
-.writer-v91-mini-video webview,
+.writer-v91-mini-video .writer-v91-mini-webview,
 .writer-v91-mini-video iframe{
  display:flex;
  position:absolute;

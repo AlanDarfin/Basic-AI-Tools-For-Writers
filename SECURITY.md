@@ -10,6 +10,12 @@ Pandoc remains part of the main plugin and is **disabled by default**. On deskto
 
 Community scanners can continue to report **Direct Filesystem Access** and **Shell Execution** because they detect Node APIs, even though the plugin does not invoke a system shell. These APIs are not hidden or obfuscated.
 
+## Vault enumeration, clipboard and browser session state
+
+Vault-wide enumeration is used for local file pickers, search, dashboard statistics and project indexes; enumeration itself does not transmit file paths or file contents. Clipboard access is used by explicit copy/paste actions and editor paste events. Basic reads Obsidian's existing `language` preference from local storage as a compatibility fallback; it does not write that preference. Session storage keeps temporary startup and hot-reload state (including view references/paths) within the current browser session, not manuscripts or credentials; persistent plugin preferences use Obsidian plugin data. These operations may continue to appear as recommendations in community scanners.
+
+**Português:** a enumeração atende busca, índices e seletores locais; a área de transferência é usada em ações de copiar/colar. O Basic consulta o idioma do Obsidian no armazenamento local e usa estado temporário de sessão para inicialização e recarga. As preferências persistentes do plugin usam a API de dados do Obsidian.
+
 ## Optional online tools / Ferramentas online opcionais
 
 AI, translation, grammar, online dictionaries and neural text-to-speech may transmit text you deliberately submit to their configured providers. Review each provider's privacy policy before sending sensitive manuscripts. Local notes and snapshots stay in your vault unless shared through a configured feature. User-invoked copy/paste tools may access the system clipboard.

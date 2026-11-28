@@ -360,7 +360,7 @@ function build(){
   add(id,{titlePt:'Ativado',titleEn:'Enabled'});
   if(range)for(const item of extract(model,range))add(id,item);
  }
- const source=fs.readFileSync(path.join(root,'main.js'),'utf8');
+ const source=fs.readFileSync(path.join(root,'scripts/templates/legacy-runtime-suffix.js.in'),'utf8');
  const settingStart=source.indexOf('class DictionarySettings extends'),settingEnd=source.indexOf('module.exports=class AlansOfflineDictionary',settingStart);
  if(settingStart<0||settingEnd<0)throw Error('Missing native settings source');
  const main=tokenize(source.slice(settingStart,settingEnd));

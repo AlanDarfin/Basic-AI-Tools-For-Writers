@@ -353,7 +353,11 @@
 }
 .writer-v95-timeline.is-narrative-timeline.is-theme-classic.is-body-2 .writer-v95-timeline-head > .writer-v95-timeline-date{
  color:var(--basic-ui-text,var(--text-normal));
- color:color-mix(in srgb,var(--writer-v95-event-accent,var(--writer-v95-accent)) 35%,var(--basic-ui-text,var(--text-normal)));
+}
+@supports (color:color-mix(in srgb,black,white)){
+ .writer-v95-timeline.is-narrative-timeline.is-theme-classic.is-body-2 .writer-v95-timeline-head > .writer-v95-timeline-date{
+  color:color-mix(in srgb,var(--writer-v95-event-accent,var(--writer-v95-accent)) 35%,var(--basic-ui-text,var(--text-normal)));
+ }
 }
 .writer-v95-timeline.is-narrative-timeline.is-theme-classic.is-body-3 .writer-v95-timeline-event-body{
  border:1px solid var(--basic-ui-border,var(--background-modifier-border));

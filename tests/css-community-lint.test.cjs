@@ -23,3 +23,13 @@ test('release metadata is synchronized without v prefix',()=>{
  assert.equal(p.version,m.version);
  assert.equal(v[m.version],m.minAppVersion);
 });
+
+test('community review CSS compatibility preserves supported fallbacks',()=>{
+ assert.ok(!css.includes('text-justify:'));
+ assert.ok(!css.includes('.writer-v91-mini-video webview'));
+ assert.ok(css.includes('.writer-v91-mini-video .writer-v91-mini-webview'));
+ assert.ok(main.includes("web.className='writer-v91-mini-webview'"));
+ assert.ok(css.includes('@supports (color:color-mix('));
+ assert.ok(css.includes('@supports (height:1dvh)'));
+ assert.ok(css.includes('text-indent:5%;text-align:justify;hyphens:auto'));
+});

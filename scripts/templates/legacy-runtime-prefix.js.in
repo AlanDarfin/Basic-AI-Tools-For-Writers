@@ -1,0 +1,106 @@
+'use strict';
+const {Plugin, ItemView, PluginSettingTab, Setting, Notice, MarkdownRenderer, MarkdownView, TFile, TFolder, getLanguage, setIcon, Modal, FuzzySuggestModal, EditorSuggest, Menu, requestUrl, parseYaml, stringifyYaml} = require('obsidian');
+const VIEW = 'offline-dictionary-view';
+// BASIC PROJECTS SOURCE
+const {StateField,StateEffect}=require('@codemirror/state');
+const {Decoration,EditorView,ViewPlugin}=require('@codemirror/view');
+const setReviewMarks=StateEffect.define();
+const removeReviewMark=StateEffect.define();
+const reviewMarkField=StateField.define({
+ create(){return Decoration.none;},
+ update(value,tr){
+  if(tr.docChanged){
+   const edits=[];
+   tr.changes.iterChangedRanges((from,to)=>edits.push({from,to}));
+   value=value.update({filter:(from,to)=>!edits.some(edit=>edit.from<to&&edit.to>from)}).map(tr.changes);
+  }
+  for(const effect of tr.effects)if(effect.is(setReviewMarks)){
+   const marks=effect.value||[];
+   value=Decoration.set(marks.filter(m=>m.from>=0&&m.to<=tr.state.doc.length&&m.to>m.from).map(m=>Decoration.mark({class:'writer-cm-review-mark writer-lt-'+(m.severity||'minor'),attributes:{title:m.message||'LanguageTool','data-review-from':String(m.from),'data-review-to':String(m.to)}}).range(m.from,m.to)),true);
+  }
+  else if(effect.is(removeReviewMark)){
+   const {from,to}=effect.value;
+   value=value.update({filter:(_from,_to,mark)=>{
+    const attributes=mark.spec.attributes;
+    return attributes['data-review-from']!==String(from)||attributes['data-review-to']!==String(to);
+   }});
+  }
+  return value;
+ },
+ provide:f=>EditorView.decorations.from(f)
+});
+// Decoration ranges move with the document. Their attributes retain the ID
+// of the original LanguageTool finding, never the new editor offsets.
+function writerMappedReviewMark(cm,position,requested){
+ const marks=cm.state.field(reviewMarkField,false);
+ let result=null;
+ if(!marks)return result;
+ const from=requested?0:position,to=requested?cm.state.doc.length:position;
+ marks.between(from,to,(start,end,mark)=>{
+  const attr=mark.spec.attributes;
+  const originalFrom=Number(attr['data-review-from']),originalTo=Number(attr['data-review-to']);
+  if(requested?(originalFrom===requested.from&&originalTo===requested.to):(position>=start&&position<=end)){
+   result={from:originalFrom,to:originalTo,position:start};
+   return false;
+  }
+ });
+ return result;
+}
+function writerGrammarSeverity(match){
+ const category=String(match?.rule?.category?.id||'').toUpperCase();
+ const rule=String(match?.rule?.id||'').toUpperCase();
+ if(category==='TYPOS'||/SPELLING|ORTHOGRAPHY/.test(rule))return 'major';
+ if(['STYLE','REDUNDANCY','COLLOQUIALISMS','SYNONYMS'].includes(category))return 'style';
+ return 'minor';
+}
+function writerReviewWord(source,match){
+ const from=match?.offset,length=match?.length;
+ if(!Number.isInteger(from)||!Number.isInteger(length)||length<1||length>64)return '';
+ const word=String(source||'').slice(from,from+length).trim().normalize('NFC');
+ return /^[\p{L}][\p{L}\p{M}'’\-]{0,63}$/u.test(word)?word:'';
+}
+function writerReviewIsAcceptedWord(settings,source,match){
+ const word=writerReviewWord(source,match);
+ if(!word)return false;
+ const key=word.toLocaleLowerCase();
+ return (Array.isArray(settings?.reviewCustomWords)?settings.reviewCustomWords:[])
+  .some(value=>typeof value==='string'&&value.normalize('NFC').toLocaleLowerCase()===key);
+}
+function prepareGrammarText(text){
+ return writerMaskMarkdown(text);
+}
+function reviewParagraph(source,start,end){
+ const breaks=/\r?\n[ \t]*\r?\n/g;
+ let from=0,to=source.length,m;
+ while((m=breaks.exec(source))!==null){
+   if(m.index+ m[0].length<=start)from=m.index+m[0].length;
+   else if(m.index>=end){to=m.index;break;}
+ }
+ const paragraph=source.slice(from,to).trim();
+ return paragraph||source.slice(Math.max(0,start-80),Math.min(source.length,end+80)).trim();
+}
+function plainReviewParagraph(source,start,end){
+ const paragraph=reviewParagraph(source,start,end);
+ return paragraph
+  .replace(/\[\[([^\]|]+\|)?([^\]]+)\]\]/g,(_,alias,name)=>name)
+  .replace(/!\[([^\]]*)\]\([^)]*\)/g,'')
+  .replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
+  .replace(/(\*\*|__|~~|==|\`)/g,'')
+  .replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm,'')
+  .trim();
+}
+function meaningfulGrammarMatch(source,match){
+ const offset=match.offset,length=match.length;
+ if(!Number.isInteger(offset)||!Number.isInteger(length)||offset<0||length<=0||offset+length>source.length)return false;
+ const rule=String(match.rule?.id||'').toUpperCase();
+ const category=String(match.rule?.category?.id||'').toUpperCase();
+ const text=source.slice(offset,offset+length);
+ if(/WHITESPACE|SPACE|TYPOGRAPHY|PUNCTUATION/.test(rule)&&/^\s+$/.test(text))return false;
+ if(/WHITESPACE_RULE|COMMA_PARENTHESIS_WHITESPACE|DOUBLE_PUNCTUATION/.test(rule))return false;
+ if(category==='TYPOGRAPHY'&&/^\s+$/.test(text))return false;
+ return true;
+}
+
+const msg=(pt,en)=>getLocale()==='pt'?pt:en;
+const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true};
+const normalize = (s, accents=true) => (accents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') : s).toLocaleLowerCase().trim();

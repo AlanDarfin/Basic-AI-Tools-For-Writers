@@ -35,6 +35,22 @@ test('Database index remains bounded and CSV escapes spreadsheet formulas',()=>{
  assert.equal(rows.length,1);assert.equal(rows[0].file.path,'B.md');
  assert.ok(db.writerV107DbCsv([{data:{file:'=SUM(A1:A2)'}}],['file']).includes("'=SUM"));
 });
+test('database visits only the first eligible files before metadata filtering and display sorting',()=>{
+ const pathReads=[],metadataReads=[];
+ const files=Array.from({length:200},(_,index)=>({index,basename:'Note '+index,
+  get path(){pathReads.push(index);return (index%2?'Books/':'Book/')+index+'.md';}
+ }));
+ const app={vault:{getMarkdownFiles:()=>files},metadataCache:{getFileCache:file=>{
+  metadataReads.push(file.index);
+  return {frontmatter:{show:file.index>=32?'yes':'no',score:48-file.index}};
+ }}};
+ const plugin={app,settings:{v107Db:{maxFiles:25.9}}};
+ const spec=db.writerV107DbSpec('folder: /Book/\nfilter: show = yes\nsort: score\nlimit: 5');
+ const rows=db.writerV107DbRows(plugin,spec);
+ assert.deepEqual([...new Set(pathReads)],Array.from({length:49},(_,i)=>i));
+ assert.deepEqual(metadataReads,Array.from({length:25},(_,i)=>i*2));
+ assert.deepEqual(Array.from(rows,row=>row.file.index),[48,46,44,42,40]);
+});
 test('database rollups resolve spaced wiki-links and skip empty or boolean numeric values',()=>{
  const notes=new Map(['Index','A','B','C','D'].map(basename=>[basename,
   Object.assign(new TFile(),{path:'Vault/'+basename+'.md',basename})]));

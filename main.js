@@ -16909,37 +16909,52 @@ function writerV9SpaceTags(file,cache){
  return normalized;
 }
 function writerV9SpaceItems(plugin,space){
+ const {mode,folder,property,sort}=space;
+ if(mode==='folder'&&!folder)return [];
+ const included=space.includePaths||[],hidden=space.hiddenPaths||[],pins=space.pinnedPaths||[];
+ const curated=mode==='curated';
+ const pinned=pins.length?new Set():null;
+ const manualRanks=sort==='manual'&&included.length?new Map():null;
+ const needsPath=curated||folder||hidden.length||pinned||manualRanks;
+ const tag=mode!=='folder'&&space.tag?space.tag.toLocaleLowerCase():'';
+ const nestedTag=tag+'/';
+ const needsMetadata=mode!=='folder'&&(tag||property);
+ const propertyTerm=needsMetadata&&property&&space.value?space.value.toLocaleLowerCase():'';
+ const matchesPath=(path,rule)=>path===rule||path.startsWith(rule.replace(/\/$/,'')+'/');
  const files=plugin.app.vault.getMarkdownFiles?.()||[];
  const cache=plugin.app.metadataCache;
  return files.filter(file=>{
-  if(space.mode==='curated'&&!(space.includePaths||[]).some(path=>file.path===path||file.path.startsWith(path.replace(/\/$/,'')+'/')))return false;
-  if(space.folder&&!(file.path===space.folder||file.path.startsWith(space.folder+'/')))return false;
-  if((space.hiddenPaths||[]).some(path=>file.path===path||file.path.startsWith(path.replace(/\/$/,'')+'/')))return false;
-  if(space.mode==='folder')return Boolean(space.folder);
-  const data=cache.getFileCache?.(file)||{};
-  if(space.tag&&!writerV9SpaceTags(file,data).some(tag=>tag===space.tag.toLocaleLowerCase()||tag.startsWith(space.tag.toLocaleLowerCase()+'/')))return false;
-  if(space.property){
-   const value=data.frontmatter?.[space.property];
-   if(value===undefined||value===null)return false;
-   if(space.value&&!String(value).toLocaleLowerCase().includes(space.value.toLocaleLowerCase()))return false;
+  const path=needsPath?file.path:'';
+  if(folder&&!(path===folder||path.startsWith(folder+'/')))return false;
+  if(hidden.some(rule=>matchesPath(path,rule)))return false;
+  const curatedRank=curated?included.findIndex(rule=>matchesPath(path,rule)):-1;
+  if(curated&&curatedRank<0)return false;
+  if(needsMetadata){
+   const data=cache.getFileCache?.(file)||{};
+   if(tag&&!writerV9SpaceTags(file,data).some(actual=>actual===tag||actual.startsWith(nestedTag)))return false;
+   if(property){
+    const value=data.frontmatter?.[property];
+    if(value===undefined||value===null)return false;
+    if(propertyTerm&&!String(value).toLocaleLowerCase().includes(propertyTerm))return false;
+   }
+  }
+  if(pinned&&pins.some(rule=>matchesPath(path,rule)))pinned.add(file);
+  if(manualRanks){
+   const rank=curated?curatedRank:included.findIndex(rule=>matchesPath(path,rule));
+   if(rank>=0)manualRanks.set(file,rank);
   }
   return true;
  }).sort((a,b)=>{
-  const pin=(file)=>(space.pinnedPaths||[]).some(p=>p===file.path||file.path.startsWith(p.replace(/\/$/,'')+'/'));
-  const pinA=pin(a),pinB=pin(b);
-  if(Boolean(pinA)!==Boolean(pinB))return pinA?-1:1;
-  if(space.sort==='manual'){
-   const order=space.includePaths||[];
-   const rank=file=>{
-    const n=order.findIndex(path=>file.path===path||file.path.startsWith(path.replace(/\/$/,'')+'/'));
-    return n<0?Number.MAX_SAFE_INTEGER:n;
-   };
-   const ar=rank(a),br=rank(b);
-   if(ar!==br)return ar-br;
-   return a.basename.localeCompare(b.basename,undefined,{numeric:true});
+  if(pinned){
+   const pinA=pinned.has(a),pinB=pinned.has(b);
+   if(pinA!==pinB)return pinA?-1:1;
   }
-  if(space.sort==='name')return a.basename.localeCompare(b.basename,undefined,{numeric:true});
-  if(space.sort==='oldest')return (a.stat?.mtime||0)-(b.stat?.mtime||0);
+  if(manualRanks){
+   const difference=(manualRanks.get(a)??Number.MAX_SAFE_INTEGER)-(manualRanks.get(b)??Number.MAX_SAFE_INTEGER);
+   if(difference)return difference;
+  }
+  if(sort==='manual'||sort==='name')return a.basename.localeCompare(b.basename,undefined,{numeric:true});
+  if(sort==='oldest')return (a.stat?.mtime||0)-(b.stat?.mtime||0);
   return (b.stat?.mtime||0)-(a.stat?.mtime||0);
  }).slice(0,WRITER_V9_SPACE_MAX);
 }
@@ -27104,8 +27119,14 @@ function writerV107DbCalculate(plugin,file,data,spec){
  for(const rollup of spec.rollups)data[rollup.name]=writerV107DbRollup(plugin,file,data,rollup);
 }
 function writerV107DbRows(plugin,spec){
- const max=writerV107DbConfig(plugin.settings).maxFiles;
- const files=plugin.app.vault.getMarkdownFiles().filter(f=>!spec.folder||f.path.startsWith(spec.folder+'/')).slice(0,max);
+ const max=Math.floor(writerV107DbConfig(plugin.settings).maxFiles);
+ const folderPrefix=spec.folder?spec.folder+'/':'';
+ const files=[];
+ for(const file of plugin.app.vault.getMarkdownFiles()){
+  if(folderPrefix&&!file.path.startsWith(folderPrefix))continue;
+  files.push(file);
+  if(files.length===max)break;
+ }
  const rows=[];
  for(const file of files){
   const data=writerV107DbMetadata(plugin,file);

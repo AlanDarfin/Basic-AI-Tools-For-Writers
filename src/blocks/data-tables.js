@@ -82,8 +82,14 @@ function writerV107DbCalculate(plugin,file,data,spec){
  for(const rollup of spec.rollups)data[rollup.name]=writerV107DbRollup(plugin,file,data,rollup);
 }
 function writerV107DbRows(plugin,spec){
- const max=writerV107DbConfig(plugin.settings).maxFiles;
- const files=plugin.app.vault.getMarkdownFiles().filter(f=>!spec.folder||f.path.startsWith(spec.folder+'/')).slice(0,max);
+ const max=Math.floor(writerV107DbConfig(plugin.settings).maxFiles);
+ const folderPrefix=spec.folder?spec.folder+'/':'';
+ const files=[];
+ for(const file of plugin.app.vault.getMarkdownFiles()){
+  if(folderPrefix&&!file.path.startsWith(folderPrefix))continue;
+  files.push(file);
+  if(files.length===max)break;
+ }
  const rows=[];
  for(const file of files){
   const data=writerV107DbMetadata(plugin,file);

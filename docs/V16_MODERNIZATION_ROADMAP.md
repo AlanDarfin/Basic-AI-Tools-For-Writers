@@ -296,3 +296,10 @@ Phase 6 next deliverable: a reproducible read-only module/declaration/lifecycle 
 
 - Stop inspecting calendar folder children after the first 900 Markdown files instead of allocating an unbounded intermediate list. Preserve file order, sequential reads and the existing limit. Virtual Content refresh uses a single set of live leaves for membership checks and reads the current editor mode once per render. Project metadata reuses each cover path while populating the dropdown, preserving missing selections and sorting.
 - Add two focused regression fixtures for bounded calendar enumeration and missing-cover behavior. No persistent cache, settings format, CSS or dependency changes. Full CI and real-device profiling remain pending.
+
+### Phase 11.9 — bounded Markdown databases and Spaces filtering
+
+- CI #1413 passed Phase 11.8 (`4fb2e36`). Markdown databases stop inspecting paths when the configured number of eligible files is collected. The limit still applies before frontmatter filtering, calculations, and display sorting. A 200-file test inspects 49 paths and reads the same 25 candidate metadata entries.
+- Spaces skip filter metadata reads for path-only collections and pinned-folder mode. Tag and property filters still read fresh metadata for eligible paths. Curated selection, pinning, and manual sorting reuse path lookups within each invocation and preserve the first matching include path and numeric name tie-breaks.
+- Three focused regressions cover candidate bounds, fresh nested tag and property filtering, and pinned/manual ordering. Register `v16-project-performance.test.cjs` so CI also runs the 12 scenarios from earlier Phase 11 checkpoints.
+- The changes use no persistent cache. Device profiling and Timeline CSS coordination remain open.

@@ -216,19 +216,21 @@ function writerGrammarLocalWindow(source,start,end,limit=10000){
  // Use sentence boundaries only when their punctuation has an unambiguous
  // whitespace + uppercase successor; otherwise retain the whole paragraph.
  const split=/[.!?…][)"'”’]*\s+(?=[\p{Lu}\p{N}“"'])/gu;
- const boundaries=[from];let m;
+ let previous=from,hasBoundary=false,chosen=false,m;
+ const fits=(a,b)=>a<=pos&&b>=finish&&b>a&&b-a<=max;
  split.lastIndex=from;
  while((m=split.exec(text))!==null&&m.index<to){
   const boundary=split.lastIndex;
-  if(boundary>from&&boundary<to)boundaries.push(boundary);
- }
- boundaries.push(to);
- for(let i=1;i<boundaries.length;i++){
-  const a=boundaries[i-1],b=boundaries[i];
-  if(a<=pos&&b>=finish&&b>a&&b-a<=max){
-   if(boundaries.length>2){from=a;to=b;kind='sentence';}
-   break;
+  if(boundary<=from||boundary>=to)continue;
+  hasBoundary=true;
+  if(fits(previous,boundary)){
+   from=previous;to=boundary;kind='sentence';chosen=true;break;
   }
+  previous=boundary;
+  if(previous>pos)break;
+ }
+ if(!chosen&&hasBoundary&&fits(previous,to)){
+  from=previous;kind='sentence';
  }
  if(to-from>max){
   // Extremely long paragraphs: still never transmit a full manuscript.
@@ -240,17 +242,19 @@ function writerGrammarLocalWindow(source,start,end,limit=10000){
  return {from,to,text:text.slice(from,to),kind};
 }
 function writerGrammarLocalScopes(before,after,start,oldEnd,newEnd,preferParagraph=false){
- const oldSentence=writerGrammarLocalWindow(before,start,oldEnd);
- const newSentence=writerGrammarLocalWindow(after,start,newEnd);
- const delta=after.length-before.length;
- // If the edit changes a sentence separator, recheck the encompassing
- // paragraph so no adjacent sentence keeps an invalid cached result.
- if(!preferParagraph&&oldSentence.kind==='sentence'&&newSentence.kind==='sentence'&&
-    oldSentence.from===newSentence.from&&oldSentence.to+delta===newSentence.to)
-  return {old:oldSentence,next:newSentence};
+ // Automatic checks prefer paragraphs; do not compute unused sentence windows.
+ if(!preferParagraph){
+  const oldSentence=writerGrammarLocalWindow(before,start,oldEnd);
+  const newSentence=writerGrammarLocalWindow(after,start,newEnd);
+  const delta=after.length-before.length;
+  // A changed sentence boundary requires the encompassing paragraph.
+  if(oldSentence.kind==='sentence'&&newSentence.kind==='sentence'&&
+     oldSentence.from===newSentence.from&&oldSentence.to+delta===newSentence.to)
+   return {old:oldSentence,next:newSentence};
+ }
  const fallback=(text,finish)=>{
   const startBounds=writerGrammarParagraphBounds(text,start);
-  const endBounds=writerGrammarParagraphBounds(text,finish);
+  const endBounds=finish>=start&&finish<=startBounds.to?startBounds:writerGrammarParagraphBounds(text,finish);
   const from=startBounds.from,to=Math.max(startBounds.to,endBounds.to);
   if(to-from<=16000)return {from,to,text:text.slice(from,to),kind:'paragraph'};
   return writerGrammarLocalWindow(text,start,finish,12000);
@@ -276,8 +280,11 @@ class WriterAutoGrammar{
  get config(){return this.plugin.settings.autoGrammar;}
  reviewView(path=''){
   if(!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external')return null;
-  return (this.plugin.app.workspace.getLeavesOfType(VIEW)||[]).map(leaf=>leaf.view)
-   .find(view=>view?.reviewMode?.value==='grammar'&&view?.activeTab==='review'&&(!path||view.reviewFilePath===path))||null;
+  for(const leaf of this.plugin.app.workspace.getLeavesOfType(VIEW)||[]){
+   const view=leaf.view;
+   if(view?.reviewMode?.value==='grammar'&&view?.activeTab==='review'&&(!path||view.reviewFilePath===path))return view;
+  }
+  return null;
  }
  register(){
   this.plugin.registerEvent(this.plugin.app.workspace.on('editor-change',(editor,info)=>{

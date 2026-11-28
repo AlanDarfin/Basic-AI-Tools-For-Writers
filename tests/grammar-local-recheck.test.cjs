@@ -109,3 +109,19 @@ test('localized review calls the provider once and merges surviving findings int
  assert.ok(status.includes('trecho alterado atualizado'));
  assert.equal(view.reviewBusy,false);
 });
+
+test('streaming sentence boundaries preserve punctuation, paragraph windows and long-edit fallback',()=>{
+ const samples=['First. Second. Third.','First.\r\n\r\nSecond. Third. Fourth.','A. B. C. D.','One paragraph without punctuation.','One. '+('x'.repeat(11000))+'. Last.'];
+ for(const source of samples){
+  const start=source.indexOf('Second');
+  if(start>=0){
+   const one=writerGrammarLocalWindow(source,start,start+3);
+   assert.equal(one.kind,'sentence');assert.equal(one.text.trim(),'Second.');
+   const both=writerGrammarLocalScopes(source,source,start,start+3,start+3,true);
+   assert.equal(both.next.kind,'paragraph');assert.ok(both.next.text.includes('Third.'));
+  }
+ }
+ const long=samples.at(-1),start=long.indexOf('Last');
+ assert.equal(writerGrammarLocalWindow(long,start,start+4).text,'Last.');
+ assert.ok(writerGrammarLocalWindow(long,100,105).text.length<=10000);
+});

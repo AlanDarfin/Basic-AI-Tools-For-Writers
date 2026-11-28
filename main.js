@@ -5264,19 +5264,21 @@ function writerGrammarLocalWindow(source,start,end,limit=10000){
  // Use sentence boundaries only when their punctuation has an unambiguous
  // whitespace + uppercase successor; otherwise retain the whole paragraph.
  const split=/[.!?…][)"'”’]*\s+(?=[\p{Lu}\p{N}“"'])/gu;
- const boundaries=[from];let m;
+ let previous=from,hasBoundary=false,chosen=false,m;
+ const fits=(a,b)=>a<=pos&&b>=finish&&b>a&&b-a<=max;
  split.lastIndex=from;
  while((m=split.exec(text))!==null&&m.index<to){
   const boundary=split.lastIndex;
-  if(boundary>from&&boundary<to)boundaries.push(boundary);
- }
- boundaries.push(to);
- for(let i=1;i<boundaries.length;i++){
-  const a=boundaries[i-1],b=boundaries[i];
-  if(a<=pos&&b>=finish&&b>a&&b-a<=max){
-   if(boundaries.length>2){from=a;to=b;kind='sentence';}
-   break;
+  if(boundary<=from||boundary>=to)continue;
+  hasBoundary=true;
+  if(fits(previous,boundary)){
+   from=previous;to=boundary;kind='sentence';chosen=true;break;
   }
+  previous=boundary;
+  if(previous>pos)break;
+ }
+ if(!chosen&&hasBoundary&&fits(previous,to)){
+  from=previous;kind='sentence';
  }
  if(to-from>max){
   // Extremely long paragraphs: still never transmit a full manuscript.
@@ -5288,17 +5290,19 @@ function writerGrammarLocalWindow(source,start,end,limit=10000){
  return {from,to,text:text.slice(from,to),kind};
 }
 function writerGrammarLocalScopes(before,after,start,oldEnd,newEnd,preferParagraph=false){
- const oldSentence=writerGrammarLocalWindow(before,start,oldEnd);
- const newSentence=writerGrammarLocalWindow(after,start,newEnd);
- const delta=after.length-before.length;
- // If the edit changes a sentence separator, recheck the encompassing
- // paragraph so no adjacent sentence keeps an invalid cached result.
- if(!preferParagraph&&oldSentence.kind==='sentence'&&newSentence.kind==='sentence'&&
-    oldSentence.from===newSentence.from&&oldSentence.to+delta===newSentence.to)
-  return {old:oldSentence,next:newSentence};
+ // Automatic checks prefer paragraphs; do not compute unused sentence windows.
+ if(!preferParagraph){
+  const oldSentence=writerGrammarLocalWindow(before,start,oldEnd);
+  const newSentence=writerGrammarLocalWindow(after,start,newEnd);
+  const delta=after.length-before.length;
+  // A changed sentence boundary requires the encompassing paragraph.
+  if(oldSentence.kind==='sentence'&&newSentence.kind==='sentence'&&
+     oldSentence.from===newSentence.from&&oldSentence.to+delta===newSentence.to)
+   return {old:oldSentence,next:newSentence};
+ }
  const fallback=(text,finish)=>{
   const startBounds=writerGrammarParagraphBounds(text,start);
-  const endBounds=writerGrammarParagraphBounds(text,finish);
+  const endBounds=finish>=start&&finish<=startBounds.to?startBounds:writerGrammarParagraphBounds(text,finish);
   const from=startBounds.from,to=Math.max(startBounds.to,endBounds.to);
   if(to-from<=16000)return {from,to,text:text.slice(from,to),kind:'paragraph'};
   return writerGrammarLocalWindow(text,start,finish,12000);
@@ -5324,8 +5328,11 @@ class WriterAutoGrammar{
  get config(){return this.plugin.settings.autoGrammar;}
  reviewView(path=''){
   if(!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external')return null;
-  return (this.plugin.app.workspace.getLeavesOfType(VIEW)||[]).map(leaf=>leaf.view)
-   .find(view=>view?.reviewMode?.value==='grammar'&&view?.activeTab==='review'&&(!path||view.reviewFilePath===path))||null;
+  for(const leaf of this.plugin.app.workspace.getLeavesOfType(VIEW)||[]){
+   const view=leaf.view;
+   if(view?.reviewMode?.value==='grammar'&&view?.activeTab==='review'&&(!path||view.reviewFilePath===path))return view;
+  }
+  return null;
  }
  register(){
   this.plugin.registerEvent(this.plugin.app.workspace.on('editor-change',(editor,info)=>{
@@ -15994,9 +16001,9 @@ function writerV1048ToolbarGroups(cfg){
 }
 function writerV1048ToolbarMenu(plugin,group,event){
  const cfg=writerV1048ToolbarProfile(plugin);
- const menu=new Menu(plugin.app),items=writerV1048ToolbarItems(cfg);
+ const menu=new Menu(plugin.app),items=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
  for(const id of group.ids){
-  const item=items.find(a=>a.id===id);if(!item)continue;
+  const item=items.get(id);if(!item)continue;
   menu.addItem(entry=>entry.setTitle(writerV1048ToolbarLabel(cfg,item))
    .setIcon(writerV1048ToolbarIcon(cfg,item))
    .onClick(()=>{
@@ -16018,8 +16025,9 @@ function writerV1048ToolbarPosition(root,host,view,cfg){
  const width=Math.max(140,root.offsetWidth||240);
  const left=Math.max(6,Math.min(rect.width-width-6,caret.left-rect.left-width/2));
  const top=Math.max(6,Math.min(rect.height-40,caret.top-rect.top-50));
- root.style.left=Math.round(left)+'px';
- root.style.top=Math.round(top)+'px';
+ const x=Math.round(left)+'px',y=Math.round(top)+'px';
+ if(root.style.left!==x)root.style.left=x;
+ if(root.style.top!==y)root.style.top=y;
 }
 /* MarkdownView.editor remains available in reading mode.
  * Check the actual Markdown mode before mounting formatting controls. */
@@ -16036,8 +16044,9 @@ function writerV1061ToolbarEditingMode(view){
 function writerV9RegisterToolbar(plugin){
  const settings=plugin.settings.v9Toolbar;
  writerV1044ContextMenus(plugin);
- let owner=null,root=null,queued=null,currentView=null,modeObserver=null,observedHost=null,observedView=null,lastEditable=null,stopped=false;
+ let owner=null,root=null,queued=null,currentView=null,modeObserver=null,observedHost=null,observedView=null,lastEditable=null,stopped=false,positionTimer=null;
  const remove=()=>{
+  clearTimeout(positionTimer);positionTimer=null;
   if(root){root.remove();root=null;}
   if(owner){owner.classList.remove('writer-v9-toolbar-host');owner.classList.remove('writer-v9-toolbar-docked');owner=null;}
   currentView=null;
@@ -16053,6 +16062,7 @@ function writerV9RegisterToolbar(plugin){
    (cfg.placement==='floating'&&!writerV1048ToolbarHasSelection(view))){remove();return;}
   if(owner!==host){remove();owner=host;owner.classList.add('writer-v9-toolbar-host');}
   currentView=view;
+  clearTimeout(positionTimer);positionTimer=null;
   if(root)root.remove();
   const mobile=writerV8HomeIsMobile(plugin);
   owner.classList.toggle('writer-v9-toolbar-docked',cfg.placement!=='floating'||mobile);
@@ -16061,13 +16071,14 @@ function writerV9RegisterToolbar(plugin){
    cfg.placement==='top'?'is-top':cfg.placement==='floating'&&!mobile?'is-floating':''];
   root=owner.createDiv({cls:classes.filter(Boolean).join(' '),
    attr:{role:'toolbar','aria-label':writerUi('Barra de formatação personalizada','Custom formatting toolbar')}});
+  const paintedRoot=root;
   // Docked bars flow with the editor and never cover the host's top/bottom controls.
   if(cfg.placement==='top')owner.insertBefore(root,owner.firstChild);
   root.style.setProperty('--writer-v1048-button-size',cfg.buttonSize+'px');
-  const available=writerV1048ToolbarItems(cfg);
+  const available=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
   const groups=writerV1048ToolbarGroups(cfg),shown=new Set();
   for(const id of cfg.actions){
-   const item=available.find(entry=>entry.id===id);
+   const item=available.get(id);
    if(!item)continue;
    const group=groups.get(id);
    if(group){
@@ -16080,7 +16091,7 @@ function writerV9RegisterToolbar(plugin){
     require('obsidian').setIcon(arrow,'chevron-down');
     if(cfg.showLabels)button.createSpan({cls:'writer-v1048-action-label',text:group.name});
     button.addEventListener('mousedown',event=>event.preventDefault());
-    button.addEventListener('click',event=>{if(!stopped)writerV1048ToolbarMenu(plugin,group,event);});
+    button.addEventListener('click',event=>{if(!stopped&&root===paintedRoot)writerV1048ToolbarMenu(plugin,group,event);});
     continue;
    }
    const label=writerV1048ToolbarLabel(cfg,item),icon=writerV1048ToolbarIcon(cfg,item);
@@ -16090,7 +16101,7 @@ function writerV9RegisterToolbar(plugin){
    if(cfg.showLabels)button.createSpan({cls:'writer-v1048-action-label',text:label});
    button.addEventListener('mousedown',event=>event.preventDefault());
    button.addEventListener('click',()=>{
-    if(stopped)return;
+    if(stopped||root!==paintedRoot)return;
     const current=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
     writerV1048ToolbarRun(plugin,current?.editor,id);
    });
@@ -16107,8 +16118,8 @@ function writerV9RegisterToolbar(plugin){
   lastEditable=writerV1061ToolbarEditingMode(view);
   const Observer=host?.ownerDocument?.defaultView?.MutationObserver;
   if(!host||typeof Observer!=='function')return;
-  modeObserver=new Observer(()=>{
-   if(stopped)return;
+  const observer=new Observer(()=>{
+   if(stopped||modeObserver!==observer)return;
    const editable=writerV1061ToolbarEditingMode(observedView);
    if(editable===lastEditable)return;
    lastEditable=editable;
@@ -16116,6 +16127,7 @@ function writerV9RegisterToolbar(plugin){
    if(!editable)remove();
    refresh();
   });
+  modeObserver=observer;
   modeObserver.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  };
  const reposition=()=>{
@@ -16126,7 +16138,17 @@ function writerV9RegisterToolbar(plugin){
    const view=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
    if(!writerV1048ToolbarHasSelection(view)){if(root)remove();return;}
    if(!root||view!==currentView){refresh();return;}
-   writerV1048ToolbarPosition(root,owner,currentView,cfg);
+   if(positionTimer!==null)return;
+   const pendingRoot=root;
+   const timer=setTimeout(()=>{
+    if(positionTimer!==timer)return;
+    positionTimer=null;
+    if(stopped||root!==pendingRoot||!currentView)return;
+    const latest=writerV1048ToolbarProfile(plugin);
+    if(latest.placement!=='floating'||!writerV1048ToolbarHasSelection(currentView)){remove();refresh();return;}
+    writerV1048ToolbarPosition(root,owner,currentView,latest);
+   },16);
+   positionTimer=timer;
   }
  };
  plugin.writerV9ToolbarRefresh=refresh;
@@ -32310,11 +32332,24 @@ function writerV12ReaderRegister(plugin){
  plugin.addCommand({id:'v12-extract-selected',name:writerUi('Notas: separar trecho em nova nota','Notes: extract selection to a linked note'),
   editorCallback:(editor,view)=>writerV12MoveSelection(plugin,editor,view)});
  const root=plugin.app.workspace.containerEl;
+ let pending=null,stopped=false;
  if(root)plugin.registerDomEvent(root,'pointerup',event=>{
   // Optional; default false to avoid competing with Android text-selection HUDs.
-  if(!writerV12On(plugin,'selectionTools'))return;
+  if(stopped||!writerV12On(plugin,'selectionTools'))return;
   if(event.pointerType==='touch')return;
-  setTimeout(()=>{if(root.isConnected)writerV12SelectionMenu(plugin,event);},75);
+  if(pending)clearTimeout(pending.timer);
+  const token={timer:null};
+  pending=token;
+  token.timer=setTimeout(()=>{
+   if(stopped||pending!==token)return;
+   pending=null;
+   if(root.isConnected)writerV12SelectionMenu(plugin,event);
+  },75);
+ });
+ plugin.register?.(()=>{
+  stopped=true;
+  if(pending)clearTimeout(pending.timer);
+  pending=null;
  });
 }
 function writerV12ReaderSettings(plugin,panel){

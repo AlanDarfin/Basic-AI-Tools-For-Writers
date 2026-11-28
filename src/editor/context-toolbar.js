@@ -439,9 +439,9 @@ function writerV1048ToolbarGroups(cfg){
 }
 function writerV1048ToolbarMenu(plugin,group,event){
  const cfg=writerV1048ToolbarProfile(plugin);
- const menu=new Menu(plugin.app),items=writerV1048ToolbarItems(cfg);
+ const menu=new Menu(plugin.app),items=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
  for(const id of group.ids){
-  const item=items.find(a=>a.id===id);if(!item)continue;
+  const item=items.get(id);if(!item)continue;
   menu.addItem(entry=>entry.setTitle(writerV1048ToolbarLabel(cfg,item))
    .setIcon(writerV1048ToolbarIcon(cfg,item))
    .onClick(()=>{
@@ -463,8 +463,9 @@ function writerV1048ToolbarPosition(root,host,view,cfg){
  const width=Math.max(140,root.offsetWidth||240);
  const left=Math.max(6,Math.min(rect.width-width-6,caret.left-rect.left-width/2));
  const top=Math.max(6,Math.min(rect.height-40,caret.top-rect.top-50));
- root.style.left=Math.round(left)+'px';
- root.style.top=Math.round(top)+'px';
+ const x=Math.round(left)+'px',y=Math.round(top)+'px';
+ if(root.style.left!==x)root.style.left=x;
+ if(root.style.top!==y)root.style.top=y;
 }
 /* MarkdownView.editor remains available in reading mode.
  * Check the actual Markdown mode before mounting formatting controls. */
@@ -481,8 +482,9 @@ function writerV1061ToolbarEditingMode(view){
 function writerV9RegisterToolbar(plugin){
  const settings=plugin.settings.v9Toolbar;
  writerV1044ContextMenus(plugin);
- let owner=null,root=null,queued=null,currentView=null,modeObserver=null,observedHost=null,observedView=null,lastEditable=null,stopped=false;
+ let owner=null,root=null,queued=null,currentView=null,modeObserver=null,observedHost=null,observedView=null,lastEditable=null,stopped=false,positionTimer=null;
  const remove=()=>{
+  clearTimeout(positionTimer);positionTimer=null;
   if(root){root.remove();root=null;}
   if(owner){owner.classList.remove('writer-v9-toolbar-host');owner.classList.remove('writer-v9-toolbar-docked');owner=null;}
   currentView=null;
@@ -498,6 +500,7 @@ function writerV9RegisterToolbar(plugin){
    (cfg.placement==='floating'&&!writerV1048ToolbarHasSelection(view))){remove();return;}
   if(owner!==host){remove();owner=host;owner.classList.add('writer-v9-toolbar-host');}
   currentView=view;
+  clearTimeout(positionTimer);positionTimer=null;
   if(root)root.remove();
   const mobile=writerV8HomeIsMobile(plugin);
   owner.classList.toggle('writer-v9-toolbar-docked',cfg.placement!=='floating'||mobile);
@@ -506,13 +509,14 @@ function writerV9RegisterToolbar(plugin){
    cfg.placement==='top'?'is-top':cfg.placement==='floating'&&!mobile?'is-floating':''];
   root=owner.createDiv({cls:classes.filter(Boolean).join(' '),
    attr:{role:'toolbar','aria-label':writerUi('Barra de formatação personalizada','Custom formatting toolbar')}});
+  const paintedRoot=root;
   // Docked bars flow with the editor and never cover the host's top/bottom controls.
   if(cfg.placement==='top')owner.insertBefore(root,owner.firstChild);
   root.style.setProperty('--writer-v1048-button-size',cfg.buttonSize+'px');
-  const available=writerV1048ToolbarItems(cfg);
+  const available=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
   const groups=writerV1048ToolbarGroups(cfg),shown=new Set();
   for(const id of cfg.actions){
-   const item=available.find(entry=>entry.id===id);
+   const item=available.get(id);
    if(!item)continue;
    const group=groups.get(id);
    if(group){
@@ -525,7 +529,7 @@ function writerV9RegisterToolbar(plugin){
     require('obsidian').setIcon(arrow,'chevron-down');
     if(cfg.showLabels)button.createSpan({cls:'writer-v1048-action-label',text:group.name});
     button.addEventListener('mousedown',event=>event.preventDefault());
-    button.addEventListener('click',event=>{if(!stopped)writerV1048ToolbarMenu(plugin,group,event);});
+    button.addEventListener('click',event=>{if(!stopped&&root===paintedRoot)writerV1048ToolbarMenu(plugin,group,event);});
     continue;
    }
    const label=writerV1048ToolbarLabel(cfg,item),icon=writerV1048ToolbarIcon(cfg,item);
@@ -535,7 +539,7 @@ function writerV9RegisterToolbar(plugin){
    if(cfg.showLabels)button.createSpan({cls:'writer-v1048-action-label',text:label});
    button.addEventListener('mousedown',event=>event.preventDefault());
    button.addEventListener('click',()=>{
-    if(stopped)return;
+    if(stopped||root!==paintedRoot)return;
     const current=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
     writerV1048ToolbarRun(plugin,current?.editor,id);
    });
@@ -552,8 +556,8 @@ function writerV9RegisterToolbar(plugin){
   lastEditable=writerV1061ToolbarEditingMode(view);
   const Observer=host?.ownerDocument?.defaultView?.MutationObserver;
   if(!host||typeof Observer!=='function')return;
-  modeObserver=new Observer(()=>{
-   if(stopped)return;
+  const observer=new Observer(()=>{
+   if(stopped||modeObserver!==observer)return;
    const editable=writerV1061ToolbarEditingMode(observedView);
    if(editable===lastEditable)return;
    lastEditable=editable;
@@ -561,6 +565,7 @@ function writerV9RegisterToolbar(plugin){
    if(!editable)remove();
    refresh();
   });
+  modeObserver=observer;
   modeObserver.observe(host,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  };
  const reposition=()=>{
@@ -571,7 +576,17 @@ function writerV9RegisterToolbar(plugin){
    const view=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
    if(!writerV1048ToolbarHasSelection(view)){if(root)remove();return;}
    if(!root||view!==currentView){refresh();return;}
-   writerV1048ToolbarPosition(root,owner,currentView,cfg);
+   if(positionTimer!==null)return;
+   const pendingRoot=root;
+   const timer=setTimeout(()=>{
+    if(positionTimer!==timer)return;
+    positionTimer=null;
+    if(stopped||root!==pendingRoot||!currentView)return;
+    const latest=writerV1048ToolbarProfile(plugin);
+    if(latest.placement!=='floating'||!writerV1048ToolbarHasSelection(currentView)){remove();refresh();return;}
+    writerV1048ToolbarPosition(root,owner,currentView,latest);
+   },16);
+   positionTimer=timer;
   }
  };
  plugin.writerV9ToolbarRefresh=refresh;

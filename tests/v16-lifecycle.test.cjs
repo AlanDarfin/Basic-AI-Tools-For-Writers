@@ -427,3 +427,19 @@ test('explorer cached sorting preserves order and bounds metadata reads to one p
  assert.notDeepEqual(Array.from(previous),Array.from(next),'new sort observes updated metadata');
  assert.equal(next[0],13);
 });
+
+test('context reader coalesces pointer timers and ignores stale callbacks after unload',()=>{
+ const tasks=new Map(),posted=[],cleanups=[];let serial=0,callback,menus=0;
+ const root={isConnected:true};
+ const register=load('src/editor/selection-reader.js','writerV12SelectionMenu=()=>{count();};writerV12ReaderRegister',{
+  writerV12On:()=>true,count:()=>menus++,
+  setTimeout:fn=>{tasks.set(++serial,fn);posted.push(fn);return serial;},clearTimeout:id=>tasks.delete(id)
+ });
+ const plugin={app:{workspace:{containerEl:root}},addCommand(){},registerDomEvent:(_root,_event,fn)=>{callback=fn;},register:fn=>cleanups.push(fn)};
+ register(plugin);callback({pointerType:'mouse'});callback({pointerType:'mouse'});
+ assert.equal(tasks.size,1);posted[0]();assert.equal(menus,0);
+ const [id,fn]=[...tasks][0];tasks.delete(id);fn();assert.equal(menus,1);
+ callback({pointerType:'touch'});assert.equal(tasks.size,0);
+ callback({pointerType:'mouse'});const late=posted.at(-1);cleanups[0]();late();callback({pointerType:'mouse'});
+ assert.equal(tasks.size,0);assert.equal(menus,1);
+});

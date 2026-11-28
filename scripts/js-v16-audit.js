@@ -114,6 +114,26 @@ function aliasWriteInventory(sf,source,regions,loc){
  }
  return {aliases,candidates};
 }
+// File-local inventories are review hints only: cleanup may be delegated to
+// another module, an Obsidian registration, or automatic DOM removal.
+function resourceInventory(registrations){
+ const families={
+  timeout:['timeout-create','timeout-clear'],interval:['interval-create','interval-clear'],
+  frame:['frame-create','frame-cancel'],observer:['mutation-observer','resize-observer','intersection-observer','disconnect-candidate'],
+  listener:['listener-add','listener-remove'],request:['abort-controller','abort-candidate']
+ };
+ const files=new Map();
+ for(const site of registrations){
+  for(const [family,kinds] of Object.entries(families)){
+   const index=kinds.indexOf(site.kind);
+   if(index<0)continue;
+   if(!files.has(site.file))files.set(site.file,{file:site.file,families:{}});
+   const row=files.get(site.file),counts=row.families[family]??(row.families[family]={create:0,cleanup:0});
+   counts[index===kinds.length-1?'cleanup':'create']++;
+  }
+ }
+ return [...files.values()].sort((a,b)=>a.file.localeCompare(b.file));
+}
 function analyzeSource(source,regions=[{start:0,end:source.length,file:'main.js',lineOffset:0}]){
  const sf=ts.createSourceFile('main.js',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
  const declarations=[],prototypeWrites=[],registrations=[],commands=[],modules=new Map();
@@ -180,7 +200,7 @@ function analyzeSource(source,regions=[{start:0,end:source.length,file:'main.js'
  }
  const duplicateFunctionBodies=[...functionBodies].filter(([,sites])=>sites.length>1)
   .map(([body,sites])=>({bodyLength:body.length,sites}));
- return {errors,performanceSites,performanceCounts,performanceModules:[...performanceModules.values()],duplicateFunctionBodies,modules:[...modules.values()],declarations,prototypeWrites,registrations,commands,
+ return {errors,resourceInventory:resourceInventory(registrations),performanceSites,performanceCounts,performanceModules:[...performanceModules.values()],duplicateFunctionBodies,modules:[...modules.values()],declarations,prototypeWrites,registrations,commands,
   prototypeAliasSites:aliasInventory.aliases,prototypeAliasWriteCandidates:aliasInventory.candidates,
   repeatedAliasTargets:group(aliasInventory.candidates,'target'),
   repeatedTopLevelNames:group(declarations,'name'),repeatedPrototypeTargets:group(prototypeWrites,'target'),
@@ -224,6 +244,7 @@ function summarize(r){
   prototypeWrites:r.prototypeWrites.length,repeatedPrototypeTargets:r.repeatedPrototypeTargets.length,
   commandSites:r.commands.length,dynamicCommandIds:r.commands.filter(c=>c.id===null).length,repeatedLiteralCommandIds:r.repeatedLiteralCommandIds.length,
   lifecycleSites:r.registrations.length,lifecycleCounts:r.lifecycleCounts,
+  resourceInventory:r.resourceInventory,
   prototypeAliasSites:r.prototypeAliasSites.length,prototypeAliasWriteCandidates:r.prototypeAliasWriteCandidates.length,
   repeatedAliasTargets:r.repeatedAliasTargets.length,
   topAliasCandidates:r.prototypeAliasWriteCandidates.filter(s=>s.origins.some(o=>o==='Menu.prototype')).slice(0,20),
@@ -240,4 +261,4 @@ if(require.main===module){
  try{const r=auditRepository();console.log(JSON.stringify(process.argv.includes('--json')?r:summarize(r),null,2));if(r.errors.length)process.exitCode=1;}
  catch(error){console.error('V16 JS audit: '+error.message);process.exitCode=1;}
 }
-module.exports={analyzeSource,buildRegions,auditRepository,summarize};
+module.exports={analyzeSource,buildRegions,auditRepository,summarize,resourceInventory};

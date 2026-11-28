@@ -204,3 +204,15 @@ test('exact duplicate top-level function bodies are review candidates, not autom
  assert.equal(r.duplicateFunctionBodies.length,1);
  assert.deepEqual(r.duplicateFunctionBodies[0].sites.map(site=>site.name),['alpha','beta']);
 });
+
+test('resource inventory distinguishes creates and cleanup without inferring leaks',()=>{
+ const {resourceInventory}=require('../scripts/js-v16-audit.js');
+ const r=resourceInventory([
+  {file:'a.js',kind:'timeout-create'},{file:'a.js',kind:'timeout-create'},{file:'a.js',kind:'timeout-clear'},
+  {file:'b.js',kind:'mutation-observer'},{file:'b.js',kind:'resize-observer'},{file:'b.js',kind:'disconnect-candidate'},
+  {file:'a.js',kind:'managed-event'},{file:'b.js',kind:'listener-remove'}
+ ]);
+ assert.deepEqual(r,[{file:'a.js',families:{timeout:{create:2,cleanup:1}}},{file:'b.js',families:{observer:{create:2,cleanup:1},listener:{create:0,cleanup:1}}}]);
+ const parsed=analyzeSource('function work(){setTimeout(cb,1);clearTimeout(1);}');
+ assert.deepEqual(parsed.resourceInventory,[{file:'main.js',families:{timeout:{create:1,cleanup:1}}}]);
+});

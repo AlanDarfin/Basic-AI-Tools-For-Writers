@@ -98,3 +98,18 @@ test('toolbar buttons and Obsidian commands pinned to its mobile toolbar use the
   '!!{color-82a4d5}Selected writing!!','!!{color-82a4d5}Selected writing!!'
  ]);
 });
+
+test('floating geometry is coalesced and obsolete toolbar buttons cannot act',()=>{
+ const h=harness();h.plugin.settings.v9Toolbar.profiles.desktop.placement='floating';
+ let reads=0;h.host.getBoundingClientRect=()=>{reads++;return {width:600,height:400,left:0,top:0};};
+ h.editor.cm={state:{selection:{main:{head:1}}},coordsAtPos:()=>({left:150,top:150})};
+ h.ready[0]();h.flush();assert.equal(reads,1);
+ const old=h.host.children[0].children[0];
+ for(let i=0;i<20;i++)h.domCallbacks.find(ref=>ref.type==='scroll').callback();
+ assert.equal(h.timers.size,1);assert.equal(reads,1);h.flush();assert.equal(reads,2);
+ h.plugin.writerV9ToolbarRefresh();h.flush();
+ old.events.click[0]();assert.equal(h.writes.length,0);
+ h.host.children[0].children[0].events.click[0]();assert.equal(h.writes.length,1);
+ h.domCallbacks.find(ref=>ref.type==='scroll').callback();const late=h.posted.at(-1);
+ h.unload();late();assert.equal(h.timers.size,0);assert.equal(h.host.children.length,0);
+});

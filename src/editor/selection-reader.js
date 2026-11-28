@@ -102,11 +102,24 @@ function writerV12ReaderRegister(plugin){
  plugin.addCommand({id:'v12-extract-selected',name:writerUi('Notas: separar trecho em nova nota','Notes: extract selection to a linked note'),
   editorCallback:(editor,view)=>writerV12MoveSelection(plugin,editor,view)});
  const root=plugin.app.workspace.containerEl;
+ let pending=null,stopped=false;
  if(root)plugin.registerDomEvent(root,'pointerup',event=>{
   // Optional; default false to avoid competing with Android text-selection HUDs.
-  if(!writerV12On(plugin,'selectionTools'))return;
+  if(stopped||!writerV12On(plugin,'selectionTools'))return;
   if(event.pointerType==='touch')return;
-  setTimeout(()=>{if(root.isConnected)writerV12SelectionMenu(plugin,event);},75);
+  if(pending)clearTimeout(pending.timer);
+  const token={timer:null};
+  pending=token;
+  token.timer=setTimeout(()=>{
+   if(stopped||pending!==token)return;
+   pending=null;
+   if(root.isConnected)writerV12SelectionMenu(plugin,event);
+  },75);
+ });
+ plugin.register?.(()=>{
+  stopped=true;
+  if(pending)clearTimeout(pending.timer);
+  pending=null;
  });
 }
 function writerV12ReaderSettings(plugin,panel){

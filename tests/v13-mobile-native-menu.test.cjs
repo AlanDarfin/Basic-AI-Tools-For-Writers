@@ -142,3 +142,22 @@ test('unloading cancels deferred actions and closes active popups while releasin
  assert.equal(next.plugin._writerV1010NativeActionPending,false);
  assert.equal(next.refreshes(),0,'Unloading does not queue another render');
 });
+
+test('foreign wrappers retaining the temporary relay cannot reanchor or close later menus',()=>{
+ const h=harness();let native,foreign,retainedParent,retainedShow;
+ const source=h.action(()=>{
+  retainedParent=h.Menu.prototype.setParentElement;
+  retainedShow=h.Menu.prototype.showAtPosition;
+  h.Menu.prototype.setParentElement=function(...args){return retainedParent.apply(this,args);};
+  h.Menu.prototype.showAtPosition=function(...args){return retainedShow.apply(this,args);};
+  native=new h.Menu();native.setParentElement(source).showAtPosition({x:0,y:0});
+ });
+ h.api.writerV1201NativeAction(h.plugin,source,'More options');h.advance();
+ assert.notEqual(native.parentEl,source);
+ foreign=new h.Menu();foreign.setParentElement(source).showAtPosition({x:71,y:82});
+ assert.equal(foreign.parentEl,source);
+ assert.equal(foreign.position.x,71);
+ h.stop();
+ assert.equal(native.dom.isConnected,false);
+ assert.equal(foreign.dom.isConnected,true);
+});

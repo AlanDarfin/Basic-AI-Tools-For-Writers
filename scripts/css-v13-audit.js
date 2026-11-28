@@ -17,30 +17,57 @@ const fs=require('node:fs');
 const path=require('node:path');
 const root=path.resolve(__dirname,'..');
 
-function normalized(value){return String(value||'').replace(/\s+/g,' ').trim();}
+function normalized(value){
+ const text=String(value||'');let out='',quote='',escaped=false,space=false;
+ for(const ch of text){
+  if(quote||escaped){
+   out+=ch;
+   if(escaped)escaped=false;else if(ch==='\\')escaped=true;else if(ch===quote)quote='';
+   continue;
+  }
+  if(/\s/.test(ch)){space=true;continue;}
+  if(space&&out)out+=' ';space=false;out+=ch;
+  if(ch==='\\')escaped=true;else if(ch==='"'||ch==="'")quote=ch;
+ }
+ return out;
+}
 function maskComments(css){
- return css.replace(/\/\*[\s\S]*?\*\//g,match=>match.replace(/[^\n]/g,' '));
+ let quote='',escaped=false,start=0,out='';
+ for(let i=0;i<css.length;i++){
+  const ch=css[i];
+  if(escaped){escaped=false;continue;}
+  if(ch==='\\'){escaped=true;continue;}
+  if(quote){if(ch===quote)quote='';continue;}
+  if(ch==='"'||ch==="'"){quote=ch;continue;}
+  if(ch==='/'&&css[i+1]==='*'){
+   const end=css.indexOf('*/',i+2);
+   if(end<0)throw Error('CSS contains an unterminated comment');
+   out+=css.slice(start,i)+css.slice(i,end+2).replace(/[^\n]/g,' ');
+   i=end+1;start=end+2;
+  }
+ }
+ return out+css.slice(start);
 }
 function collectRules(css){
  const masked=maskComments(css),stack=[],rules=[];
- let start=0,quote='',escaped=false,parentheses=0;
+ let start=0,quote='',escaped=false,parentheses=0,brackets=0;
  for(let i=0;i<masked.length;i++){
   const ch=masked[i];
-  if(quote){
-   if(escaped)escaped=false;
-   else if(ch==='\\')escaped=true;
-   else if(ch===quote)quote='';
-   continue;
-  }
+  if(escaped){escaped=false;continue;}
+  if(ch==='\\'){escaped=true;continue;}
+  if(quote){if(ch===quote)quote='';continue;}
   if(ch==='"'||ch==="'"){quote=ch;continue;}
   if(ch==='('){parentheses++;continue;}
   if(ch===')'){parentheses=Math.max(0,parentheses-1);continue;}
-  if(parentheses)continue;
+  if(ch==='['){brackets++;continue;}
+  if(ch===']'){brackets=Math.max(0,brackets-1);continue;}
+  if(parentheses||brackets)continue;
   if(ch==='{'){
    const header=normalized(masked.slice(start,i));
    if(stack.length)stack[stack.length-1].children++;
    stack.push({header,offset:i,children:0});start=i+1;
   }else if(ch==='}'){
+   if(!stack.length)throw Error('CSS contains an unmatched closing brace');
    const item=stack.pop();
    if(item&&!item.children&&!item.header.startsWith('@')){
     const body=masked.slice(item.offset+1,i);
@@ -63,7 +90,8 @@ function declarations(text){
  const read=end=>{
   const item=normalized(text.slice(start,end));const i=item.indexOf(':');
   if(i<1)return;
-  const property=item.slice(0,i).trim().toLowerCase();
+  const rawProperty=item.slice(0,i).trim();
+  const property=rawProperty.startsWith('--')?rawProperty:rawProperty.toLowerCase();
   if(!/^--[\w-]+$|^[a-z-]+$/.test(property))return;
   entries.push({property,value:normalized(item.slice(i+1))});
  };

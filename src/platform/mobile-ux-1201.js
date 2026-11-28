@@ -165,6 +165,7 @@ function writerV1201NativeAction(plugin,action,label,parentMenu,trigger){
   const parent=typeof Menu!=='undefined'?Menu.prototype:null;
   const oldParent=parent?.setParentElement,oldShow=parent?.showAtPosition;
   const reanchored=new Set();
+  let dispatching=true;
   const stableAnchor=()=>{
    if(anchor||!doc?.body||!doc.createElement)return anchor;
    const point=(trigger||action).getBoundingClientRect?.()||{};
@@ -176,11 +177,13 @@ function writerV1201NativeAction(plugin,action,label,parentMenu,trigger){
    doc.body.appendChild(anchor);return anchor;
   };
   const setParent=function(element){
+   if(!dispatching||stopped)return oldParent.call(this,element);
    const target=element===action?stableAnchor():null;
    if(target)reanchored.add(this);
    return oldParent.call(this,target||element);
   };
   const show=function(...args){
+   if(!dispatching||stopped)return oldShow.apply(this,args);
    nativeMenus.add(this);
    if(reanchored.has(this)&&anchor){
     const point=anchor.getBoundingClientRect();
@@ -205,6 +208,7 @@ function writerV1201NativeAction(plugin,action,label,parentMenu,trigger){
    console.warn('[Basic] Native sidebar action:',error);
    new Notice(writerUi('Não foi possível executar esta ação.','Could not execute this action.'));
   }finally{
+   dispatching=false;
    if(parent?.setParentElement===setParent)parent.setParentElement=oldParent;
    if(parent?.showAtPosition===show)parent.showAtPosition=oldShow;
    update();

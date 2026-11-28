@@ -133,3 +133,18 @@ test('CSS phase 4: foundation, workflow and native fixes retain categorized sour
  const {sections}=require('../scripts/css-manifest.js');
  for(const file of ['core/v13-foundation.css','features/v10-2-workflow.css','native/v9-2-2-iconic-fixes.css'])assert.ok(sections.includes(file),file);
 });
+
+test('cascade audit preserves quoted CSS content and case-sensitive custom properties',()=>{
+ const css='.a{content:"/* text */  x";--Tone:red}.a{content:"/* text */ x";--tone:red}';
+ const rules=collectRules(css);
+ assert.match(rules[0].body,/\/\* text \*\/  x/);
+ assert.equal(declarations(rules[0].body)[0].value,'"/* text */  x"');
+ assert.equal(declarations(rules[0].body)[1].property,'--Tone');
+ assert.equal(analyze(css).metrics.identicalDeclarationOccurrences,0);
+ assert.equal(analyze(css).metrics.differingDeclarationOccurrences,1);
+});
+test('cascade audit rejects stray closing braces and unterminated comments',()=>{
+ assert.throws(()=>collectRules('.a{color:red}}'),/unmatched closing brace/);
+ assert.throws(()=>collectRules('.a{color:red} /* bad'),/unterminated comment/);
+ assert.equal(collectRules('.a\\{x{color:red}').length,1);
+});

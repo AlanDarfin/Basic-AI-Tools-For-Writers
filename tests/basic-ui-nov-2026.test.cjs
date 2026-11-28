@@ -28,7 +28,8 @@ test('narrative indent and hyphenation are opt-out and respect explicit Basic al
  assert.match(align,/function writerV102SyncProseLayout/);
  assert.match(align,/cfg\.proseLayout=value;\s*writerV102SyncProseLayout\(plugin\)/);
  assert.match(foundation,/body\.writer-v102-prose-layout \.markdown-preview-view \.markdown-preview-sizer>\.el-p>p:not\(\[align\]\):not\(\.writer-v102-align-processed\)/);
- assert.match(foundation,/text-indent:5%;text-align:justify;text-justify:auto;hyphens:auto/);
+ assert.match(foundation,/text-indent:5%;text-align:justify;hyphens:auto/);
+ assert.doesNotMatch(foundation,/\btext-justify\s*:/);
  assert.ok(css.includes('/* Basic prose typography'),'Shipped CSS must include prose typography');
  assert.ok(main.includes('function writerV102SyncProseLayout'),'Bundled JS must include its settings toggle');
 });

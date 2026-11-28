@@ -126,7 +126,10 @@ function writerV107EditorRegister(plugin){
    timer=setTimeout(()=>{
     const view=update.view;
     if(!view?.dom?.isConnected)return;
-    const status=writerV107EditorYamlState(view.state.doc.toString().slice(0,110000),require('obsidian').parseYaml);
+    const doc=view.state.doc;
+    const startsWithDelimiter=doc.sliceString(0,Math.min(doc.length,3))==='---';
+    const text=startsWithDelimiter?doc.sliceString(0,Math.min(doc.length,110000)):'';
+    const status=writerV107EditorYamlState(text,require('obsidian').parseYaml);
     let banner=view.dom.querySelector(':scope > .writer-v107-yaml-warning');
     if(status.valid){banner?.remove();return;}
     if(!banner){banner=view.dom.ownerDocument.createElement('div');banner.className='writer-v107-yaml-warning';banner.setAttribute('role','status');view.dom.appendChild(banner);}

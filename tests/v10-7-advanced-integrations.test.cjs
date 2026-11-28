@@ -164,6 +164,37 @@ test('Enhancement batch replace is literal and non-destructive in preview',()=>{
  const invalid=editor.writerV107EditorYamlState('---\na: (\n---\ntext',()=>{throw Error('bad value')});
  assert.equal(invalid.valid,false);
 });
+test('live YAML diagnostics reads only the document prefix and clears old warnings',()=>{
+ let updateListener,runTimer,banner;
+ const slices=[],parsed=[];
+ const dom={isConnected:true,querySelector:()=>banner,appendChild:node=>{banner=node;},ownerDocument:{
+  createElement:()=>({setAttribute(){},remove(){banner=undefined;}})
+ }};
+ const {writerV107EditorRegister}=expose('editor-pro',['writerV107EditorRegister'],{
+  EditorView:{updateListener:{of:fn=>fn}},clearTimeout(){},setTimeout(fn){runTimer=fn;},
+  require:()=>({parseYaml(text){parsed.push(text);if(text==='broken: [')throw Error('Invalid YAML');}})
+ });
+ writerV107EditorRegister({settings:{},addCommand(){},registerEditorExtension:fn=>{updateListener=fn;}});
+ const tail='Body of the note\n'.repeat(10000);
+ const update=text=>{
+  const doc={length:text.length,sliceString(from,to){slices.push([from,to]);return text.slice(from,to);},
+   toString(){assert.fail('Live YAML diagnostics should never serialize the whole note');}};
+  updateListener({view:{dom,state:{doc}},docChanged:true});runTimer();
+ };
+ update('---\nbroken: [\n---\n'+tail);
+ assert.deepEqual(slices.splice(0),[[0,3],[0,110000]]);
+ assert.deepEqual(parsed,['broken: [']);assert.equal(banner.textContent,'YAML: Invalid YAML');
+ update(tail);
+ assert.deepEqual(slices.splice(0),[[0,3]]);
+ assert.deepEqual(parsed,['broken: [']);assert.equal(banner,undefined);
+ update('---\n'+'x'.repeat(100001)+'\n---\n'+tail);
+ assert.deepEqual(slices.splice(0),[[0,3],[0,110000]]);
+ assert.equal(parsed.length,1);assert.equal(banner.textContent,'YAML: Frontmatter too large');
+ const valid='---\nstatus: draft\n---\n';
+ update(valid);
+ assert.deepEqual(slices,[[0,3],[0,valid.length]]);
+ assert.deepEqual(parsed,['broken: [','status: draft']);assert.equal(banner,undefined);
+});
 test('Offline speech splits long text without dropping words',()=>{
  const text='Long sentence. '.repeat(600),pieces=speech.writerV107SpeechChunks(text,200);
  assert.ok(pieces.length>20);

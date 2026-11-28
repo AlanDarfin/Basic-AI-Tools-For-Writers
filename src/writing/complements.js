@@ -3,10 +3,19 @@
 class WriterComplements extends EditorSuggest{
  constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;}
  get options(){return this.plugin.settings.complements||WRITER_V3_DEFAULTS.complements;}
- isExcluded(file){
+ excludedFolderRules(){
+  const folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(value=>value.trim().toLowerCase()).filter(Boolean);
+  return folders.map(folder=>{
+   const prefix=folder.replace(/\/+$/,'')+'/';
+   return {folder,prefix,nested:'/'+prefix};
+  });
+ }
+ isExcluded(file,rules){
   if(!file||file.extension!=='md')return true;
-  const path=file.path.toLowerCase(),folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(s=>s.trim().toLowerCase()).filter(Boolean);
-  return folders.some(f=>path===f||path.startsWith(f.replace(/\/+$/,'')+'/')||path.includes('/'+f.replace(/\/+$/,'')+'/'));
+  const folders=rules??this.excludedFolderRules();
+  if(!folders.length)return false;
+  const path=file.path.toLowerCase();
+  return folders.some(({folder,prefix,nested})=>path===folder||path.startsWith(prefix)||path.includes(nested));
  }
  tokenize(text){
   const m=new Map(),re=/[\p{L}\p{N}][\p{L}\p{N}_’'-]{1,64}/gu;
@@ -74,7 +83,8 @@ class WriterComplements extends EditorSuggest{
    // Every eligible Markdown note receives a share of the vocabulary budget.
    // The old implementation stopped after ~94 notes as soon as it hit 12000
    // distinct terms, leaving the rest of a large vault unindexed.
-   const files=all.filter(f=>!this.isExcluded(f));
+   const exclusions=this.excludedFolderRules();
+   const files=all.filter(file=>!this.isExcluded(file,exclusions));
    const next=new Map(),limit=Math.max(1000,Number(this.options.indexLimit)||12000);
    const perFileQuota=Math.max(8,Math.ceil(limit/Math.max(1,files.length)));
    let failed=0,partial=0;
@@ -180,14 +190,16 @@ class WriterComplements extends EditorSuggest{
   // A suggestion request should not enumerate a large vault for every key.
   // Refresh link names periodically; new files appear within 10 seconds.
   if(this.options.internalLinks){
-   const now=Date.now();
-   if(!this.linkList||now-this.linkListAt>10000){
-    this.linkList=this.plugin.app.vault.getMarkdownFiles().filter(f=>!this.isExcluded(f));
+   const now=Date.now(),exclusions=this.excludedFolderRules();
+   const refresh=!this.linkList||now-this.linkListAt>10000;
+   if(refresh){
+    this.linkList=this.plugin.app.vault.getMarkdownFiles().filter(file=>!this.isExcluded(file,exclusions));
     this.linkListAt=now;
    }
+   const source=writerUi('Link interno','Internal link');
    for(const file of this.linkList){
-   if(this.isExcluded(file))continue;
-    add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,writerUi('Link interno','Internal link'));
+    if(!refresh&&this.isExcluded(file,exclusions))continue;
+    add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
    }
   }
   if(this.options.frontmatter&&context.file){

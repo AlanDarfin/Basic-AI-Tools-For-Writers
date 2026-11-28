@@ -189,6 +189,60 @@ test('prefix index preserves rank and exclusion of the current file, and middle 
  index.options.matchMiddle=true;
  assert.deepEqual(plain((await index.getSuggestions(input)).map(x=>x.word)),['chapter','Unchained']);
 });
+test('autocomplete reads folder exclusions once per vault scan and applies fresh rules on rebuilding',async()=>{
+ const h=setup();
+ let rules=' ARChive// ; Scratch\nExact.md, Other ',ruleReads=0;
+ const paths=['Archive/Draft.md','Notes/aRcHiVe/Sub.md','Scratch/Draft.md','Notes/Scratch/Draft.md',
+  'Exact.md','Other/Draft.md','ArchiveNotes/Visible.md','Notes/Scratches/Visible.md','Notes/Exact.md'];
+ const files=paths.map(path=>new TFile(path)),reads=[];
+ const complements={enabled:true,vault:true,get excludedFolders(){ruleReads++;return rules;}};
+ const index=new h.api.WriterComplements({settings:{complements},app:{vault:{getMarkdownFiles:()=>files,
+  cachedRead:async file=>{reads.push(file.path);return 'Eligible text';}}}});
+ await index.rebuild();
+ assert.equal(ruleReads,1);
+ assert.deepEqual(reads,paths.slice(6));
+ assert.equal(index.indexStats.eligible,3);
+
+ rules='ArchiveNotes';
+ reads.length=0;
+ index.markDirty();
+ await index.rebuild();
+ assert.equal(ruleReads,2);
+ assert.deepEqual(reads,paths.filter(path=>!path.startsWith('ArchiveNotes/')));
+ const cursor={line:0,ch:4},editor={getLine:()=> 'word'};
+ assert.equal(index.onTrigger(cursor,editor,files[6]),null);
+ assert.equal(index.onTrigger(cursor,editor,files[0])?.query,'word');
+});
+test('internal link completion checks fresh exclusions while retaining link-list expiry and membership',async()=>{
+ let now=1000,rules='Archive/',ruleReads=0,enumerations=0,checks=0;
+ const h=setup({globals:{Date:class extends Date{static now(){return now;}}}});
+ const files=['Archive/NoteArchived.md','Book/NoteBeta.md','Book/NoteGamma.md'].map(path=>new TFile(path));
+ const complements={enabled:true,vault:false,internalLinks:true,get excludedFolders(){ruleReads++;return rules;}};
+ const index=new h.api.WriterComplements({settings:{complements},app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}});
+ index.ready=true;index.dirty=false;
+ const isExcluded=index.isExcluded.bind(index);
+ index.isExcluded=(file,exclusions)=>{checks++;return isExcluded(file,exclusions);};
+ const links=async()=>Array.from(await index.getSuggestions({query:'note'}),item=>item.insert);
+
+ assert.deepEqual(await links(),['[[Book/NoteBeta]]','[[Book/NoteGamma]]']);
+ assert.equal(ruleReads,1);
+ assert.equal(enumerations,1);
+ assert.equal(checks,3);
+
+ rules='Book/NoteBeta.md';
+ files.push(new TFile('Book/NoteNew.md'));
+ now=11000;
+ assert.deepEqual(await links(),['[[Book/NoteGamma]]']);
+ assert.equal(ruleReads,2);
+ assert.equal(enumerations,1);
+ assert.equal(checks,5);
+
+ now++;
+ assert.deepEqual(await links(),['[[Archive/NoteArchived]]','[[Book/NoteGamma]]','[[Book/NoteNew]]']);
+ assert.equal(ruleReads,3);
+ assert.equal(enumerations,2);
+ assert.equal(checks,9);
+});
 test('completion ranking saves are batched and flush on unload',async()=>{
  const h=setup();let saves=0,edits=0;
  const index=new h.api.WriterComplements({settings:{complements:{enabled:true,learnRanking:true}},app:{},saveSettings:async()=>{saves++;}});

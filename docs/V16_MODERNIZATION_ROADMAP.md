@@ -309,3 +309,9 @@ Phase 6 next deliverable: a reproducible read-only module/declaration/lifecycle 
 - CI #1414 passed Phase 11.9 (`6381983`). BookNav builds one lookup for nested chapter names per traversal when a chapter needs a fallback. Direct paths remain preferred, nested matches stay inside the project, and an ambiguous name remains unresolved. When reading project YAML, BookNav stops at the first matching index in the existing order, with the selected project first.
 - StoryLine sets line coordinates during rendering and updates only the endpoints attached to the dragged note. A regression with three lines, two connected to the dragged note, observes four coordinate writes per distinct move instead of twelve. It also covers repeated pointer coordinates, zoom, position persistence, and opening a note by click or Enter.
 - The changes use no persistent cache. Device profiling and Timeline CSS coordination remain open.
+
+### Phase 11.11 — autocomplete exclusions and bounded live YAML reads
+
+- CI #1415 passed Phase 11.10 (`ff63272`). Autocomplete normalizes excluded-folder rules once per vocabulary rebuild or internal-link request. A freshly enumerated link list skips the second exclusion check. A cached list still applies current exclusions on every request and keeps its original ten-second membership refresh.
+- Live YAML diagnostics inspect the first three characters for the opening delimiter. For possible frontmatter, CodeMirror reads at most 110,000 characters directly. The existing frontmatter-size check and warning behavior are preserved.
+- Three focused regressions cover exclusion matching and freshness, link-list expiry, and bounded reads through the live diagnostic callback. Device profiling and Timeline CSS coordination remain open.

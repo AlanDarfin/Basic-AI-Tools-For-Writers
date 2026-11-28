@@ -80,3 +80,7 @@ Run npm run build:css, npm run check:css, npm test. Test editor width with each 
 - Move the foundation, historical workflow and iconic fixes into core/, features/ and native/, preserving original Git blobs and cascade slots. Total categorized modules: 50/53.
 - Update audit and historical test source consumers; retain historical documentation as a record of past releases. Add categorized path coverage.
 - Three flat paths remain deliberately deferred: both Timeline sources and Homepage widgets, pending separate PR #175 integration. No runtime artifact changes or JS runtime refactor. Latest CI and visual QA remain pending.
+
+## Phase 12 — final CSS ownership and Timeline reconciliation
+
+All 53 CSS modules now have categorized paths in the original manifest order. The last three move into blocks/ (Timeline and Timeline/Dragger) and features/ (Homepage widgets). PR #175's additive geometry rules are incorporated at their original cascade slot in 632dd87; both unrelated moves preserve blob identity. Regressions retain V16 JavaScript paths and check categorized ownership and the 24 line/body/orientation combinations. Clean build synchronization, full CI and actual device rendering remain pending. See [Phase 12 QA](V16_PHASE12_QA.md).

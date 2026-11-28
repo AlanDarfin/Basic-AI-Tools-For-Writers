@@ -10,6 +10,9 @@ Pré-lançamento em revisão no PR #176. O rascunho usa a versão 15.2.0 como ba
 - **Integrações e tarefas.** Zotero e iCalendar param de iniciar novas etapas quando a operação perde a sessão que a iniciou. O LanguageTool preserva alterações mais recentes se uma gravação de conexão falhar. O painel de tarefas interrompe a busca substituída ao terminar o lote em andamento.
 - **Longform e Spaces.** Longform preserva a posição dos separadores ao alterar capítulos e grava as mudanças de cada variante juntas. A troca de Space atualiza a interface pelo mesmo fluxo no painel e no dock.
 
+- **Timeline.** Corrigida a geometria de linhas e marcadores, recorte dos cartões e estilos clássicos de corpo 2–4. Temas nomeados mantêm seus estilos próprios. Validação visual pendente.
+- **Desempenho e manutenção.** Menos enumerações repetidas de notas, leituras de metadados e atualizações de geometria; trabalho atrasado é cancelado ao encerrar a sessão. Os 124 módulos JS e 53 módulos CSS foram organizados por domínio, preservando ordem e identificadores. Sem benchmark final em dispositivos reais.
+
 ### Atualização e retorno à 15.2.0
 
 1. Salve as notas abertas e feche o Obsidian. Faça uma cópia do cofre, incluindo a pasta oculta `.obsidian`, e guarde os arquivos de instalação da 15.2.0. Mantenha a cópia privada, pois os dados do Basic podem conter credenciais e rascunhos. [Release 15.2.0](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/releases/tag/15.2.0)
@@ -25,6 +28,9 @@ Pré-lançamento em revisão no PR #176. O rascunho usa a versão 15.2.0 como ba
 - **Integrations and tasks.** Zotero and iCalendar stop dispatching follow-up work when their originating session ends. LanguageTool preserves newer changes if saving connection settings fails. The task dashboard stops a superseded search after the current batch finishes.
 - **Longform and Spaces.** Longform preserves divider positions during chapter edits and saves each variant's changes together. Space switching updates the UI through the same flow from the sidebar or dock.
 
+- **Timeline.** Corrected rail and marker geometry, clipping and classic body 2–4 styles. Named themes retain their appearance. Visual validation pending.
+- **Performance and maintenance.** Reduced repeated vault enumeration, metadata reads and geometry updates; delayed work is cancelled when its session ends. All 124 JS and 53 CSS modules are organized by domain with order and identifiers preserved. No final real-device benchmark.
+
 ### Upgrading and rolling back to 15.2.0
 
 1. Save open notes and close Obsidian. Back up the vault, including the hidden `.obsidian` folder, and save the 15.2.0 install files. Keep the backup private because Basic data can contain credentials and drafts. [15.2.0 release](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/releases/tag/15.2.0)
@@ -36,4 +42,4 @@ Pré-lançamento em revisão no PR #176. O rascunho usa a versão 15.2.0 como ba
 
 - Record the final commit and clean validation run for the three-file package. Run the build, bundle and CSS synchronization, JavaScript audit, regressions, community CSS lint, metadata checks, and package smoke test. [CI workflow](../.github/workflows/ci.yml)
 - Exercise the update and rollback above with existing V15 preferences, projects, notes, and Longform recovery copies. Run fresh activation, repeated disable and re-enable, and restart in an isolated vault.
-- Check Obsidian desktop at 1280×720 and in narrow split panes, and Android in portrait and landscape with the keyboard and native panels open. Cover light and dark themes, the Homepage, explorer and Spaces, Longform, grammar review, exports, and enabled companion integrations. Recheck Timeline after reconciling its independent PR. [Modernization roadmap](V16_MODERNIZATION_ROADMAP.md) · [Timeline PR #175](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/175)
+- Check Obsidian desktop at 1280×720 and in narrow split panes, and Android in portrait and landscape with the keyboard and native panels open. Cover light and dark themes, the Homepage, explorer and Spaces, Longform, grammar review, exports, and enabled companion integrations. Recheck integrated Timeline geometry against the 24 classic combinations and named themes. Record evidence in [Phase 12 QA](V16_PHASE12_QA.md). [Modernization roadmap](V16_MODERNIZATION_ROADMAP.md) · [Timeline PR #175](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/175)

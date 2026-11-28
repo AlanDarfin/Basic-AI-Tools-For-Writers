@@ -25,6 +25,7 @@ Status: in progress. This is a maintenance and reliability release, not a rewrit
 | 9 | JS data and performance | Settings migration/persistence, vault scanning/indexes, debouncing, cancellation, stale async responses, bounded caches, render invalidation and mobile memory |
 | 10 | JS architecture and integration | Explicit ordered source manifest, domain folders, incremental extraction of legacy runtime prefix, narrow interfaces; preserve generated order and stable source identifiers or migrate tests intentionally |
 | 11 | Unified verification and release | Full clean build, syntax, static audits, regression suite, visual/runtime smoke tests, data recovery and upgrade from V15; release notes and rollback instructions |
+| 12 | Final V16 integration and release preparation | Reconcile Timeline, complete CSS ownership, review conflicts, verify desktop/Android/720p, compatibility and regressions, finalize bilingual changelog and rollback |
 
 ## JavaScript workstreams
 
@@ -327,3 +328,12 @@ Phase 6 next deliverable: a reproducible read-only module/declaration/lifecycle 
 - LanguageTool local correction selects sentence bounds without allocating a complete boundary array; automatic paragraph checks skip unused sentence computations and reuse bounds for edits within one paragraph. Review-panel lookup stops at the first match. Compared the previous and revised window/scope implementations across 785 deterministic edit positions and lengths (including CRLF, empty text and long paragraphs).
 - Selection Reader coalesces delayed pointer menus and cancels pending work on unload. The static audit now inventories creation and cleanup call sites by file and resource family (timers, intervals, frames, observers, listeners and abort controllers). This is not a leak detector; managed and cross-module cleanup may not appear in the same file.
 - Regression fixtures exercise floating geometry, obsolete callbacks, grammar window semantics, reader cleanup and resource reporting. Syntax and exact bundle region substitution checked. Phase 11 implementation is complete; full CI, actual desktop/Android performance and integration QA, and Timeline CSS reconciliation remain release gates. No new dependencies, CSS, settings schema changes, or claims of measured runtime speedup.
+
+## Phase 12 — consolidated final integration and release readiness
+
+- **12.1 Timeline:** CI #1418 passed the Phase 11 head. Commit 632dd87 incorporates PR #175 (1d9ba41) source geometry into V16 without replacing unrelated CSS. Relocated JavaScript consumers are preserved; the 24 line/body/orientation parser and geometry assertions are added. The separate PR stays open until integration is verified; do not merge it independently afterward without reconciliation.
+- **12.2 CSS architecture:** the last three CSS files are now under blocks/ and features/. Identified consumers are migrated and all 53 modules must have categorized paths. Basename order and the original blobs of both pure moves are preserved. The exact Timeline addition is inserted at its original cascade boundary; deduplication reports zero removals.
+- **12.3 Module conflict review:** the Timeline source is an exact extension of the V16 source. Other modules, generated JS, settings index, dependencies and stable IDs are unchanged. Edited JS tests and manifest parsed in isolation; existing JS AST, CSS and DOM-contract audits must pass in new CI. Static checks do not establish visual correctness.
+- **12.4 Device QA:** real Obsidian desktop (1280×720 and narrow splits), Android portrait/landscape, keyboard and light/dark testing pending; use [the acceptance matrix](V16_PHASE12_QA.md).
+- **12.5 Compatibility:** final clean build, regressions, upgrade/rollback, integrations and recovery are mandatory. CI #1418 covers Phase 11 only.
+- **12.6 Release:** bilingual notes updated with architecture, performance and Timeline. Keep PR #176 draft and version 15.2.0 unchanged until CI and device checks pass. No merge or release yet.

@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 15.2.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 16.0.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -11,6 +11,8 @@ O Basic reúne escrita de capítulos, planejamento de histórias, edição, uma 
 A busca de tarefas exclui checkboxes dentro de propriedades, comentários e blocos de código e mostra quanto do cofre foi examinado. Leituras de voz pendentes são canceladas ao parar, desligar a leitura ou mudar a nota ou o provedor. O título e a logo da página inicial ganham destaque, preservando o layout de painéis estreitos.
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
+
+**V16:** CSS com escopo mais preciso, módulos organizados por domínio, proteção do ciclo de vida, redução de trabalho repetido e correções na Timeline. Consulte as [notas da versão](releases/16.0.0.md) para ver as validações e verificações ainda pendentes em dispositivos.
 
 ## Instale e ajuste ao seu trabalho
 

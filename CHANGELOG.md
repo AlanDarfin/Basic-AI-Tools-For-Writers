@@ -1,5 +1,15 @@
 # Changelog — Basic
 
+## 16.0.0 — Modernização do CSS e JavaScript
+
+- 124 módulos JavaScript e 53 módulos CSS organizados por domínio, preservando ordem e IDs.
+- Geometria e responsividade da Timeline, Homepage, Longform, Spaces, ferramentas de revisão e controles nativos.
+- Proteção contra callbacks obsoletos, interceptadores de menu retidos e operações assíncronas após desativação.
+- Redução de enumerações, leituras e atualizações redundantes; auditorias CSS/JS aprimoradas e regressões específicas.
+- CI automatizado aprovado em duas rodadas; homologação em Obsidian desktop/Android e benchmark em dispositivo real permanecem pendentes.
+
+[Notas completas em português e inglês](docs/releases/16.0.0.md)
+
 ## 15.2.0 — Timeline, blocos Markdown e tarefas
 
 - Timeline narrativa responsiva, melhorias nos blocos Markdown e edição segura.

@@ -1,12 +1,12 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const home=fs.readFileSync('src/v8/writing-home.js','utf8');
-const frames=fs.readFileSync('src/v8/finish-blocks.js','utf8');
-const spaces=fs.readFileSync('src/v9/smart-spaces.js','utf8');
-const timeline=fs.readFileSync('src/v9/timeline-blocks.js','utf8');
-const drag=fs.readFileSync('src/v10/block-dragger.js','utf8');
-const css=fs.readFileSync('src/styles/v12-0-5-timeline-dragger.css','utf8');
-const homeCss=fs.readFileSync('src/styles/v12-0-5-home-widgets.css','utf8');
+const home=fs.readFileSync('src/workspace/writing-home.js','utf8');
+const frames=fs.readFileSync('src/blocks/finish-blocks.js','utf8');
+const spaces=fs.readFileSync('src/workspace/smart-spaces.js','utf8');
+const timeline=fs.readFileSync('src/blocks/timeline-blocks.js','utf8');
+const drag=fs.readFileSync('src/editor/block-dragger.js','utf8');
+const css=fs.readFileSync('src/styles/blocks/v12-0-5-timeline-dragger.css','utf8');
+const homeCss=fs.readFileSync('src/styles/features/v12-0-5-home-widgets.css','utf8');
 const normalize=vm.runInNewContext(frames+'\nwriterV8HomeNormalizeFrames',{writerV8HomeValidURL:()=>null,writerV8HomeIconName:()=> 'globe',writerV9SafeHex:()=>''});
 const dragAPI=vm.runInNewContext(drag+'\n({writerV106DragHasText,writerV106DragBlocks,writerV106DragBlockAt,writerV106DragMove})',{console,writerUi:pt=>pt});
 const parse=vm.runInNewContext(timeline+'\nwriterV95TimelineParse',{console,writerUi:pt=>pt});
@@ -58,4 +58,24 @@ test('dragger handles only nonempty lines, captures grip on body, and preserves 
  assert.match(drag,/if\(!writerV106DragHasText\(lines,pos\.line\)\)return null/);
  assert.ok(dragAPI.writerV106DragBlocks(lines).length>=3);
  assert.ok(dragAPI.writerV106DragMove('first\n\nsecond',0,1,3));
+});
+
+test('narrative line and body geometry is bounded and shipped in the CSS bundle',()=>{
+ const fix=css.slice(css.indexOf('/* Timeline geometry:'));
+ const shipped=fs.readFileSync('styles.css','utf8');
+ assert.ok(shipped.includes(fix.trimEnd()),'shipping CSS contains the geometry rules');
+ for(const line of [2,3,4,5]){
+  for(const body of [2,3,4]){
+   for(const layout of ['vertical','horizontal']){
+    const cfg=parse('layout: '+layout+'\nline: '+line+'\nbody: '+body+'\n\n+ 1700 a 1800\n+ A title\n+ Long text').config;
+    assert.equal(cfg.line,line);assert.equal(cfg.body,body);assert.equal(cfg.layout,layout);
+   }
+  }
+ }
+ assert.match(fix,/grid-template-columns:var\(--writer-v95-axis-gutter\) minmax\(0,1fr\)/);
+ assert.match(fix,/bottom:calc\(var\(--writer-v95-axis-gutter\)\/-2\)/);
+ assert.match(fix,/flex:0 0 min\(100%,clamp\(205px,85%,320px\)\)/);
+ assert.match(fix,/border-inline-end:8px solid var\(--writer-v95-banner\)/);
+ assert.match(fix,/max-width:calc\(100% - 2 \* var\(--writer-v95-card-inset\)\)/);
+ assert.match(fix,/is-heading-only > \.writer-v95-timeline-head/);
 });

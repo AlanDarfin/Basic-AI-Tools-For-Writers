@@ -1,9 +1,10 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const {resolveSourcePath}=require('../scripts/js-manifest.js');
 class TFile{}
 class ItemView{}
 const expose=(name,items,extra={})=>vm.runInNewContext(
- fs.readFileSync('src/v10/'+name+'.js','utf8')+'\n({'+items.join(',')+'})',
+ fs.readFileSync(resolveSourcePath('src/v10/'+name+'.js'),'utf8')+'\n({'+items.join(',')+'})',
  {console,Math,Date,Number,String,JSON,Set,Map,Array,Uint8Array,URL,TFile,ItemView,Promise,
   writerUi:(pt,en)=>en,writerV83StudySchedule:()=>({interval:10}),...extra}
 );
@@ -11,7 +12,7 @@ const db=expose('data-tables',['writerV107DbSpec','writerV107DbFormula','writerV
 const zotero=expose('zotero-web',['writerV107ZoteroUrl','writerV107ZoteroNormalize','writerV107ZoteroMarkdown','writerV107ZoteroCsl','writerV107ZoteroConfig']);
 const study=expose('study-fsrs',['writerV107StudyConfig','writerV107StudyRetrievability','writerV107StudySchedule','writerV107StudyExportRows','writerV107StudyImportRows']);
 const feeds=expose('calendar-feeds',['writerV107CalendarConfig','writerV107CalendarUrl','writerV107CalendarHash']);
-const graph=expose('story-graph',['writerV107GraphLinks','writerV107GraphPositions','writerV107GraphBuild','writerV107GraphConfig']);
+const graph=expose('story-graph',['writerV107GraphLinks','writerV107GraphPositions','writerV107GraphBuild','writerV107GraphConfig','writerV107GraphRender']);
 const editor=expose('editor-pro',['writerV107ReplacePreview','writerV107ReplacePlain','writerV107EditorYamlState']);
 const speech=expose('speech-accessibility',['writerV107SpeechChunks','writerV107SpeechConfig']);
 const media=expose('media-drag-extension',['writerV107CrossNoteBlock','writerV107MediaConfig'],{writerV106DragBlockAt:()=>({start:0,end:2})});
@@ -33,6 +34,22 @@ test('Database index remains bounded and CSV escapes spreadsheet formulas',()=>{
  const rows=db.writerV107DbRows({app,settings:{}},{folder:'',columns:['file','priority'],filter:'priority > 3',sort:'priority',order:'asc',formulas:[],rollups:[],limit:20});
  assert.equal(rows.length,1);assert.equal(rows[0].file.path,'B.md');
  assert.ok(db.writerV107DbCsv([{data:{file:'=SUM(A1:A2)'}}],['file']).includes("'=SUM"));
+});
+test('database visits only the first eligible files before metadata filtering and display sorting',()=>{
+ const pathReads=[],metadataReads=[];
+ const files=Array.from({length:200},(_,index)=>({index,basename:'Note '+index,
+  get path(){pathReads.push(index);return (index%2?'Books/':'Book/')+index+'.md';}
+ }));
+ const app={vault:{getMarkdownFiles:()=>files},metadataCache:{getFileCache:file=>{
+  metadataReads.push(file.index);
+  return {frontmatter:{show:file.index>=32?'yes':'no',score:48-file.index}};
+ }}};
+ const plugin={app,settings:{v107Db:{maxFiles:25.9}}};
+ const spec=db.writerV107DbSpec('folder: /Book/\nfilter: show = yes\nsort: score\nlimit: 5');
+ const rows=db.writerV107DbRows(plugin,spec);
+ assert.deepEqual([...new Set(pathReads)],Array.from({length:49},(_,i)=>i));
+ assert.deepEqual(metadataReads,Array.from({length:25},(_,i)=>i*2));
+ assert.deepEqual(Array.from(rows,row=>row.file.index),[48,46,44,42,40]);
 });
 test('database rollups resolve spaced wiki-links and skip empty or boolean numeric values',()=>{
  const notes=new Map(['Index','A','B','C','D'].map(basename=>[basename,
@@ -93,6 +110,49 @@ test('StoryLine map reads relations and builds graph edges without network',()=>
  assert.deepEqual(Array.from(graph.writerV107GraphLinks(['[[B|Name]]'])),['B']);
  assert.equal(graph.writerV107GraphPositions(model,{layout:'radial',positions:{}}).length,2);
 });
+test('StoryLine dragging updates only its own line endpoints and saves its zoom-adjusted position',()=>{
+ class Element{
+  constructor(tag,ownerDocument){
+   this.tag=tag;this.ownerDocument=ownerDocument;this.attrs={};this.writes=[];this.children=[];this.events={};this.style={};
+  }
+  empty(){this.children=[];}
+  addClass(){}
+  appendChild(child){this.children.push(child);return child;}
+  createDiv(options){return this.createEl('div',options);}
+  createEl(tag){return this.appendChild(new Element(tag,this.ownerDocument));}
+  setAttribute(name,value){this.attrs[name]=value;this.writes.push([name,value]);}
+  addEventListener(event,fn){this.events[event]=fn;}
+ }
+ const doc={createElementNS:(_ns,tag)=>new Element(tag,doc)};
+ const host=new Element('div',doc),opened=[];
+ const files=['A','B','C','D'].map(basename=>({path:basename+'.md',basename}));
+ const relations={A:['B'],C:['A','D']};
+ const positions={'A.md':{x:100,y:120},'B.md':{x:200,y:220},'C.md':{x:300,y:320},'D.md':{x:400,y:420}};
+ let saves=0;
+ const plugin={settings:{v107Graph:{positions}},saveSettings:async()=>{saves++;},app:{vault:{getMarkdownFiles:()=>files},metadataCache:{
+  getFileCache:file=>({frontmatter:{tags:['character'],relationships:relations[file.basename]}}),
+  getFirstLinkpathDest:name=>files.find(file=>file.basename===name)
+ },workspace:{getLeaf:()=>({openFile:file=>{opened.push(file);}})}}};
+ graph.writerV107GraphRender(plugin,host);
+ const zoom=host.children[0].children.find(el=>el.tag==='select');
+ const svg=host.children[1].children[0];
+ const lines=svg.children.filter(el=>el.tag==='line'),dots=svg.children.filter(el=>el.tag==='g');
+ const coordinates=line=>['x1','y1','x2','y2'].map(key=>line.attrs[key]);
+ assert.deepEqual(lines.map(coordinates),[['100','120','200','220'],['300','320','100','120'],['300','320','400','420']]);
+ for(const el of [...lines,...dots])el.writes.length=0;
+ zoom.value='150';zoom.events.change();
+ const down={button:0,clientX:10,clientY:20,pointerId:1,preventDefault(){}};
+ dots[0].events.pointerdown(down);
+ const point={clientX:40,clientY:35};
+ dots[0].events.pointermove(point);dots[0].events.pointermove(point);
+ assert.deepEqual(lines.map(line=>line.writes),[[['x1','120'],['y1','130']],[['x2','120'],['y2','130']],[]]);
+ assert.deepEqual(dots[0].writes,[['transform','translate(120 130)']]);
+ dots[0].events.pointerup();
+ assert.equal(saves,1);assert.deepEqual({...positions['A.md']},{x:120,y:130});assert.deepEqual(opened,[]);
+ dots[1].events.pointerdown(down);dots[1].events.pointerup();
+ dots[2].events.keydown({key:'Enter'});
+ assert.deepEqual(opened,[files[1],files[2]]);assert.equal(saves,1);
+});
 test('Enhancement batch replace is literal and non-destructive in preview',()=>{
  const file={path:'A.md'},src='Word word word';
  const preview=editor.writerV107ReplacePreview([{file,text:src}],'word','new',false);
@@ -103,6 +163,37 @@ test('Enhancement batch replace is literal and non-destructive in preview',()=>{
  assert.equal(valid.valid,true);
  const invalid=editor.writerV107EditorYamlState('---\na: (\n---\ntext',()=>{throw Error('bad value')});
  assert.equal(invalid.valid,false);
+});
+test('live YAML diagnostics reads only the document prefix and clears old warnings',()=>{
+ let updateListener,runTimer,banner;
+ const slices=[],parsed=[];
+ const dom={isConnected:true,querySelector:()=>banner,appendChild:node=>{banner=node;},ownerDocument:{
+  createElement:()=>({setAttribute(){},remove(){banner=undefined;}})
+ }};
+ const {writerV107EditorRegister}=expose('editor-pro',['writerV107EditorRegister'],{
+  EditorView:{updateListener:{of:fn=>fn}},clearTimeout(){},setTimeout(fn){runTimer=fn;},
+  require:()=>({parseYaml(text){parsed.push(text);if(text==='broken: [')throw Error('Invalid YAML');}})
+ });
+ writerV107EditorRegister({settings:{},addCommand(){},registerEditorExtension:fn=>{updateListener=fn;}});
+ const tail='Body of the note\n'.repeat(10000);
+ const update=text=>{
+  const doc={length:text.length,sliceString(from,to){slices.push([from,to]);return text.slice(from,to);},
+   toString(){assert.fail('Live YAML diagnostics should never serialize the whole note');}};
+  updateListener({view:{dom,state:{doc}},docChanged:true});runTimer();
+ };
+ update('---\nbroken: [\n---\n'+tail);
+ assert.deepEqual(slices.splice(0),[[0,3],[0,110000]]);
+ assert.deepEqual(parsed,['broken: [']);assert.equal(banner.textContent,'YAML: Invalid YAML');
+ update(tail);
+ assert.deepEqual(slices.splice(0),[[0,3]]);
+ assert.deepEqual(parsed,['broken: [']);assert.equal(banner,undefined);
+ update('---\n'+'x'.repeat(100001)+'\n---\n'+tail);
+ assert.deepEqual(slices.splice(0),[[0,3],[0,110000]]);
+ assert.equal(parsed.length,1);assert.equal(banner.textContent,'YAML: Frontmatter too large');
+ const valid='---\nstatus: draft\n---\n';
+ update(valid);
+ assert.deepEqual(slices,[[0,3],[0,valid.length]]);
+ assert.deepEqual(parsed,['broken: [','status: draft']);assert.equal(banner,undefined);
 });
 test('Offline speech splits long text without dropping words',()=>{
  const text='Long sentence. '.repeat(600),pieces=speech.writerV107SpeechChunks(text,200);
@@ -116,10 +207,11 @@ test('Cross-note move extracts either a selection or full block safely',()=>{
  assert.equal(media.writerV107CrossNoteBlock(editor).text,'- Parent\n  - child');
 });
 test('All 10.7 sources are restored in active source list and package',()=>{
- const read=p=>fs.readFileSync(p,'utf8'),build=read('scripts/build-v3.js'),enhancements=read('src/v10/enhancements.js');
+ const read=p=>fs.readFileSync(p,'utf8'),enhancements=read('src/core/enhancements.js');
+ const {sourceIds}=require('../scripts/js-manifest.js');
  for(const name of ['data-tables','zotero-web','study-fsrs','calendar-feeds','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
-  assert.ok(build.match(/const sources=(\[[^;]+\]);/)?.[1].includes("'v10/"+name+"'"));
-  assert.ok(fs.existsSync('src/v10/'+name+'.js'));
+  assert.ok(sourceIds.includes('src/v10/'+name+'.js'));
+  assert.ok(fs.existsSync(resolveSourcePath('src/v10/'+name+'.js')));
  }
  assert.match(enhancements,/writerV107RegisterAfterStartup\(plugin\)/);
  assert.match(enhancements,/writerV107Settings\(plugin,panel\)/);

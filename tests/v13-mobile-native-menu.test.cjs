@@ -27,8 +27,8 @@ function harness(){
   onHide(callback){this.hideCallback=callback;}
  }
  const baseParent=Menu.prototype.setParentElement,baseShow=Menu.prototype.showAtPosition;
- const api=vm.runInNewContext(fs.readFileSync('src/v10/sidebar-width-1010.js','utf8')+'\n'+
-  fs.readFileSync('src/v12/mobile-ux-1201.js','utf8')+'\n({writerV1201NativeAction,writerV1012OpenNativeAction})',{
+ const api=vm.runInNewContext(fs.readFileSync('src/workspace/sidebar-width-1010.js','utf8')+'\n'+
+  fs.readFileSync('src/platform/mobile-ux-1201.js','utf8')+'\n({writerV1201NativeAction,writerV1012OpenNativeAction})',{
    console:{warn(){}},Menu,MutationObserver,writerUi:(_pt,en)=>en,
    setTimeout:(fn,delay=0)=>{const id=++serial;timers.set(id,{fn,at:now+delay});return id;},
    clearTimeout:id=>timers.delete(id),Notice:class{constructor(message){notices.push(message);}}
@@ -141,4 +141,23 @@ test('unloading cancels deferred actions and closes active popups while releasin
  assert.equal(native.parentEl.isConnected,false);
  assert.equal(next.plugin._writerV1010NativeActionPending,false);
  assert.equal(next.refreshes(),0,'Unloading does not queue another render');
+});
+
+test('foreign wrappers retaining the temporary relay cannot reanchor or close later menus',()=>{
+ const h=harness();let native,foreign,retainedParent,retainedShow;
+ const source=h.action(()=>{
+  retainedParent=h.Menu.prototype.setParentElement;
+  retainedShow=h.Menu.prototype.showAtPosition;
+  h.Menu.prototype.setParentElement=function(...args){return retainedParent.apply(this,args);};
+  h.Menu.prototype.showAtPosition=function(...args){return retainedShow.apply(this,args);};
+  native=new h.Menu();native.setParentElement(source).showAtPosition({x:0,y:0});
+ });
+ h.api.writerV1201NativeAction(h.plugin,source,'More options');h.advance();
+ assert.notEqual(native.parentEl,source);
+ foreign=new h.Menu();foreign.setParentElement(source).showAtPosition({x:71,y:82});
+ assert.equal(foreign.parentEl,source);
+ assert.equal(foreign.position.x,71);
+ h.stop();
+ assert.equal(native.dom.isConnected,false);
+ assert.equal(foreign.dom.isConnected,true);
 });

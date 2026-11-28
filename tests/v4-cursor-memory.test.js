@@ -2,14 +2,57 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const src=fs.readFileSync('src/v4/cursor-memory.js','utf8');
+const src=fs.readFileSync('src/editor/cursor-memory.js','utf8');
 const {writerCursorMerge,writerCursorClamp,WriterCursorMemory}=vm.runInNewContext(src+'\n({writerCursorMerge,writerCursorClamp,WriterCursorMemory})',{
  writerModuleOn:()=>true,writerUi:(pt,en)=>en,
  MarkdownView:class{},EditorView:{},Setting:class{},Notice:class{},
  console,setTimeout,clearTimeout
 });
+
+function cursorLifecycleRegression(){
+ const tasks=new Map();let id=0;
+ const schedule=(fn,ms)=>{tasks.set(++id,{fn,ms});return id;};
+ const cancel=task=>tasks.delete(task);
+ const tick=ms=>{
+  for(const [task,item] of [...tasks])if(item.ms===ms&&tasks.delete(task))item.fn();
+ };
+ const api=vm.runInNewContext(src+'\n({writerCursorMerge,WriterCursorMemory})',{
+  writerModuleOn:()=>true,writerUi:(pt,en)=>en,EditorView:{},console,
+  setTimeout:schedule,clearTimeout:cancel
+ });
+ const settings={};api.writerCursorMerge(settings);
+ const listeners=new Map(),dom={
+  addEventListener:(name,fn)=>listeners.set(name,fn),
+  removeEventListener:(name,fn)=>{if(listeners.get(name)===fn)listeners.delete(name);}
+ };
+ let scrolls=0;
+ const editor={cm:{dom},cursor:{line:0,ch:0},getCursor(){return this.cursor;},
+  lineCount:()=>1,getLine:()=> 'chapter',setSelection(anchor,head){this.cursor=head;},
+  scrollTo(){scrolls++;}};
+ const view={file:{path:'a.md',extension:'md'},editor};
+ const plugin={settings,app:{isMobile:true,workspace:{getLeavesOfType:()=>[{view}]}},saveSettings:async()=>{}};
+ const memory=new api.WriterCursorMemory(plugin);
+ const bookmark={head:{line:0,ch:3},anchor:{line:0,ch:3},left:0,top:30};
+ settings.cursorPositions['a.md']=bookmark;
+ memory.restore(view);tick(180);
+ assert.equal(listeners.size,2);assert.equal(tasks.size,3);
+ const stale=tasks.values().next().value.fn;
+ listeners.get('touchstart')();
+ assert.equal(listeners.size,0);assert.equal(tasks.size,0);assert.equal(memory.pending.size,0);
+ editor.cursor={line:0,ch:0};memory.restore(view);
+ stale();assert.equal(memory.pending.size,1,'old callback cannot clear a new restore');
+ tick(180);assert.equal(scrolls,2);assert.equal(listeners.size,2);
+ return memory.stop().then(()=>{
+  assert.equal(tasks.size,0);assert.equal(listeners.size,0);assert.equal(memory.pending.size,0);
+  assert.equal(settings.cursorPositions['a.md'],bookmark,'shutdown preserves pending bookmark');
+  memory.restore(view);assert.equal(tasks.size,0,'stopped instance cannot schedule work');
+ });
+}
+
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
+ await cursorLifecycleRegression();
+ console.log('PASS cursor restore ownership and shutdown');
  const settings={};
  writerCursorMerge(settings);
  assert.equal(settings.cursorMemory.enabled,true);
@@ -62,10 +105,11 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  assert.ok(Object.keys(memory.entries).length<=50);
  console.log('PASS bookmarks are bounded');
 
- const css=fs.readFileSync('styles.css','utf8'),integration=fs.readFileSync('src/v4/integrations.js','utf8'),bundle=fs.readFileSync('main.js','utf8');
+ const css=fs.readFileSync('styles.css','utf8'),integration=fs.readFileSync('src/integrations/integrations.js','utf8'),bundle=fs.readFileSync('main.js','utf8');
  assert.ok(integration.includes("Decoration.line({class:'writer-v4-typewriter-current-line'})"));
  assert.ok(css.includes('.cm-line.writer-v4-typewriter-current-line'));
- assert.match(css,/body\.writer-v4-typewriter \.cm-editor \.cm-line\s*\{\s*padding-inline-start:10px;/);
+ assert.match(css,/body\.writer-v4-typewriter \.cm-editor\.writer-v4-typewriter-engaged \.cm-line\s*\{\s*padding-inline-start:10px;/);
+ assert.doesNotMatch(css,/body\.writer-v4-typewriter \.cm-editor \.cm-line\s*\{/);
  assert.match(css,/\.cm-line\.writer-v4-typewriter-current-line::before\s*\{[^}]*inset-inline-start:0;[^}]*width:3px;/);
  assert.doesNotMatch(css,/box-shadow:\s*inset\s+3px\s+0\s+0\s+var\(--interactive-accent\)/);
  assert.ok(css.includes('.cm-line:not(.writer-v4-typewriter-current-line)'));

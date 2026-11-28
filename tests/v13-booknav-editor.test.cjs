@@ -3,7 +3,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=fs.readFileSync('src/blocks/format-blocks.js','utf8')+'\n'+fs.readFileSync('src/projects/longform-navigation.js','utf8');
+const navigation=fs.readFileSync('src/projects/longform-navigation.js','utf8');
+const source=fs.readFileSync('src/blocks/format-blocks.js','utf8')+'\n'+navigation;
 class TFile{constructor(path){this.path=path;this.extension='md';this.basename=path.split('/').pop().replace(/\.md$/,'');}}
 class Doc{constructor(text){this.text=text;this.length=text.length;}toString(){return this.text;}}
 class Element{
@@ -89,6 +90,62 @@ function harness(options={}){
   get value(){return fieldValue;},get synchronousDispatches(){return synchronousDispatches;},get dispatches(){return dispatches;}};
 }
 function footer(h){const ranges=h.decorations().ranges;assert.equal(ranges.length,1);return ranges[0];}
+
+function projectLookup(globals={}){
+ return vm.runInNewContext(navigation.slice(0,navigation.indexOf('function writerBookNavButtons'))+
+  '\n({writerBookNavFindSceneFile,writerBookNavFlatten,writerBookNavFindProjectAsync})',{
+  TFile,lfFlattenScenes:scenes=>scenes,lfPath:(...parts)=>parts.filter(Boolean).join('/'),console,...globals
+ });
+}
+test('nested BookNav lookups share one index and retain folder boundaries and ambiguity',()=>{
+ const index=new TFile('Book/Index.md');index.parent={path:'Book'};
+ const paths=['Book/Exact.md','Book/Deep/Exact.md','Book/Stale/Only.md','Book/Deep/Only.md',
+  'Book/First/Ambiguous.md','Book/Second/Ambiguous.md','Bookish/Outside.md'];
+ const files=paths.map(path=>new TFile(path)),live=new Map(files.map(file=>[file.path,file]));
+ live.delete('Book/Stale/Only.md');
+ let inspections=0,scans=0;
+ for(let i=0;i<80;i++){
+  const name='Noise'+i,file=new TFile('Book/Noise/'+name+'.md');
+  Object.defineProperty(file,'basename',{get(){inspections++;return name;}});
+  files.push(file);live.set(file.path,file);
+ }
+ const app={vault:{getMarkdownFiles:()=>{scans++;return files;},getAbstractFileByPath:path=>live.get(path)}};
+ const api=projectLookup(),project={file:index,format:'scenes',meta:{},scenes:[{title:'Exact'}]};
+ assert.equal(api.writerBookNavFlatten(project,app)[0].path,'Book/Exact.md');
+ assert.equal(scans,0);
+ project.scenes.push({title:'Nested/Only.md'},{title:'Ambiguous'},{title:'Outside'});
+ assert.deepEqual(Array.from(api.writerBookNavFlatten(project,app),scene=>scene.path),
+  ['Book/Exact.md','Book/Deep/Only.md',null,null]);
+ assert.equal(scans,1);assert.equal(inspections,80);
+ const duplicate=new TFile('Book/New/Only.md');
+ files.push(duplicate);live.set(duplicate.path,duplicate);
+ assert.equal(api.writerBookNavFlatten(project,app)[1].path,null);
+ assert.equal(scans,2);assert.equal(inspections,160);
+ assert.equal(api.writerBookNavFindSceneFile(project,{title:'Outside'},app),null);
+});
+test('BookNav YAML fallback stops at the first matching index in preference order',async()=>{
+ const chapter=new TFile('Book/Nested/Chapter.md');
+ const files=['A','B','C'].map(name=>new TFile('Book/'+name+'.md'));
+ const projects=new Map(files.map(file=>{
+  file.parent={path:'Book'};
+  return [file,{file,format:'scenes',meta:{},scenes:[]}];
+ }));
+ const [first,selected,last]=files,live=new Map([...files,chapter].map(file=>[file.path,file]));
+ const yaml=new Map(files.map(file=>[file.path,[{title:'Nested/Chapter'}]])),reads=[];
+ const api=projectLookup({longformIndex:file=>projects.get(file),parseYaml:key=>({longform:{scenes:yaml.get(key)}})});
+ const app={vault:{getMarkdownFiles:()=>[...files,chapter],getAbstractFileByPath:path=>live.get(path),
+  cachedRead:async file=>{reads.push(file.path);return '---\n'+file.path+'\n---\n';}}};
+ assert.equal((await api.writerBookNavFindProjectAsync(app,chapter.path,selected.path)).index.file,selected);
+ assert.deepEqual(reads,[selected.path]);
+ reads.length=0;
+ yaml.set(selected.path,[]);
+ assert.equal((await api.writerBookNavFindProjectAsync(app,chapter.path,selected.path)).index.file,first);
+ assert.deepEqual(reads,[selected.path,first.path]);
+ reads.length=0;
+ yaml.set(first.path,[]);yaml.set(last.path,[]);
+ assert.equal(await api.writerBookNavFindProjectAsync(app,chapter.path,selected.path),null);
+ assert.deepEqual(reads,[selected.path,first.path,last.path]);
+});
 
 test('automatic navigation supplies block widgets from a StateField while virtual auto navigation is active',async()=>{
  const h=harness();assert.equal(h.plugin.settings.bookNavigation.auto,false);

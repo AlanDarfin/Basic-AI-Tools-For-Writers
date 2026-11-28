@@ -8817,7 +8817,10 @@ function writerBookNavMerge(settings){
  settings.bookNavigation={...WRITER_BOOKNAV_DEFAULTS,...(old&&typeof old==='object'&&!Array.isArray(old)?old:{})};
  return settings.bookNavigation;
 }
-function writerBookNavFindSceneFile(index,entry,app,getMarkdownFiles=()=>app.vault.getMarkdownFiles()){
+function writerBookNavSceneBasename(title){
+ return String(title||'').trim().replace(/\.md$/i,'').split('/').pop();
+}
+function writerBookNavFindSceneFile(index,entry,app,getNestedCandidates){
  const parent=index.file.parent?.path||'';
  const folder=String(index.meta?.sceneFolder||'/').replace(/^\/+|\/+$/g,'');
  const title=String(entry?.title||'').trim();
@@ -8838,20 +8841,40 @@ function writerBookNavFindSceneFile(index,entry,app,getMarkdownFiles=()=>app.vau
  // A Longform scene can live in a nested folder. Search *inside this project*
  // only, and only when the basename is unambiguous, never across other books.
  const projectRoot=parent?parent+'/':'';
- const basename=title.replace(/\.md$/i,'').split('/').pop();
- const matches=getMarkdownFiles().filter(file=>
-  (file.path.startsWith(projectRoot)||!parent)&&file.basename===basename&&
-  app.vault.getAbstractFileByPath(file.path) instanceof TFile
- );
- return matches.length===1?matches[0]:null;
+ const basename=writerBookNavSceneBasename(title);
+ const candidates=getNestedCandidates?getNestedCandidates(basename):app.vault.getMarkdownFiles();
+ let match=null;
+ for(const file of candidates){
+  const path=file.path;
+  if(!getNestedCandidates&&(!path.startsWith(projectRoot)||file.basename!==basename))continue;
+  if(!(app.vault.getAbstractFileByPath(path) instanceof TFile))continue;
+  if(match)return null;
+  match=file;
+ }
+ return match;
 }
 function writerBookNavFlatten(index,app){
  if(!index||index.format!=='scenes')return [];
  const entries=lfFlattenScenes(index.scenes),out=[];
- let markdownFiles;
- const getMarkdownFiles=()=>markdownFiles??=app.vault.getMarkdownFiles();
+ let byBasename;
+ const getNestedCandidates=basename=>{
+  if(!byBasename){
+   byBasename=new Map();
+   const names=new Set(entries.map(entry=>writerBookNavSceneBasename(entry.title)));
+   const parent=index.file.parent?.path||'',root=parent?parent+'/':'';
+   for(const file of app.vault.getMarkdownFiles()){
+    if(!file.path.startsWith(root))continue;
+    const name=file.basename;
+    if(!names.has(name))continue;
+    const candidates=byBasename.get(name);
+    if(candidates)candidates.push(file);
+    else byBasename.set(name,[file]);
+   }
+  }
+  return byBasename.get(basename)||[];
+ };
  for(let i=0;i<entries.length;i++){
-  const file=writerBookNavFindSceneFile(index,entries[i],app,getMarkdownFiles);
+  const file=writerBookNavFindSceneFile(index,entries[i],app,getNestedCandidates);
   const level=Math.max(0,Math.floor(Number(entries[i].indent)||0));
   // Entries lacking a valid note still determine hierarchy and placement but
   // should never produce a navigation button to an invented or missing file.
@@ -8918,7 +8941,6 @@ async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
  if(!(sourceFile instanceof TFile)||sourceFile.extension!=='md')return null;
  const indexes=app.vault.getMarkdownFiles().map(file=>longformIndex(file,app)).filter(Boolean);
  indexes.sort((a,b)=>Number(b.file.path===selectedIndex)-Number(a.file.path===selectedIndex));
- const matches=[];
  for(const index of indexes){
   // Obsidian's metadata cache may contain the Longform header but omit or
   // temporarily lag behind its nested scenes. The Projects sidebar already
@@ -8933,10 +8955,9 @@ async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
    }
   }catch(error){console.warn('[Basic AI] Longform index fallback:',error);}
   const items=writerBookNavFlatten(actual,app);
-  if(items.some(item=>item.path===sourcePath))matches.push({index:actual,items});
+  if(items.some(item=>item.path===sourcePath))return {index:actual,items};
  }
- if(!matches.length)return null;
- return matches.find(match=>match.index.file.path===selectedIndex)||matches[0];
+ return null;
 }
 function writerBookNavButtons(targets,options){
  const out=[];
@@ -27789,22 +27810,26 @@ function writerV107GraphRender(plugin,container){
   const el=svg.ownerDocument.createElementNS(ns,tag);
   for(const [k,v] of Object.entries(attrs||{}))el.setAttribute(k,String(v));parent.appendChild(el);return el;
  };
- const positions=writerV107GraphPositions(model,cfg),lines=[];
- for(const edge of model.edges){
-  const path=node('line',{class:'writer-v107-graph-edge','stroke-width':1.5});
-  lines.push({edge,path});
+ const positions=writerV107GraphPositions(model,cfg);
+ const incidentLines=positions.map(()=>[]);
+ for(const {from,to} of model.edges){
+  const start=positions[from],end=positions[to];
+  const line=node('line',{class:'writer-v107-graph-edge','stroke-width':1.5,x1:start.x,y1:start.y,x2:end.x,y2:end.y});
+  incidentLines[from].push({line,xAttr:'x1',yAttr:'y1'});
+  incidentLines[to].push({line,xAttr:'x2',yAttr:'y2'});
  }
  const dots=[];
  for(let i=0;i<model.nodes.length;i++){
-  const item=model.nodes[i],g=node('g',{class:'writer-v107-graph-node',tabindex:0,role:'button','aria-label':item.title});
+  const item=model.nodes[i],position=positions[i];
+  const g=node('g',{class:'writer-v107-graph-node',tabindex:0,role:'button','aria-label':item.title});
   node('circle',{r:24,class:'writer-v107-graph-circle'},g);
   const label=node('text',{'text-anchor':'middle',dy:40,class:'writer-v107-graph-label'},g);
   label.textContent=item.title.length>25?item.title.slice(0,22)+'…':item.title;
   const title=node('title',{},g);title.textContent=item.title+' · '+item.kind;
-  const move=()=>g.setAttribute('transform','translate('+positions[i].x+' '+positions[i].y+')');move();
+  const move=()=>g.setAttribute('transform','translate('+position.x+' '+position.y+')');move();
   let start=null,moved=false;
   g.addEventListener('pointerdown',event=>{
-   if(event.button!==0)return;start={x:event.clientX,y:event.clientY,initial:{...positions[i]}};
+   if(event.button!==0)return;start={x:event.clientX,y:event.clientY,initial:{...position}};
    moved=false;g.setPointerCapture?.(event.pointerId);event.preventDefault();
   });
   g.addEventListener('pointermove',event=>{
@@ -27812,24 +27837,23 @@ function writerV107GraphRender(plugin,container){
    const scale=Number(zoom.value)/100;
    const dx=(event.clientX-start.x)/scale,dy=(event.clientY-start.y)/scale;
    if(Math.hypot(dx,dy)>3)moved=true;
-   positions[i].x=Math.max(28,Math.min(1072,start.initial.x+dx));
-   positions[i].y=Math.max(28,Math.min(732,start.initial.y+dy));
-   move();redrawEdges();
+   const x=Math.max(28,Math.min(1072,start.initial.x+dx));
+   const y=Math.max(28,Math.min(732,start.initial.y+dy));
+   if(x===position.x&&y===position.y)return;
+   position.x=x;position.y=y;move();
+   for(const {line,xAttr,yAttr} of incidentLines[i]){
+    line.setAttribute(xAttr,String(x));
+    line.setAttribute(yAttr,String(y));
+   }
   });
   g.addEventListener('pointerup',event=>{
    if(!start)return;start=null;
-   if(moved){cfg.positions[item.source]={...positions[i]};void plugin.saveSettings();}
+   if(moved){cfg.positions[item.source]={...position};void plugin.saveSettings();}
    else void plugin.app.workspace.getLeaf('tab').openFile(item.file);
   });
   g.addEventListener('keydown',event=>{if(event.key==='Enter')void plugin.app.workspace.getLeaf('tab').openFile(item.file);});
   dots.push(g);
  }
- function redrawEdges(){
-  for(const {edge,path} of lines)for(const [k,v] of Object.entries({
-   x1:positions[edge.from].x,y1:positions[edge.from].y,x2:positions[edge.to].x,y2:positions[edge.to].y
-  }))path.setAttribute(k,String(v));
- }
- redrawEdges();
  const fit=()=>{svg.style.width=(1100*Number(zoom.value)/100)+'px';svg.style.height=(760*Number(zoom.value)/100)+'px';};
  zoom.addEventListener('change',fit);fit();
  search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase();

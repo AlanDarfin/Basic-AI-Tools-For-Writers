@@ -82,22 +82,26 @@ function writerV107GraphRender(plugin,container){
   const el=svg.ownerDocument.createElementNS(ns,tag);
   for(const [k,v] of Object.entries(attrs||{}))el.setAttribute(k,String(v));parent.appendChild(el);return el;
  };
- const positions=writerV107GraphPositions(model,cfg),lines=[];
- for(const edge of model.edges){
-  const path=node('line',{class:'writer-v107-graph-edge','stroke-width':1.5});
-  lines.push({edge,path});
+ const positions=writerV107GraphPositions(model,cfg);
+ const incidentLines=positions.map(()=>[]);
+ for(const {from,to} of model.edges){
+  const start=positions[from],end=positions[to];
+  const line=node('line',{class:'writer-v107-graph-edge','stroke-width':1.5,x1:start.x,y1:start.y,x2:end.x,y2:end.y});
+  incidentLines[from].push({line,xAttr:'x1',yAttr:'y1'});
+  incidentLines[to].push({line,xAttr:'x2',yAttr:'y2'});
  }
  const dots=[];
  for(let i=0;i<model.nodes.length;i++){
-  const item=model.nodes[i],g=node('g',{class:'writer-v107-graph-node',tabindex:0,role:'button','aria-label':item.title});
+  const item=model.nodes[i],position=positions[i];
+  const g=node('g',{class:'writer-v107-graph-node',tabindex:0,role:'button','aria-label':item.title});
   node('circle',{r:24,class:'writer-v107-graph-circle'},g);
   const label=node('text',{'text-anchor':'middle',dy:40,class:'writer-v107-graph-label'},g);
   label.textContent=item.title.length>25?item.title.slice(0,22)+'…':item.title;
   const title=node('title',{},g);title.textContent=item.title+' · '+item.kind;
-  const move=()=>g.setAttribute('transform','translate('+positions[i].x+' '+positions[i].y+')');move();
+  const move=()=>g.setAttribute('transform','translate('+position.x+' '+position.y+')');move();
   let start=null,moved=false;
   g.addEventListener('pointerdown',event=>{
-   if(event.button!==0)return;start={x:event.clientX,y:event.clientY,initial:{...positions[i]}};
+   if(event.button!==0)return;start={x:event.clientX,y:event.clientY,initial:{...position}};
    moved=false;g.setPointerCapture?.(event.pointerId);event.preventDefault();
   });
   g.addEventListener('pointermove',event=>{
@@ -105,24 +109,23 @@ function writerV107GraphRender(plugin,container){
    const scale=Number(zoom.value)/100;
    const dx=(event.clientX-start.x)/scale,dy=(event.clientY-start.y)/scale;
    if(Math.hypot(dx,dy)>3)moved=true;
-   positions[i].x=Math.max(28,Math.min(1072,start.initial.x+dx));
-   positions[i].y=Math.max(28,Math.min(732,start.initial.y+dy));
-   move();redrawEdges();
+   const x=Math.max(28,Math.min(1072,start.initial.x+dx));
+   const y=Math.max(28,Math.min(732,start.initial.y+dy));
+   if(x===position.x&&y===position.y)return;
+   position.x=x;position.y=y;move();
+   for(const {line,xAttr,yAttr} of incidentLines[i]){
+    line.setAttribute(xAttr,String(x));
+    line.setAttribute(yAttr,String(y));
+   }
   });
   g.addEventListener('pointerup',event=>{
    if(!start)return;start=null;
-   if(moved){cfg.positions[item.source]={...positions[i]};void plugin.saveSettings();}
+   if(moved){cfg.positions[item.source]={...position};void plugin.saveSettings();}
    else void plugin.app.workspace.getLeaf('tab').openFile(item.file);
   });
   g.addEventListener('keydown',event=>{if(event.key==='Enter')void plugin.app.workspace.getLeaf('tab').openFile(item.file);});
   dots.push(g);
  }
- function redrawEdges(){
-  for(const {edge,path} of lines)for(const [k,v] of Object.entries({
-   x1:positions[edge.from].x,y1:positions[edge.from].y,x2:positions[edge.to].x,y2:positions[edge.to].y
-  }))path.setAttribute(k,String(v));
- }
- redrawEdges();
  const fit=()=>{svg.style.width=(1100*Number(zoom.value)/100)+'px';svg.style.height=(760*Number(zoom.value)/100)+'px';};
  zoom.addEventListener('change',fit);fit();
  search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase();

@@ -6,7 +6,10 @@ function writerBookNavMerge(settings){
  settings.bookNavigation={...WRITER_BOOKNAV_DEFAULTS,...(old&&typeof old==='object'&&!Array.isArray(old)?old:{})};
  return settings.bookNavigation;
 }
-function writerBookNavFindSceneFile(index,entry,app,getMarkdownFiles=()=>app.vault.getMarkdownFiles()){
+function writerBookNavSceneBasename(title){
+ return String(title||'').trim().replace(/\.md$/i,'').split('/').pop();
+}
+function writerBookNavFindSceneFile(index,entry,app,getNestedCandidates){
  const parent=index.file.parent?.path||'';
  const folder=String(index.meta?.sceneFolder||'/').replace(/^\/+|\/+$/g,'');
  const title=String(entry?.title||'').trim();
@@ -27,20 +30,40 @@ function writerBookNavFindSceneFile(index,entry,app,getMarkdownFiles=()=>app.vau
  // A Longform scene can live in a nested folder. Search *inside this project*
  // only, and only when the basename is unambiguous, never across other books.
  const projectRoot=parent?parent+'/':'';
- const basename=title.replace(/\.md$/i,'').split('/').pop();
- const matches=getMarkdownFiles().filter(file=>
-  (file.path.startsWith(projectRoot)||!parent)&&file.basename===basename&&
-  app.vault.getAbstractFileByPath(file.path) instanceof TFile
- );
- return matches.length===1?matches[0]:null;
+ const basename=writerBookNavSceneBasename(title);
+ const candidates=getNestedCandidates?getNestedCandidates(basename):app.vault.getMarkdownFiles();
+ let match=null;
+ for(const file of candidates){
+  const path=file.path;
+  if(!getNestedCandidates&&(!path.startsWith(projectRoot)||file.basename!==basename))continue;
+  if(!(app.vault.getAbstractFileByPath(path) instanceof TFile))continue;
+  if(match)return null;
+  match=file;
+ }
+ return match;
 }
 function writerBookNavFlatten(index,app){
  if(!index||index.format!=='scenes')return [];
  const entries=lfFlattenScenes(index.scenes),out=[];
- let markdownFiles;
- const getMarkdownFiles=()=>markdownFiles??=app.vault.getMarkdownFiles();
+ let byBasename;
+ const getNestedCandidates=basename=>{
+  if(!byBasename){
+   byBasename=new Map();
+   const names=new Set(entries.map(entry=>writerBookNavSceneBasename(entry.title)));
+   const parent=index.file.parent?.path||'',root=parent?parent+'/':'';
+   for(const file of app.vault.getMarkdownFiles()){
+    if(!file.path.startsWith(root))continue;
+    const name=file.basename;
+    if(!names.has(name))continue;
+    const candidates=byBasename.get(name);
+    if(candidates)candidates.push(file);
+    else byBasename.set(name,[file]);
+   }
+  }
+  return byBasename.get(basename)||[];
+ };
  for(let i=0;i<entries.length;i++){
-  const file=writerBookNavFindSceneFile(index,entries[i],app,getMarkdownFiles);
+  const file=writerBookNavFindSceneFile(index,entries[i],app,getNestedCandidates);
   const level=Math.max(0,Math.floor(Number(entries[i].indent)||0));
   // Entries lacking a valid note still determine hierarchy and placement but
   // should never produce a navigation button to an invented or missing file.
@@ -107,7 +130,6 @@ async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
  if(!(sourceFile instanceof TFile)||sourceFile.extension!=='md')return null;
  const indexes=app.vault.getMarkdownFiles().map(file=>longformIndex(file,app)).filter(Boolean);
  indexes.sort((a,b)=>Number(b.file.path===selectedIndex)-Number(a.file.path===selectedIndex));
- const matches=[];
  for(const index of indexes){
   // Obsidian's metadata cache may contain the Longform header but omit or
   // temporarily lag behind its nested scenes. The Projects sidebar already
@@ -122,10 +144,9 @@ async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
    }
   }catch(error){console.warn('[Basic AI] Longform index fallback:',error);}
   const items=writerBookNavFlatten(actual,app);
-  if(items.some(item=>item.path===sourcePath))matches.push({index:actual,items});
+  if(items.some(item=>item.path===sourcePath))return {index:actual,items};
  }
- if(!matches.length)return null;
- return matches.find(match=>match.index.file.path===selectedIndex)||matches[0];
+ return null;
 }
 function writerBookNavButtons(targets,options){
  const out=[];

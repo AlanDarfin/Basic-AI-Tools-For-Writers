@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const home=fs.readFileSync('src/workspace/writing-home.js','utf8');
 const util=fs.readFileSync('src/workspace/home-utilities.js','utf8');
-const css=fs.readFileSync('src/styles/v12-0-5-home-widgets.css','utf8');
+const css=fs.readFileSync('src/styles/features/v12-0-5-home-widgets.css','utf8');
 const utils=vm.runInNewContext(util+'\n({writerV8HomeSurfing})',{URL,writerUi:(pt,en)=>en,console});
 let nativeMounted=0,nativeEnter=0;
 function plugin(enabled=true){

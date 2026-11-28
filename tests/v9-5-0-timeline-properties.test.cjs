@@ -74,7 +74,7 @@ test('All original line/body presets and 11 accent colors are supported',()=>{
  assert.equal(flags.config.hideTitles,true);
 });
 test('Timeline themes have distinct CSS, in both layout orientations',()=>{
- const css=fs.readFileSync('src/styles/v9-5-timeline.css','utf8');
+ const css=fs.readFileSync('src/styles/blocks/v9-5-timeline.css','utf8');
  const js=fs.readFileSync('src/blocks/timeline-blocks.js','utf8');
  for(const theme of ['minimal','compact','poster','glass','terminal']){
   assert.match(css,new RegExp('is-theme-'+theme));
@@ -89,7 +89,7 @@ test('Timeline themes have distinct CSS, in both layout orientations',()=>{
 });
 test('Property search lives inside native collapsible properties and preserves the filter',()=>{
  const js=fs.readFileSync('src/editor/pretty-properties.js','utf8');
- const css=fs.readFileSync('src/styles/v9-5-timeline.css','utf8');
+ const css=fs.readFileSync('src/styles/blocks/v9-5-timeline.css','utf8');
  assert.match(js,/firstRow\?\.closest\('\.metadata-properties'\)/);
  assert.match(js,/properties\.insertBefore\(input,properties\.firstChild\)/);
  assert.doesNotMatch(js,/metadata\.insertBefore\(input,metadata\.firstChild\)/);

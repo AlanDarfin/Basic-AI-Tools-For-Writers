@@ -71,8 +71,8 @@ test('CSS phase 4: ordered manifest validates paths and ownership without regrou
  assert.deepEqual(sections,entries.map(e=>e.path));
  assert.equal(new Set(sections).size,sections.length);
  assert.ok(categories.every(c=>entries.some(e=>e.category===c)));
- assert.ok(sections.indexOf('v9-5-timeline.css')<sections.indexOf('v12-0-5-timeline-dragger.css'));
- assert.ok(sections.indexOf('v12-0-5-home-widgets.css')<sections.indexOf('core/v13-foundation.css'));
+ assert.ok(sections.indexOf('blocks/v9-5-timeline.css')<sections.indexOf('blocks/v12-0-5-timeline-dragger.css'));
+ assert.ok(sections.indexOf('features/v12-0-5-home-widgets.css')<sections.indexOf('core/v13-foundation.css'));
  assert.throws(()=>validateEntries([entries[0],entries[0]]),/Duplicate CSS module/);
  assert.throws(()=>validateEntries([{path:'../styles.css',category:'core'}]),/Invalid CSS module path/);
  assert.throws(()=>validateEntries([{path:'test.css',category:'unknown'}]),/Invalid CSS category/);
@@ -117,7 +117,8 @@ test('CSS phase 4: every registered stylesheet has exactly one authoritative fil
  function walk(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):e.isFile()&&e.name.endsWith('.css')?[path.relative(root,path.join(dir,e.name)).split(path.sep).join('/')]:[]);}
  assert.deepEqual(walk(root).sort(),[...sections].sort());
  for(const e of entries){
-  if(e.path.includes('/'))assert.equal(e.path.split('/')[0],e.category);
+  assert.equal(e.path.split('/')[0],e.category);
+  assert.ok(e.path.includes('/'),'Flat source remains: '+e.path);
  }
  const categorized=["features/v10-1-extensions.css","features/v11-1-integration.css","features/v11-longform-studio.css","features/v13-6-settings.css","features/v13-7-settings.css","features/v13-8-companions.css","features/v13-editorial-queue.css","features/v13-recovery.css","features/v13-story-planning.css","blocks/v13-visual-kit.css","features/v8-calendar-studies.css","features/v8-finish-suite.css","blocks/v8-folder-inscribe.css","blocks/v8-format-blocks.css","blocks/v8-interactive-media.css","features/v8-polish.css","blocks/v9-1-2-virtual-content.css","features/v9-1-unified.css","features/v9-2-3-home-title-favorites.css","features/v9-2-4-dashboard.css","features/v9-2-6-dashboard.css","features/v9-2-suite.css"];
  for(const file of categorized)assert.ok(sections.includes(file),file);

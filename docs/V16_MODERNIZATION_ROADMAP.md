@@ -315,3 +315,8 @@ Phase 6 next deliverable: a reproducible read-only module/declaration/lifecycle 
 - CI #1415 passed Phase 11.10 (`ff63272`). Autocomplete normalizes excluded-folder rules once per vocabulary rebuild or internal-link request. A freshly enumerated link list skips the second exclusion check. A cached list still applies current exclusions on every request and keeps its original ten-second membership refresh.
 - Live YAML diagnostics inspect the first three characters for the opening delimiter. For possible frontmatter, CodeMirror reads at most 110,000 characters directly. The existing frontmatter-size check and warning behavior are preserved.
 - Three focused regressions cover exclusion matching and freshness, link-list expiry, and bounded reads through the live diagnostic callback. Device profiling and Timeline CSS coordination remain open.
+
+### Phase 11.12 — cursor restoration ownership
+
+- CI #1416 passed Phase 11.11 (`9e4f5b3`). Each cursor restore owns a distinct token, its scheduled retries and mobile touch/pointer listeners. Cancellation removes these resources immediately; stale callbacks cannot cancel another restore on the same view. Changing the active leaf, forgetting positions, renaming/deleting a note, and plugin shutdown cancel the relevant pending work.
+- Shutdown preserves bookmarks whose restore has not completed and avoids duplicate capture of the last active view. Stopped instances reject new restore work. Added deterministic timer/listener regression coverage alongside the existing cursor tests. No settings schema, CSS or dependency changes. Full CI and real Obsidian device validation remain pending.

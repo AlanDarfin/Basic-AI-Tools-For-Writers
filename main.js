@@ -5591,11 +5591,11 @@ function writerCursorClamp(pos,editor){
 function writerCursorSame(a,b){return a?.line===b?.line&&a?.ch===b?.ch;}
 class WriterCursorMemory{
  constructor(plugin){
-  this.plugin=plugin;this.flushTimer=null;this.pending=new Map();this.lastView=null;
+  this.plugin=plugin;this.flushTimer=null;this.pending=new Map();this.pendingTimers=new Set();this.lastView=null;this.stopped=false;
  }
  get cfg(){return this.plugin.settings.cursorMemory;}
  get entries(){return this.plugin.settings.cursorPositions;}
- active(){return writerModuleOn(this.plugin,'cursorMemory')&&this.cfg.enabled;}
+ active(){return !this.stopped&&writerModuleOn(this.plugin,'cursorMemory')&&this.cfg.enabled;}
  markdownViews(){
   return (this.plugin.app.workspace.getLeavesOfType('markdown')||[])
    .map(leaf=>leaf.view).filter(view=>view?.file?.extension==='md'&&view.editor);
@@ -5609,8 +5609,15 @@ class WriterCursorMemory{
   if(!cm)return;
   for(const [view] of this.pending){
    if(view?.editor?.cm===cm||view?.editor?.cm?.dom===cm.dom)
-    this.pending.delete(view);
+    this.cancelRestore(view);
   }
+ }
+ cancelRestore(view,token=this.pending.get(view)){
+  if(!token||this.pending.get(view)!==token)return;
+  this.pending.delete(view);
+  for(const task of token.timers||[]){clearTimeout(task);this.pendingTimers.delete(task);}
+  token.timers?.clear();
+  token.cleanup?.();
  }
  capture(view){
   if(!this.active()||this.plugin.writerReviewInteractionGuard?.isSuspended?.()||!view?.file||!view.editor||this.pending.has(view))return false;
@@ -5642,9 +5649,12 @@ class WriterCursorMemory{
    Promise.resolve(this.plugin.saveSettings()).catch(e=>console.warn('[Basic AI] Cursor memory save:',e));
   },1200);
  }
- timer(callback,ms){
-  const task=setTimeout(()=>{this.pendingTimers?.delete(task);callback();},ms);
-  (this.pendingTimers||(this.pendingTimers=new Set())).add(task);
+ timer(callback,ms,token){
+  const task=setTimeout(()=>{
+   this.pendingTimers.delete(task);token?.timers.delete(task);
+   if(!this.stopped)callback();
+  },ms);
+  this.pendingTimers.add(task);token?.timers.add(task);
   return task;
  }
  isAnchored(view){
@@ -5672,18 +5682,21 @@ class WriterCursorMemory{
  restore(view){
   if(!this.active()||this.plugin.writerReviewInteractionGuard?.isSuspended?.()||!view?.file?.path||!view.editor||this.isAnchored(view))return;
   const path=view.file.path,bookmark=this.entries[path];
+  const previous=this.pending.get(view);
+  if(previous&&previous.path!==path)this.cancelRestore(view,previous);
   if(!bookmark||this.pending.has(view))return;
   const editor=view.editor,initial=editor.getCursor?.('head');
   if(!initial||typeof editor.lineCount!=='function')return;
-  this.pending.set(view,path);
-  const stillValid=()=>this.pending.get(view)===path&&view.file?.path===path&&!this.isAnchored(view)&&
+  const token={path,timers:new Set(),cleanup:null};
+  this.pending.set(view,token);
+  const stillValid=()=>this.active()&&this.pending.get(view)===token&&view.file?.path===path&&view.editor===editor&&!this.isAnchored(view)&&
    !this.plugin.writerReviewInteractionGuard?.isSuspended?.();
   // Allow Obsidian to attach the editor and load the document before resetting
   // selection, then recenter after the layout and mobile keyboard settle.
   this.timer(()=>{
-   if(!stillValid()){this.pending.delete(view);return;}
+   if(!stillValid()){this.cancelRestore(view,token);return;}
    if(!writerCursorSame(editor.getCursor?.('head'),initial)){
-    this.pending.delete(view);return; // genuine user movement wins
+    this.cancelRestore(view,token);return; // genuine user movement wins
    }
    try{
     const head=writerCursorClamp(bookmark.head,editor);
@@ -5691,47 +5704,47 @@ class WriterCursorMemory{
     editor.setSelection(anchor,head);
     this.restoreScrollIntoView(view,head,bookmark);
     const mobile=this.plugin.app.isMobile,dom=editor.cm?.dom;
-    const cancel=()=>this.pending.delete(view);
-    // Real touch/typing wins over delayed automatic mobile scroll restoration.
-    if(mobile&&dom){
-     dom.addEventListener('touchstart',cancel,{once:true,passive:true});
-     dom.addEventListener('pointerdown',cancel,{once:true,passive:true});
-    }
-    const cleanup=()=>{
+    const cancel=()=>this.cancelRestore(view,token);
+    // Own both listeners before installation so partial setup also cleans up.
+    token.cleanup=()=>{
      if(!dom)return;
      dom.removeEventListener?.('touchstart',cancel);
      dom.removeEventListener?.('pointerdown',cancel);
     };
+    if(mobile&&dom){
+     dom.addEventListener('touchstart',cancel,{once:true,passive:true});
+     dom.addEventListener('pointerdown',cancel,{once:true,passive:true});
+    }
     const attempts=mobile?[130,460,850]:[110];
     for(const [index,delay] of attempts.entries())this.timer(()=>{
-     if(!stillValid()){if(index===attempts.length-1)cleanup();return;}
+     if(!stillValid()){this.cancelRestore(view,token);return;}
      if(!writerCursorSame(editor.getCursor?.('head'),head)){
-      this.pending.delete(view);cleanup();return;
+      this.cancelRestore(view,token);return;
      }
      // Mobile CodeMirror measures wrapped lines asynchronously, especially
      // after a keyboard resize; retry only while the user has not interacted.
      this.restoreScrollIntoView(view,head,bookmark);
-     if(index===attempts.length-1){this.pending.delete(view);cleanup();}
-    },delay);
+     if(index===attempts.length-1)this.cancelRestore(view,token);
+    },delay,token);
    }catch(e){
-    this.pending.delete(view);
+    this.cancelRestore(view,token);
     console.warn('[Basic AI] Restore cursor:',e);
    }
-  },this.plugin.app.isMobile?180:100);
+  },this.plugin.app.isMobile?180:100,token);
  }
  register(){
   const p=this.plugin,workspace=p.app.workspace;
-  this.pendingTimers=new Set();
   this.lastView=workspace.getActiveViewOfType?.(MarkdownView)||null;
   if(EditorView.updateListener?.of){
    p.registerEditorExtension(EditorView.updateListener.of(update=>{
-    if(!update.docChanged&&!update.selectionSet&&!update.viewportChanged)return;
+    if(!this.active()||(!update.docChanged&&!update.selectionSet&&!update.viewportChanged))return;
     const view=this.matchingView(update.view);
     if(view)this.capture(view);
    }));
   }
   p.registerEvent(workspace.on('active-leaf-change',leaf=>{
-   if(this.lastView&&this.lastView!==leaf?.view)this.capture(this.lastView);
+   if(this.stopped)return;
+   if(this.lastView&&this.lastView!==leaf?.view){this.capture(this.lastView);this.cancelRestore(this.lastView);}
    this.lastView=leaf?.view instanceof MarkdownView?leaf.view:null;
    // Mobile may create its Markdown editor after file-open. Retry once when
    // the leaf has had time to mount, without moving a caret the user touched.
@@ -5740,21 +5753,26 @@ class WriterCursorMemory{
     this.timer(()=>{if(this.lastView===opened)this.restore(opened);},this.plugin.app.isMobile?260:110);
   }));
   p.registerEvent(workspace.on('file-open',file=>{
-   if(file?.extension!=='md')return;
+   if(this.stopped||file?.extension!=='md')return;
    const view=workspace.getActiveViewOfType?.(MarkdownView);
    if(view?.file?.path===file.path)this.restore(view);
   }));
   p.registerEvent(p.app.vault.on('rename',(file,oldPath)=>{
-   if(!this.entries[oldPath])return;
+   if(this.stopped||!this.entries[oldPath])return;
+   for(const [view,token] of this.pending)if(token.path===oldPath)this.cancelRestore(view,token);
    this.entries[file.path]=this.entries[oldPath];delete this.entries[oldPath];this.queueFlush();
   }));
   p.registerEvent(p.app.vault.on('delete',file=>{
+   if(this.stopped)return;
+   for(const [view,token] of this.pending)if(token.path===file.path)this.cancelRestore(view,token);
    if(this.entries[file.path]){delete this.entries[file.path];this.queueFlush();}
   }));
   p.addCommand({id:'v4-restore-cursor',name:writerUi('Restaurar cursor da nota','Restore remembered cursor'),
    editorCallback:(editor,view)=>this.restore(view)});
   p.addCommand({id:'v4-forget-cursor',name:writerUi('Esquecer posição da nota','Forget current note position'),
    editorCallback:(editor,view)=>{
+    if(this.stopped)return;
+    this.cancelRestore(view);
     const path=view?.file?.path;if(path&&this.entries[path]){delete this.entries[path];this.queueFlush();}
    }});
   workspace.onLayoutReady?.(()=>{
@@ -5785,17 +5803,23 @@ class WriterCursorMemory{
   new Setting(panel).setName(writerUi('Apagar posições salvas','Clear saved positions'))
    .setDesc(writerUi('Apaga só os marcadores de posição, nunca o texto das notas.','Deletes only position bookmarks, never note text.'))
    .addButton(btn=>btn.setButtonText(writerUi('Limpar','Clear')).setWarning().onClick(async()=>{
+    for(const [view,token] of this.pending)this.cancelRestore(view,token);
     this.plugin.settings.cursorPositions={};
     await this.plugin.saveSettings();
     new Notice(writerUi('Posições de cursor apagadas.','Saved cursor positions cleared.'));
    }));
  }
  async stop(){
-  for(const task of this.pendingTimers||[])clearTimeout(task);
-  this.pendingTimers?.clear();
-  this.pending.clear();
-  for(const view of this.markdownViews())this.capture(view);
-  if(this.lastView)this.capture(this.lastView);
+  if(this.stopped)return;
+  const views=new Set(this.markdownViews());
+  if(this.lastView)views.add(this.lastView);
+  // Do not replace a saved bookmark with a partially restored selection.
+  for(const view of views)this.capture(view);
+  this.stopped=true;
+  for(const [view,token] of this.pending)this.cancelRestore(view,token);
+  for(const task of this.pendingTimers)clearTimeout(task);
+  this.pendingTimers.clear();
+  this.lastView=null;
   if(this.flushTimer){
    clearTimeout(this.flushTimer);this.flushTimer=null;
    await this.plugin.saveSettings();

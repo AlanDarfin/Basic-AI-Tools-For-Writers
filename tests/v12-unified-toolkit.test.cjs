@@ -56,7 +56,7 @@ test('capture creates nested folders and increments a taken filename without ove
    if(!competingPath){competingPath=path;files.set(path,{body:'Existing'});throw Error('Already exists');}
    const file={path,body};files.set(path,file);return file;
   }};
- const file=await v.writerV12CreateNote({app:{vault}},'Work/Ideas','First draft','New draft');
+ const file=await v.writerV12CreateNote({app:{vault}},'Work/Ideas','First draft','New draft',{open:false});
  assert.deepEqual(folders,['Work','Work/Ideas']);
  assert.match(file.path,/^Work\/Ideas\/.+ First draft 2\.md$/);
  assert.equal(files.get(competingPath).body,'Existing');

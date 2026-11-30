@@ -1456,12 +1456,19 @@ function writerV8RegisterHome(plugin){
   const ticket=setTimeout(()=>{if(!active()||timer!==ticket)return;timer=null;void plugin.saveSettings().catch(console.warn);},1400);timer=ticket;
  }));
  const updateSavedPaths=(from,to)=>{
-  if(!active()||!writerV161HomeMoveNotePaths(plugin.settings.v8Finish,from,to))return;
-  refreshResume();
+  if(!active()||!writerV161HomeMoveNotePaths(plugin.settings.v8Finish,from,to))return false;
   void plugin.saveSettings().catch(console.warn);
+  return true;
  };
- plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>updateSavedPaths(old,file.path)));
- plugin.registerEvent(plugin.app.vault.on('delete',file=>updateSavedPaths(file.path)));
+ plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>{
+  updateSavedPaths(old,file.path);
+  // Obsidian emits the folder rename before it indexes the new child paths.
+  // Refresh on the child events even if the paths were already migrated above.
+  if(active()&&file instanceof TFile&&plugin.settings.v8Finish.homeRecent.includes(file.path))refreshResume();
+ }));
+ plugin.registerEvent(plugin.app.vault.on('delete',file=>{
+  if(updateSavedPaths(file.path))refreshResume();
+ }));
  plugin.register?.(()=>{
   session.active=false;clearTimeout(timer);timer=null;
   if(plugin._writerV16HomeRegistration===session){

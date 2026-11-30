@@ -178,8 +178,13 @@ test('recent-note command skips the active note and follows folder moves and del
  assert.equal(opens,0);
  assert.equal(command(false),true);
  assert.equal(opens,1);
- active.path='Novel/Chapter.md';previous.path='Novel/Arc/Scene.md';
- callbacks.get('rename')({path:'Novel'},'Draft');
+ const rename=callbacks.get('rename');
+ rename({path:'Novel'},'Draft');
+ assert.equal(saves,1);
+ assert.equal(refreshes,0,'the folder event arrives before the child paths are indexed');
+ const oldActivePath=active.path,oldPreviousPath=previous.path;
+ active.path='Novel/Chapter.md';rename(active,oldActivePath);
+ previous.path='Novel/Arc/Scene.md';rename(previous,oldPreviousPath);
  assert.deepEqual(Array.from(plugin.settings.v8Finish.homeRecent),['Missing.md',active.path,previous.path,unrelated.path]);
  assert.deepEqual(Array.from(plugin.settings.v8Finish.homeFavorites),[previous.path,unrelated.path]);
  assert.equal(saves,1);
@@ -188,7 +193,7 @@ test('recent-note command skips the active note and follows folder moves and del
  assert.deepEqual(Array.from(plugin.settings.v8Finish.homeRecent),['Missing.md',unrelated.path]);
  assert.deepEqual(Array.from(plugin.settings.v8Finish.homeFavorites),[unrelated.path]);
  assert.equal(saves,2);
- assert.equal(refreshes,2);
+ assert.equal(refreshes,3);
  workspace.activeLeaf.view.file=unrelated;
  assert.equal(command(true),false);
 });

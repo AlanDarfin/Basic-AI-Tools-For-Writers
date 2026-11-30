@@ -15546,12 +15546,19 @@ function writerV8RegisterHome(plugin){
   const ticket=setTimeout(()=>{if(!active()||timer!==ticket)return;timer=null;void plugin.saveSettings().catch(console.warn);},1400);timer=ticket;
  }));
  const updateSavedPaths=(from,to)=>{
-  if(!active()||!writerV161HomeMoveNotePaths(plugin.settings.v8Finish,from,to))return;
-  refreshResume();
+  if(!active()||!writerV161HomeMoveNotePaths(plugin.settings.v8Finish,from,to))return false;
   void plugin.saveSettings().catch(console.warn);
+  return true;
  };
- plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>updateSavedPaths(old,file.path)));
- plugin.registerEvent(plugin.app.vault.on('delete',file=>updateSavedPaths(file.path)));
+ plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>{
+  updateSavedPaths(old,file.path);
+  // Obsidian emits the folder rename before it indexes the new child paths.
+  // Refresh on the child events even if the paths were already migrated above.
+  if(active()&&file instanceof TFile&&plugin.settings.v8Finish.homeRecent.includes(file.path))refreshResume();
+ }));
+ plugin.registerEvent(plugin.app.vault.on('delete',file=>{
+  if(updateSavedPaths(file.path))refreshResume();
+ }));
  plugin.register?.(()=>{
   session.active=false;clearTimeout(timer);timer=null;
   if(plugin._writerV16HomeRegistration===session){
@@ -31526,7 +31533,7 @@ function writerV12CaptureFolder(value){
   (path&&clean.split('/').some(part=>!part.trim()||part.trim()==='.'||part.trim()==='..')))return null;
  return clean;
 }
-async function writerV12CreateNote(plugin,folder,title,body){
+async function writerV12CreateNote(plugin,folder,title,body,options={}){
  const vault=plugin.app.vault;
  // Check every segment so nested destinations work and a concurrent creator can win safely.
  let parent='';
@@ -31545,8 +31552,11 @@ async function writerV12CreateNote(plugin,folder,title,body){
  for(let number=1;number<=1000;number++){
   const path=base+(number>1?' '+number:'')+'.md';
   if(vault.getAbstractFileByPath(path))continue;
-  try{return await vault.create(path,body);}
-  catch(error){if(!vault.getAbstractFileByPath(path))throw error;}
+  let file;
+  try{file=await vault.create(path,String(body??''));}
+  catch(error){if(!vault.getAbstractFileByPath(path))throw error;continue;}
+  if(options.open!==false)await plugin.app.workspace.getLeaf(false).openFile(file);
+  return file;
  }
  throw Error(writerUi('Não foi possível encontrar um nome de arquivo livre.','Could not find an available filename.'));
 }
@@ -31577,7 +31587,7 @@ function writerV12Capture(plugin,brainstorm){
   busy=title.disabled=body.disabled=submit.disabled=true;
   let file;
   try{
-   file=await writerV12CreateNote(plugin,folder,heading,text);
+   file=await writerV12CreateNote(plugin,folder,heading,text,{open:false});
   }catch(error){
    busy=title.disabled=body.disabled=submit.disabled=false;
    new Notice(writerUi('Não foi possível criar a nota: ','Could not create the note: ')+String(error.message||error));

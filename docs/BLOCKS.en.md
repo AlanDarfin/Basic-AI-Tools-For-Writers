@@ -755,3 +755,17 @@ nothing is selected. It groups sentences into 1–12, 13–24 and 25+ words,
 shows the longest sentences and paragraphs, and lists nearby repetitions.
 Click a finding to return to the original text. Counts are approximate and
 analysis stays local. A report covers at most 200,000 characters.
+
+### Timeline event images and Markdown
+
+Dates, titles, groups, eras and dependencies support inline Markdown and enabled Basic extended formatting. Set `image-layout: inline` (default), `gradient` (fade), `full` (uncropped), `left`, `right`, `top` or `bottom` globally or per event. Side images stack above the description on narrow screens. `image-alt:` sets accessible alternative text. Images remain local vault attachments.
+
+```timeline-labeled
+image-layout: gradient
+date: ~~2024~~ 0
+title: ++Those Dreams++
+image: [[dreams.jpg]]
+image-alt: A dreamlike landscape
+image-layout: full
+content: **Event** description.
+```

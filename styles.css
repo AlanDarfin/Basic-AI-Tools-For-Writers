@@ -10218,6 +10218,46 @@ body.is-mobile .writer-home-bookmark-filters>:is(input,select){min-height:44px}
  }
 }
 
+/* Timeline media variants: preserve the default inline layout. */
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-full{
+ aspect-ratio:auto;
+ max-height:none;
+ height:auto;
+ object-fit:contain;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-top,.writer-v95-image-bottom,.writer-v95-image-gradient){
+ display:block;
+ aspect-ratio:16/9;
+ object-fit:cover;
+ max-height:260px;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-gradient{
+ mask-image:linear-gradient(to bottom,black 55%,transparent 100%);
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body:is(.writer-v95-has-image-left,.writer-v95-has-image-right){
+ display:flow-root;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-left,.writer-v95-image-right){
+ width:36%;
+ max-width:36%;
+ aspect-ratio:3/4;
+ object-fit:cover;
+ margin:4px 12px 10px 12px;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-left{float:left;}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-right{float:right;}
+.writer-v95-timeline.is-narrative-timeline :is(.writer-v95-timeline-date,.writer-v95-timeline-title,.writer-v95-timeline-group,.writer-v101-timeline-era,.writer-v101-timeline-after) > p{
+ margin:0;
+}
+@media(max-width:540px){
+ .writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-left,.writer-v95-image-right){
+  float:none;
+  width:calc(100% - 24px);
+  max-width:calc(100% - 24px);
+  aspect-ratio:16/9;
+ }
+}
+
 /* Basic v13 — foundation overrides, one shared visual language.
  * Loaded AFTER historical CSS. Scope every rule to Basic-owned UI.
  * Theme variables remain the authority for light/dark and custom themes.

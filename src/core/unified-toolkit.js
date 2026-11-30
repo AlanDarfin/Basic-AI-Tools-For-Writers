@@ -24,10 +24,14 @@ function writerV12Config(plugin){
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
   folderFocus:true,integrations:true,syncProvider:'none',maxTaskFiles:250,
+  captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
  if(!WRITER_V12_SYNC.includes(cfg.syncProvider))cfg.syncProvider='none';
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
+ cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
+ cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
+ cfg.openCapturedNote=cfg.openCapturedNote!==false;
  return cfg;
 }
 function writerV12On(plugin,key){
@@ -249,34 +253,89 @@ async function writerV12OpenTasks(plugin){
 function writerV12SafeName(name){
  return String(name||'').trim().replace(/[\\/:*?"<>|#\[\]\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,70)||'Captured';
 }
+function writerV12CaptureFolder(value){
+ if(typeof value!=='string')return null;
+ const path=value.trim();
+ if(path==='/')return path;
+ const clean=path.replace(/\/+$/,'');
+ if(path.length>180||/[\\:*?"<>|\x00-\x1f]/.test(path)||
+  (path&&clean.split('/').some(part=>!part.trim()||part.trim()==='.'||part.trim()==='..')))return null;
+ return clean;
+}
 async function writerV12CreateNote(plugin,folder,title,body,options={}){
  const vault=plugin.app.vault;
- if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
+ // Check every segment so nested destinations work and a concurrent creator can win safely.
+ let parent='';
+ for(const part of folder==='/'?[]:folder.split('/')){
+  parent=parent?parent+'/'+part:part;
+  if(!vault.getAbstractFileByPath(parent)){
+   try{await vault.createFolder(parent);}
+   catch(error){if(!(vault.getAbstractFileByPath(parent) instanceof TFolder))throw error;}
+  }
+  if(!(vault.getAbstractFileByPath(parent) instanceof TFolder))
+   throw Error(writerUi('O destino contém um arquivo: ','A file occupies the destination: ')+parent);
+ }
  const now=new Date();
  const date=now.toISOString().slice(0,16).replace('T',' ').replace(':','-');
- const base=folder+'/'+date+' '+writerV12SafeName(title);
- let path=base+'.md',number=2;
- while(vault.getAbstractFileByPath(path))path=base+' '+number+++'.md';
- const file=await vault.create(path,String(body??''));
- if(options.open!==false)await plugin.app.workspace.getLeaf(false).openFile(file);
- return file;
+ const base=(parent?parent+'/':'')+date+' '+writerV12SafeName(title);
+ for(let number=1;number<=1000;number++){
+  const path=base+(number>1?' '+number:'')+'.md';
+  if(vault.getAbstractFileByPath(path))continue;
+  let file;
+  try{file=await vault.create(path,String(body??''));}
+  catch(error){if(!vault.getAbstractFileByPath(path))throw error;continue;}
+  if(options.open!==false)await plugin.app.workspace.getLeaf(false).openFile(file);
+  return file;
+ }
+ throw Error(writerUi('Não foi possível encontrar um nome de arquivo livre.','Could not find an available filename.'));
 }
 function writerV12Capture(plugin,brainstorm){
  if(!writerV12On(plugin,'localInbox'))return;
+ const cfg=writerV12Config(plugin),folder=brainstorm?cfg.brainstormFolder:cfg.captureFolder;
+ const untitled=brainstorm?writerUi('Sessão de ideias','Brainstorm'):writerUi('Captura','Capture');
  const modal=new Modal(plugin.app);
  modal.titleEl.setText(brainstorm?writerUi('Nova chuva de ideias','New brainstorm'):writerUi('Captura rápida','Quick capture'));
- const title=modal.contentEl.createEl('input',{attr:{type:'text',placeholder:writerUi('Título','Title'),maxlength:'70',style:'width:100%;margin-bottom:8px;'}});
- const body=modal.contentEl.createEl('textarea',{attr:{rows:'9',placeholder:writerUi('Digite ou cole seu conteúdo...','Type or paste your content...'),style:'width:100%;'}});
+ const form=modal.contentEl.createEl('form',{cls:'writer-capture-form'});
+ const titleLabel=form.createEl('label',{text:writerUi('Título (opcional)','Title (optional)')});
+ const title=titleLabel.createEl('input',{attr:{type:'text',placeholder:untitled,maxlength:'70'}});
+ const bodyLabel=form.createEl('label',{text:writerUi('Conteúdo','Content')});
+ const body=bodyLabel.createEl('textarea',{attr:{rows:'7',required:''}});
+ const destination=folder==='/'?writerUi('Raiz do cofre','Vault root'):folder;
+ form.createEl('p',{cls:'setting-item-description',text:writerUi('Destino: ','Destination: ')+destination});
+ const submit=form.createEl('button',{cls:'mod-cta',text:writerUi('Criar nota','Create note'),attr:{
+  type:'submit','aria-keyshortcuts':'Control+Enter Meta+Enter'
+ }});
+ let busy=false;
  const save=async()=>{
-  if(!body.value.trim()){new Notice(writerUi('Adicione algum conteúdo.','Enter some content.'));return;}
+  if(busy)return;
+  const content=body.value.trim();
+  if(!content){new Notice(writerUi('Adicione algum conteúdo.','Enter some content.'));body.focus();return;}
+  const heading=writerV12SafeName(title.value.trim()||untitled);
+  const text=brainstorm?'# '+heading+'\n\n## '+writerUi('Ideias','Ideas')+'\n\n'+content+
+   '\n\n## '+writerUi('Próximas ações','Next actions')+'\n\n- [ ] \n':'# '+heading+'\n\n'+content+'\n';
+  busy=title.disabled=body.disabled=submit.disabled=true;
+  let file;
   try{
-   const text=brainstorm?'# '+writerV12SafeName(title.value||'Brainstorm')+'\n\n## Ideias\n\n'+body.value.trim()+'\n\n## Próximas ações\n\n- [ ] \n':
-    '# '+writerV12SafeName(title.value||'Captura')+'\n\n'+body.value.trim()+'\n';
-   const file=await writerV12CreateNote(plugin,brainstorm?'Basic Brainstorms':'Inbox',title.value||'Captura',text);
-   modal.close();new Notice(writerUi('Nota criada: ','Created note: ')+file.path);
-  }catch(error){new Notice(String(error.message||error));}
+   file=await writerV12CreateNote(plugin,folder,heading,text,{open:false});
+  }catch(error){
+   busy=title.disabled=body.disabled=submit.disabled=false;
+   new Notice(writerUi('Não foi possível criar a nota: ','Could not create the note: ')+String(error.message||error));
+   return;
+  }
+  const stillOpen=modal.contentEl.isConnected;
+  if(stillOpen)modal.close();
+  new Notice(writerUi('Nota criada: ','Created note: ')+file.path);
+  if(stillOpen&&cfg.openCapturedNote){
+   try{await plugin.app.workspace.getLeaf(false).openFile(file);}
+   catch(error){new Notice(writerUi('A nota foi criada, mas não pôde ser aberta: ','The note was created but could not be opened: ')+file.path);}
+  }
  };
- new Setting(modal.contentEl).addButton(b=>b.setButtonText(writerUi('Criar nota','Create note')).setCta().onClick(save));
+ form.addEventListener('submit',event=>{event.preventDefault();void save();});
+ form.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){
+   event.preventDefault();event.stopPropagation();void save();
+  }
+ });
  modal.open();
 }
 function writerV12ActiveFolder(plugin){

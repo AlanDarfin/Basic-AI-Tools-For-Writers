@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 16.0.1 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 16.1.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -12,9 +12,7 @@ A busca de tarefas exclui checkboxes dentro de propriedades, comentários e bloc
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
 
-**16.0.1:** build limpo reproduzível e correções de compatibilidade CSS. [Notas da correção](releases/16.0.1.md).
-
-**V16:** CSS com escopo mais preciso, módulos organizados por domínio, proteção do ciclo de vida, redução de trabalho repetido e correções na Timeline. Consulte as [notas da versão](releases/16.0.0.md) para ver as validações e verificações ainda pendentes em dispositivos.
+**16.1.0:** abra qualquer seção pelo índice das configurações, filtre recursos ativos ou inativos e retome a última nota disponível. A captura rápida aceita pastas do cofre e pode salvar em segundo plano. Eventos da Timeline renderizam Markdown em linha e adaptam imagens laterais a cartões estreitos. [Notas da versão](releases/16.1.0.md).
 
 ## Instale e ajuste ao seu trabalho
 

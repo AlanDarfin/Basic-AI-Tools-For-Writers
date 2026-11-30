@@ -290,6 +290,13 @@ body.is-mobile .workspace-leaf-content[data-type="file-explorer"] .writer-v92-pr
 .writer-v92-session-actions{
  display:flex;gap:8px;flex-wrap:wrap;
 }
+.writer-v92-session-status{
+ margin:0;min-block-size:1.35em;overflow-wrap:anywhere;
+}
+.writer-v92-session-actions>button{
+ max-inline-size:100%;height:auto;white-space:normal;
+}
+.writer-v92-session-actions>button[hidden]{display:none;}
 @media(max-width:720px){
  .writer-v92-columns{grid-template-columns:1fr;gap:8px;}
  .writer-v92-column{padding:10px;}

@@ -5,8 +5,9 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const text=fs.readFileSync(path.join(__dirname,'../src/core/unified-toolkit.js'),'utf8');
-const context={writerUi:(pt,en)=>en,console};
-vm.runInNewContext(text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
+class Folder{}
+const context={writerUi:(pt,en)=>en,console,TFolder:Folder};
+vm.runInNewContext(text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
 const v=context.v12;
 
 test('v12 bridges all eight requested projects without copying upstream engines',()=>{
@@ -45,6 +46,66 @@ test('task navigator parses checkboxes without modifying source',()=>{
 test('safe filenames cannot escape the inbox',()=>{
  assert.equal(v.writerV12SafeName('../../something<>:##'), '.. .. something');
  assert.equal(v.writerV12SafeName(''), 'Captured');
+});
+test('capture creates nested folders and increments a taken filename without overwriting it',async()=>{
+ const files=new Map(),folders=[];
+ let competingPath;
+ const vault={getAbstractFileByPath:path=>files.get(path),
+  createFolder:async path=>{folders.push(path);files.set(path,new Folder());},
+  create:async(path,body)=>{
+   if(!competingPath){competingPath=path;files.set(path,{body:'Existing'});throw Error('Already exists');}
+   const file={path,body};files.set(path,file);return file;
+  }};
+ const file=await v.writerV12CreateNote({app:{vault}},'Work/Ideas','First draft','New draft',{open:false});
+ assert.deepEqual(folders,['Work','Work/Ideas']);
+ assert.match(file.path,/^Work\/Ideas\/.+ First draft 2\.md$/);
+ assert.equal(files.get(competingPath).body,'Existing');
+ assert.equal(file.body,'New draft');
+ await assert.rejects(v.writerV12CreateNote({app:{vault}},competingPath,'Another','Text'),/occupies the destination/);
+});
+test('capture guards duplicate submissions and keeps the saved note when opening fails',async()=>{
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.listeners={};this.value='';}
+  createEl(tag){const child=new Element(tag);this.children.push(child);return child;}
+  setText(){}
+  addEventListener(event,listener){this.listeners[event]=listener;}
+ }
+ let modal,resolve,creates=0,opens=0;
+ const notices=[];
+ context.Modal=class{
+  constructor(){modal=this;this.contentEl=new Element('content');this.titleEl=new Element('title');}
+  open(){this.contentEl.isConnected=true;}
+  close(){this.contentEl.isConnected=false;}
+ };
+ context.Notice=class{constructor(text){notices.push(text);}};
+ const plugin={settings:{v12Toolkit:{brainstormFolder:'/'}},app:{
+  vault:{getAbstractFileByPath:()=>null,create:(path,body)=>{
+   creates++;return new Promise(done=>{resolve=()=>done({path,body});});
+  }},
+  workspace:{getLeaf:()=>({openFile:()=>{opens++;throw Error('Workspace unavailable');}})}
+ }};
+ v.writerV12Capture(plugin,true);
+ const form=modal.contentEl.children[0],body=form.children[1].children[0];
+ body.value='Explore the world';
+ form.listeners.keydown({key:'Enter',ctrlKey:true,preventDefault(){},stopPropagation(){}});
+ form.listeners.submit({preventDefault(){}});
+ assert.equal(creates,1);
+ assert.equal(body.disabled,true);
+ resolve();
+ await new Promise(done=>setImmediate(done));
+ assert.equal(modal.contentEl.isConnected,false);
+ assert.equal(opens,1);
+ assert.match(notices[0],/^Created note: .+ Brainstorm\.md$/);
+ assert.match(notices[1],/created but could not be opened/);
+ plugin.settings.v12Toolkit.openCapturedNote=false;
+ v.writerV12Capture(plugin,true);
+ const nextForm=modal.contentEl.children[0];
+ nextForm.children[1].children[0].value='Another idea';
+ nextForm.listeners.submit({preventDefault(){}});
+ resolve();
+ await new Promise(done=>setImmediate(done));
+ assert.equal(creates,2);
+ assert.equal(opens,1);
 });
 test('command discovery is scoped to the installed companion',()=>{
  const plugin={app:{plugins:{plugins:{fit:{}}},commands:{listCommands:()=>[

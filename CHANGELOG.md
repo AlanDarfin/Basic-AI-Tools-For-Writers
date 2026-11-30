@@ -1,5 +1,16 @@
 # Changelog — Basic
 
+## 16.1.0 — Configurações e atalhos de escrita
+
+- Índice das configurações por categoria e busca navegável pelo teclado.
+- Filtros e contagens de recursos, com prévia das alterações na configuração inicial.
+- Atalho para retomar uma nota recente. Favoritos e recentes acompanham mudanças de pasta.
+- Pastas configuráveis e opção de salvar em segundo plano na captura rápida e nas sessões de ideias.
+- Rascunhos temporários com atalho de gravação, confirmação de descarte e proteção contra cópias duplicadas.
+- Markdown em linha e imagens responsivas nos eventos da Timeline (PR #178).
+
+[Notas completas em português e inglês](docs/releases/16.1.0.md)
+
 ## 16.0.1 — Build reproduzível e compatibilidade CSS
 
 - Reconstrução independente dos arquivos distribuídos, incluindo o índice de configurações.

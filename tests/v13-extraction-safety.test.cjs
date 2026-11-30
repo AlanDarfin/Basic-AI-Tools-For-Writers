@@ -6,8 +6,9 @@ const vm=require('node:vm');
 const source=fs.readFileSync('src/core/unified-toolkit.js','utf8')+'\n'+fs.readFileSync('src/editor/selection-reader.js','utf8');
 
 function fixture(text='Before passage after',start=7,end=14){
- const files=new Map(),folders=new Set(),created=[],opened=[],replacements=[],notices=[],hooks={};
+ const files=new Map(),folders=new Map(),created=[],opened=[],replacements=[],notices=[],hooks={};
  let modal,action,editorText=text,anchor=start,head=end;
+ class TFolder{constructor(path){this.path=path;}}
  class Element{
   constructor(tag){this.tag=tag;this.value=tag==='input'?'Extracted chapter':'';this.text='';this.children=[];}
   createEl(tag,options={}){const child=new Element(tag);child.text=options.text||'';this.children.push(child);return child;}
@@ -39,8 +40,8 @@ function fixture(text='Before passage after',start=7,end=14){
  };
  const view={file:sourceFile,editor,getMode:()=> 'source'},leaves=[{view}];
  const vault={
-  getAbstractFileByPath:path=>files.get(path)?.file||(folders.has(path)?{path}:null),
-  createFolder:async path=>{folders.add(path);},
+  getAbstractFileByPath:path=>files.get(path)?.file||folders.get(path)||null,
+  createFolder:async path=>{folders.set(path,new TFolder(path));},
   create:async(path,content)=>{
    await hooks.beforeCreate?.(path,content);
    if(files.has(path))throw Error('File already exists');
@@ -61,7 +62,7 @@ function fixture(text='Before passage after',start=7,end=14){
  }})};
  const plugin={app:{vault,workspace}};
  const api=vm.runInNewContext(source+'\nwriterV12On=()=>true;({writerV12CreateNote,writerV12MoveSelection,writerV12ReaderRegister})',{
-  Modal,Setting,writerUi:(pt,en)=>en,Notice:class{constructor(text){notices.push(text);}},console
+  Modal,Setting,TFolder,writerUi:(pt,en)=>en,Notice:class{constructor(text){notices.push(text);}},console
  });
  return {api,plugin,editor,view,sourceFile,files,created,opened,replacements,notices,hooks,leaves,
   start(){api.writerV12MoveSelection(plugin,editor,view);},

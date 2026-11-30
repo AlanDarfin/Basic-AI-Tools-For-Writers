@@ -42,8 +42,8 @@ function writerV8HomePick(items,previous=''){
 const WRITER_V8_HOME_CATALOG={
  calendar:['calendar-days','Relógio e calendário','Clock and calendar','Mês atual e acesso à agenda','Current month and calendar'],
  soundscape:['headphones','Rádio de escrita','Writing radio','Rádios e música local no computador','Desktop radio and local music'],
- continue:['book-open','Continuar escrevendo','Continue writing','Retome seu projeto','Resume your project'],
- recent:['history','Notas recentes','Recent notes','Últimas notas editadas','Recently edited notes'],
+ continue:['book-open','Continuar escrevendo','Continue writing','Retome sua última nota ou projeto','Resume your last note or project'],
+ recent:['history','Notas recentes','Recent notes','Notas abertas e editadas recentemente','Recently opened and edited notes'],
  favorites:['star','Favoritos','Favorites','Notas fixadas por você','Your starred notes'],
  quick:['notebook-pen','Rascunhos rápidos','Quick drafts','Três rascunhos locais','Three local draft pads'],
  stats:['chart-no-axes-column','Resumo do cofre','Vault summary','Quantidade de notas e atividade','Note counts and activity'],
@@ -73,6 +73,14 @@ function writerV8HomeSearch(files,query,cache,max=12){
 function writerV16HomeMarkdownSnapshot(vault){
  let files;
  return ()=>files??=(vault.getMarkdownFiles?.()||[]).slice();
+}
+function writerV161HomeRecentNote(plugin,skipPath){
+ for(const path of plugin.settings.v8Finish?.homeRecent||[]){
+  if(path===skipPath)continue;
+  const file=plugin.app.vault.getAbstractFileByPath(path);
+  if(file instanceof TFile&&file.extension==='md')return file;
+ }
+ return null;
 }
 function writerV8HomeTopFiles(plugin,count=12,getFiles=()=>plugin.app.vault.getMarkdownFiles?.()||[]){
  const recent=plugin.settings.v8Finish?.homeRecent||[];
@@ -179,6 +187,7 @@ class WriterV8HomeView extends ItemView{
   clearTimeout(this.homeFocusTimer);this.homeFocusTimer=null;
   clearTimeout(this.homeSearchTimer);this.homeSearchTimer=null;
   this.homeSearchInput=null;this.disposeSurfingBar();
+  this.homeResumeRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
   clearInterval(this.writerV8ClockTimer);this.writerV8ClockTimer=null;this.writerV8ClockRefresh=null;
   const unsaved=!!this.saveTimer;clearTimeout(this.saveTimer);this.saveTimer=null;
@@ -222,6 +231,7 @@ class WriterV8HomeView extends ItemView{
   this.writerV8ClockRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
   this.disposeSurfingBar();
+  this.homeResumeRefresh=null;
   this.contentEl.empty();this.contentEl.addClass('writer-v8-home');
   const cfg=this.plugin.settings.v8Finish,widgetCfg=this.widgetPreferences();
   // Surfing's omnibox is a permanent top address/search bar only while Surfing
@@ -659,6 +669,25 @@ class WriterV8HomeView extends ItemView{
  }
  renderContinue(parent){
   const box=this.card(parent,'continue','Continuar escrevendo','Continue writing');
+  const recent=box.createDiv({cls:'writer-v161-home-resume writer-v905-note-row'});
+  const open=recent.createEl('button',{cls:'writer-v905-note-open',attr:{type:'button'}});
+  const setIcon=require('obsidian').setIcon;
+  setIcon?.(open.createSpan({cls:'writer-v905-note-icon',attr:{'aria-hidden':'true'}}),'history');
+  const labels=open.createSpan({cls:'writer-v905-note-labels'});
+  const title=labels.createSpan({cls:'writer-v905-note-title'});
+  const location=labels.createSpan({cls:'writer-v905-note-path'});
+  setIcon?.(open.createSpan({cls:'writer-v905-note-arrow',attr:{'aria-hidden':'true'}}),'arrow-up-right');
+  this.homeResumeRefresh=()=>{
+   const file=writerV161HomeRecentNote(this.plugin);
+   recent.hidden=!file;
+   if(!file)return;
+   title.setText(writerUi('Retomar ','Resume ')+(file.basename||file.name));
+   location.setText(file.path);
+   open.setAttribute('title',file.path);
+   open.setAttribute('aria-label',writerUi('Retomar nota: ','Resume note: ')+file.path);
+  };
+  open.addEventListener('click',()=>this.openFile(writerV161HomeRecentNote(this.plugin)));
+  this.homeResumeRefresh();
   const path=this.plugin.settings.lastLongformProject||'';
   if(path)box.createEl('p',{text:String(path).split('/').pop().replace(/\.md$/,'').slice(0,100),cls:'writer-v8-home-muted'});
   box.createEl('button',{text:writerUi('Abrir estrutura do livro','Open book structure')})
@@ -1310,15 +1339,14 @@ class WriterV8HomeView extends ItemView{
  renderGoal(parent){
   const box=this.card(parent,'goal','Meta de palavras','Word target');
   const cfg=this.plugin.settings.v8Finish;
-  const path=cfg.homeRecent?.[0];
-  const file=path?this.app.vault.getAbstractFileByPath(path):null;
+  const file=writerV161HomeRecentNote(this.plugin);
   const summary=box.createDiv({cls:'writer-v903-goal-summary'});
   const count=summary.createEl('strong',{text:'—'});
   const target=summary.createSpan({text:'/ '+cfg.homeWordGoal+' '+writerUi('palavras','words')});
   const track=box.createDiv({cls:'writer-v903-goal-track',attr:{role:'progressbar','aria-label':writerUi('Progresso da meta','Target progress'),'aria-valuemin':'0','aria-valuemax':String(cfg.homeWordGoal),'aria-valuenow':'0'}});
   const fill=track.createDiv({cls:'writer-v903-goal-fill'});
   const foot=box.createEl('p',{cls:'writer-v8-home-muted',text:file?.path||writerUi('Abra uma nota Markdown para acompanhar.','Open a Markdown note to begin tracking.')});
-  if(!(file instanceof TFile)||file.extension!=='md')return;
+  if(!file)return;
   const generation=this.homeRenderGeneration;
   const current=()=>!this.disposed&&this.homeRenderGeneration===generation&&box.isConnected;
   Promise.resolve(this.app.vault.cachedRead(file)).then(content=>{
@@ -1341,14 +1369,32 @@ function writerV8HomeToggleFavorite(plugin,path){
  plugin.settings.v8Finish.homeFavorites=list.slice(0,30);
  plugin.writerV92Explorer?.schedule?.();
 }
+function writerV161HomeMoveNotePaths(cfg,from,to){
+ if(!from||from===to)return false;
+ const prefix=from+'/';
+ const affects=path=>path===from||path.startsWith(prefix);
+ let changed=false;
+ for(const key of ['homeFavorites','homeRecent']){
+  const list=cfg[key];
+  if(!list.some(affects))continue;
+  const paths=list.map(path=>affects(path)?(to?to+path.slice(from.length):''):path);
+  cfg[key]=[...new Set(paths.filter(Boolean))];
+  changed=true;
+ }
+ return changed;
+}
 function writerV8RegisterHome(plugin){
  if(plugin._writerV16HomeRegistration)return;
  const session={active:true};plugin._writerV16HomeRegistration=session;
  const active=()=>session.active&&plugin._writerV16HomeRegistration===session;
+ const workspace=plugin.app.workspace;
+ const refreshResume=()=>{
+  for(const leaf of workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)||[])leaf.view?.homeResumeRefresh?.();
+ };
  plugin.registerView?.(WRITER_V8_HOME_VIEW,leaf=>new WriterV8HomeView(leaf,plugin));
  const open=async()=>{
   if(!active())return;
-  const workspace=plugin.app.workspace,existing=workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)?.[0];
+  const existing=workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)?.[0];
   if(existing){
    // Opening an already present Home tab is a new visit, not an incidental rerender.
    if(existing.view){existing.view.homeQuote=null;existing.view.homeGalleryImage=null;existing.view.render?.();}
@@ -1359,6 +1405,13 @@ function writerV8RegisterHome(plugin){
  };
  plugin.writerV8HomeOpen=open;
  plugin.addCommand({id:'v8-open-writing-home',name:writerUi('Início: abrir painel de escrita','Home: open writing dashboard'),callback:()=>void open()});
+ plugin.addCommand({id:'home-reopen-recent-note',name:writerUi('Início: reabrir nota recente','Home: reopen recent note'),checkCallback:checking=>{
+  if(!active()||!writerModuleOn(plugin,'writingHome'))return false;
+  const file=writerV161HomeRecentNote(plugin,workspace.activeLeaf?.view?.file?.path);
+  if(!file)return false;
+  if(!checking)void workspace.getLeaf(false).openFile(file).catch(error=>new Notice(String(error.message||error)));
+  return true;
+ }});
  plugin.addCommand({id:'v1203-bookmark-current-webpage',
   name:writerUi('Web: favoritar página aberta no Surfing','Web: bookmark current Surfing page'),
   callback:async()=>{
@@ -1396,17 +1449,25 @@ function writerV8RegisterHome(plugin){
  plugin.registerEvent(plugin.app.workspace.on('file-open',file=>{
   if(!active()||!(file instanceof TFile)||file.extension!=='md')return;
   const recents=plugin.settings?.v8Finish?.homeRecent;
-  if(!recents)return;
+  if(!recents||recents[0]===file.path)return;
   plugin.settings.v8Finish.homeRecent=[file.path,...recents.filter(p=>p!==file.path)].slice(0,16);
+  refreshResume();
   clearTimeout(timer);
   const ticket=setTimeout(()=>{if(!active()||timer!==ticket)return;timer=null;void plugin.saveSettings().catch(console.warn);},1400);timer=ticket;
  }));
+ const updateSavedPaths=(from,to)=>{
+  if(!active()||!writerV161HomeMoveNotePaths(plugin.settings.v8Finish,from,to))return false;
+  void plugin.saveSettings().catch(console.warn);
+  return true;
+ };
  plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>{
-  if(!active())return;
-  const cfg=plugin.settings.v8Finish;
-  if(!(file instanceof TFile))return;
-  cfg.homeFavorites=cfg.homeFavorites.map(p=>p===old?file.path:p);
-  cfg.homeRecent=cfg.homeRecent.map(p=>p===old?file.path:p);
+  updateSavedPaths(old,file.path);
+  // Obsidian emits the folder rename before it indexes the new child paths.
+  // Refresh on the child events even if the paths were already migrated above.
+  if(active()&&file instanceof TFile&&plugin.settings.v8Finish.homeRecent.includes(file.path))refreshResume();
+ }));
+ plugin.registerEvent(plugin.app.vault.on('delete',file=>{
+  if(updateSavedPaths(file.path))refreshResume();
  }));
  plugin.register?.(()=>{
   session.active=false;clearTimeout(timer);timer=null;

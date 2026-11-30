@@ -57,9 +57,15 @@
  color:var(--text-faint);
  cursor:default;
 }
-.writer-v13-settings .writer-v13-module-filter{
+.writer-v13-settings .writer-v13-module-controls{
+ display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,auto) minmax(0,auto);
+ align-items:center;gap:8px;
  margin-block:4px 8px;
 }
+.writer-v13-settings .writer-v13-module-controls :is(input,select,button){
+ min-height:38px;height:auto;max-width:100%;
+}
+.writer-v13-settings .writer-v13-module-controls select{min-width:0}
 .writer-v13-settings .writer-v13-module-row .setting-item{
  padding:10px 2px;
 }
@@ -124,6 +130,8 @@
  }
 }
 @container basic-settings (max-width:619px){
+ .writer-v13-settings .writer-v13-module-controls{grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+ .writer-v13-settings .writer-v13-module-controls .writer-v13-module-filter{grid-column:1/-1}
  .writer-v13-settings .dictionary-settings-panel .setting-item-control{
   justify-content:flex-start;
  }
@@ -146,6 +154,8 @@
  }
 }
 @media(max-width:700px){
+ .writer-v13-settings .writer-v13-module-controls :is(input,select,button){min-height:44px}
+ .writer-v13-settings .writer-v13-module-filter{font-size:16px}
  .writer-v13-settings :is(.writer-typing-rules,.writer-typing-regex-rules) summary{min-height:44px}
  /* The desktop native sidebar stays available while Basic is selected.
   * Obsidian Mobile continues to own its own settings navigation. */

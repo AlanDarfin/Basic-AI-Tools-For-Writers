@@ -42,7 +42,7 @@ function fixture(){
  const opened=[];
  const leaf={openFile:file=>opened.push(file.path)};
  const plugin={settings:{v8Finish:{homeOrder:['continue','recent'],homeFavorites:[]}},app:{
-  vault:{getMarkdownFiles:()=>{vaultReads++;return files;}},
+  vault:{getMarkdownFiles:()=>{vaultReads++;return files;},getAbstractFileByPath:path=>files.find(file=>file.path===path)},
   workspace:{activeLeaf:leaf,getLeaf:()=>{throw Error('Homepage must not open a new tab');}},
   metadataCache:{getFileCache:()=>({})}
  }};
@@ -140,4 +140,60 @@ test('slash mode and closing the panel cancel pending vault work',async()=>{
  f.flushSearch();
  assert.equal(f.timers.size,0);
  assert.equal(f.vaultReads,0);
+});
+test('Continue writing reopens the latest available Markdown note in the same tab',()=>{
+ const f=fixture(),root=new Element();
+ f.view.plugin.settings.v8Finish.homeRecent=['Missing.md','Book/Sem título.md','Journal/Sem título.md'];
+ f.view.renderContinue(root);
+ const card=root.children[0],resume=card.children.find(el=>el.cls.includes('writer-v161-home-resume'));
+ const button=resume.children[0];
+ assert.equal(resume.hidden,false);
+ assert.equal(button.attrs['aria-label'],'Retomar nota: Book/Sem título.md');
+ assert.deepEqual(card.children.filter(el=>el.tag==='button').map(el=>el.text),['Abrir estrutura do livro','Abrir quadro de cenas']);
+ button.emit('click');
+ assert.deepEqual(f.opened,['Book/Sem título.md']);
+ f.replaceFiles(['Journal/Sem título.md']);
+ f.view.homeResumeRefresh();
+ assert.equal(button.attrs['aria-label'],'Retomar nota: Journal/Sem título.md');
+ f.replaceFiles([]);
+ f.view.homeResumeRefresh();
+ assert.equal(resume.hidden,true);
+ assert.equal(f.vaultReads,0,'resuming does not enumerate the vault');
+});
+test('recent-note command skips the active note and follows folder moves and deletions',async()=>{
+ const callbacks=new Map(),commands=new Map();
+ let saves=0,opens=0,refreshes=0;
+ const active=new TFile('Draft/Chapter.md'),previous=new TFile('Draft/Arc/Scene.md'),unrelated=new TFile('Draft archive/Keep.md');
+ const files=[active,previous,unrelated];
+ const on=(name,fn)=>{callbacks.set(name,fn);};
+ const workspace={on,activeLeaf:{view:{file:active}},getLeavesOfType:()=>[{view:{homeResumeRefresh:()=>refreshes++}}],
+  getLeaf:reuse=>{assert.equal(reuse,false);return {openFile:async file=>{assert.equal(file,previous);opens++;}};}};
+ const plugin={app:{workspace,vault:{on,getAbstractFileByPath:path=>files.find(file=>file.path===path)}},
+  settings:{v8Finish:{homeRecent:['Missing.md',active.path,previous.path,unrelated.path],homeFavorites:[previous.path,unrelated.path,'Novel/Arc/Scene.md']}},
+  registerEvent(){},addCommand:command=>commands.set(command.id,command),saveSettings:async()=>{saves++;}};
+ const register=vm.runInNewContext(source+'\nwriterV8RegisterHome',{ItemView,TFile,writerUi:pt=>pt,writerModuleOn:()=>true,console});
+ register(plugin);
+ const command=commands.get('home-reopen-recent-note').checkCallback;
+ assert.equal(command(true),true);
+ assert.equal(opens,0);
+ assert.equal(command(false),true);
+ assert.equal(opens,1);
+ const rename=callbacks.get('rename');
+ rename({path:'Novel'},'Draft');
+ assert.equal(saves,1);
+ assert.equal(refreshes,0,'the folder event arrives before the child paths are indexed');
+ const oldActivePath=active.path,oldPreviousPath=previous.path;
+ active.path='Novel/Chapter.md';rename(active,oldActivePath);
+ previous.path='Novel/Arc/Scene.md';rename(previous,oldPreviousPath);
+ assert.deepEqual(Array.from(plugin.settings.v8Finish.homeRecent),['Missing.md',active.path,previous.path,unrelated.path]);
+ assert.deepEqual(Array.from(plugin.settings.v8Finish.homeFavorites),[previous.path,unrelated.path]);
+ assert.equal(saves,1);
+ callbacks.get('delete')({path:'Novel'});
+ files.splice(0,2);
+ assert.deepEqual(Array.from(plugin.settings.v8Finish.homeRecent),['Missing.md',unrelated.path]);
+ assert.deepEqual(Array.from(plugin.settings.v8Finish.homeFavorites),[unrelated.path]);
+ assert.equal(saves,2);
+ assert.equal(refreshes,3);
+ workspace.activeLeaf.view.file=unrelated;
+ assert.equal(command(true),false);
 });

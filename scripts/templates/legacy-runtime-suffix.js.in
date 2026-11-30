@@ -1008,20 +1008,30 @@ function writerV131RenderAISettings(plugin,panel,mode){
 class DictionarySettings extends PluginSettingTab{
  constructor(app,plugin){super(app,plugin);this.plugin=plugin;this.plugin.writerSettingsTab=this;}
  hide(){
+  this.writerSettingsFinder?.dispose();
+  this.writerSettingsFinder=null;
+  this.writerSettingsObserver?.disconnect();
+  this.writerSettingsObserver=null;
   writerV136MarkSettingsHost(this,false);
   this.containerEl.classList.remove('writer-v13-settings');
   if(typeof super.hide==='function')super.hide();
  }
  display(){
   const el=this.containerEl;
-  // Full settings rebuilds (e.g. module toggles) should retain both scroll strips.
+  // Full settings rebuilds should retain both scroll strips.
   const previousNav=el.querySelector('.dictionary-settings-tabs');
   const previousSubnav=el.querySelector('.dictionary-settings-subtabs');
   if(previousNav)this.settingsTabsScrollLeft=previousNav.scrollLeft;
   this.settingsSubtabsScrollLeft=this.settingsSubtabsScrollLeft||Object.create(null);
   if(previousSubnav?.dataset.group)
    this.settingsSubtabsScrollLeft[previousSubnav.dataset.group]=previousSubnav.scrollLeft;
-  el.empty();el.classList.add('writer-v13-settings');el.createEl('h2',{text:msg('Configurações do Basic','Basic settings')});
+  const previousFinder=this.writerSettingsFinder;
+  const searchValue=previousFinder?.input.value||'';
+  const restoreSearchFocus=previousFinder&&previousFinder.input===el.ownerDocument?.activeElement;
+  previousFinder?.dispose();
+  el.empty();el.classList.add('writer-v13-settings');
+  const heading=el.createDiv({cls:'writer-settings-page-heading'});
+  heading.createEl('h2',{text:msg('Configurações do Basic','Basic settings')});
   writerV136MarkSettingsHost(this,true);
   const nav=el.createDiv({cls:'dictionary-settings-tabs writer-sidebar-tabs'});
   const subnav=el.createDiv({cls:'dictionary-settings-subtabs writer-sidebar-tabs'});
@@ -1095,18 +1105,28 @@ class DictionarySettings extends PluginSettingTab{
    }
    subnav.setAttribute('role','tablist');
   };
+  const openSection=id=>{
+   if(this.activeSettingsTab!==id)showTab(id);
+   else directory.update(id);
+   panel.focus();
+  };
+  const directory=writerSettingsRenderDirectory(heading,el,this.writerSettingsId+'-directory',openSection);
   const shortcuts=el.createDiv({cls:'writer-v137-settings-shortcuts'});
   el.insertBefore(shortcuts,panel);
-  const refreshShortcuts=()=>writerSettingsRenderShortcuts(this.plugin,shortcuts,id=>showTab(id));
-  const finder=writerWorkspaceBindSearch(el,enabledSections,id=>showTab(id),()=>panel,()=>this.activeSettingsTab);
+  el.insertBefore(directory.directory,nav);
+  const refreshShortcuts=()=>writerSettingsRenderShortcuts(this.plugin,shortcuts,openSection);
+  const finder=this.writerSettingsFinder=writerWorkspaceBindSearch(el,enabledSections,id=>showTab(id),()=>panel,()=>this.activeSettingsTab,this.writerSettingsId+'-search');
+  finder.input.value=searchValue;
   el.insertBefore(finder.wrap,nav);
   const showTab=id=>{
     id=writerSettingsResolveSection(id);
     if(!enabledSections.some(([key])=>key===id))id='modules';
-    const changed=this.activeSettingsTab!==id;
+    const changed=this.renderedSettingsTab!==id;
+    this.renderedSettingsTab=id;
     this.activeSettingsTab=id;
     const group=groupFor(id);
     this.lastSectionByGroup[group]=id;
+    directory.update(id);
     for(const button of Array.from(nav.children)){
      const selected=button.dataset.group===group;
      button.classList.toggle('is-active',selected);
@@ -1211,7 +1231,7 @@ class DictionarySettings extends PluginSettingTab{
       panel.createEl('hr');
       this.plugin.writerSmartTypography.renderSettings(panel);
     }else if(id==='modules'){
-      writerRenderModuleSettings(this.plugin,panel,()=>this.display());
+      writerRenderModuleSettings(this.plugin,panel);
     }else if(id==='diagnostics'){
       writerRenderDiagnostics(this.plugin,panel);
       writerWorkspaceRenderHotkeys(this.plugin,panel);
@@ -1296,7 +1316,7 @@ class DictionarySettings extends PluginSettingTab{
     writerV137SyncSettingsTabs(nav);writerV137SyncSettingsTabs(subnav);
     this.plugin.writerRecentSettings=[id,...(this.plugin.writerRecentSettings||[]).filter(item=>item!==id)].slice(0,5);
     refreshShortcuts();
-    finder.update();
+    finder.update(true);
   };
   for(const [id,label] of groups){
    if(!enabledSections.some(([key])=>groupFor(key)===id))continue;
@@ -1307,7 +1327,7 @@ class DictionarySettings extends PluginSettingTab{
    b.addEventListener('click',()=>{
     const remembered=this.lastSectionByGroup[id];
     const target=enabledSections.some(([key])=>key===remembered)?remembered:enabledSections.find(([key])=>groupFor(key)===id)?.[0];
-    if(target)showTab(target);
+    if(target&&target!==this.activeSettingsTab)showTab(target);
    });
   }
   nav.setAttribute('role','tablist');
@@ -1315,6 +1335,7 @@ class DictionarySettings extends PluginSettingTab{
   // Buttons must exist before setting scrollLeft; otherwise it clamps to zero.
   nav.scrollLeft=Math.max(0,this.settingsTabsScrollLeft||0);
   showTab(this.plugin.settingsTabV4Hint?'writingProfiles':(this.activeSettingsTab||'general'));
+  if(restoreSearchFocus)finder.input.focus({preventScroll:true});
   this.plugin.settingsTabV4Hint=false;
  }
 }

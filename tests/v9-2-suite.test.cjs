@@ -72,11 +72,155 @@ test('Zotero quotes must be explicit highlights with source',()=>{
  assert.equal(api.writerV92ZoteroExtract(plugin,folderNote,'# Abstract\nThis is a normal sentence.').length,0);
 });
 test('session drafts never delete existing vault files',()=>{
- assert.equal(api.writerV92SessionMerge({}).enabled,true);
+ const defaults=api.writerV92SessionMerge({});
+ assert.equal(defaults.enabled,true);
+ assert.equal(defaults.openAfterSave,true);
+ assert.equal(api.writerV92SessionMerge({v92Session:{saveFolder:'',openAfterSave:false}}).saveFolder,'');
  const src=read('src/writing/session-drafts.js');
  assert.doesNotMatch(src,/vault\.(delete|trash|modify|process)\(/);
  assert.match(src,/vault\.create\(/);
  assert.match(src,/Confirm discard/);
+});
+function sessionDraftHarness(settings={}){
+ class Element{
+  constructor(tag='div',options={}){
+   this.tag=tag;this.textContent=options.text||'';this.cls=options.cls||'';this.children=[];this.events={};
+  }
+  createEl(tag,options){const el=new Element(tag,options);this.children.push(el);return el;}
+  createDiv(options){return this.createEl('div',options);}
+  setText(text){this.textContent=text;}
+  addClass(value){this.cls=value;}
+  empty(){this.children=[];}
+  addEventListener(key,action){this.events[key]=action;}
+  focus(){this.focused=true;}
+ }
+ const files=new Map(),created=[],opened=[],commands=[],viewStates=[],revealed=[],loaded=[],notices=[];
+ const vault={
+  getAbstractFileByPath:path=>files.get(path),
+  on(event,callback){this[event]=callback;return callback;},
+  async createFolder(path){
+   await this.beforeFolder?.(path);
+   if(files.has(path))throw Error('Path occupied');
+   files.set(path,new TFolder(path));
+  },
+  async create(path,text){
+   await this.beforeCreate?.(path,text);
+   if(files.has(path))throw Error('Path occupied');
+   const file=new TFile(path);files.set(path,file);created.push({file,text});return file;
+  }
+ };
+ const workspace={
+  getLeavesOfType:()=>loaded,
+  async revealLeaf(leaf){revealed.push(leaf);},
+  getLeaf(placement){
+   assert.equal(placement,'tab');
+   return {
+    async openFile(file){await workspace.beforeOpen?.(file);opened.push(file);loaded.push({view:{file}});},
+    async setViewState(state){viewStates.push(state);}
+   };
+  }
+ };
+ const plugin={settings:{v92Session:settings},app:{vault,workspace},addCommand:command=>commands.push(command)};
+ const session=vm.runInNewContext(read('src/writing/session-drafts.js')+'\n({WriterV92SessionView,writerV92SessionMerge,writerV92SessionRegister})',{
+  Date:class extends Date{constructor(){super('2026-11-30T00:00:00.000Z');}},
+  TFolder,writerUi:(_pt,en)=>en,writerModuleOn:plugin=>plugin.settings.visibleModules?.sessionNotes!==false,
+  Notice:class{constructor(text){notices.push(text);}},
+  ItemView:class{constructor(leaf){this.leaf=leaf;this.app=plugin.app;this.contentEl=new Element();}registerEvent(){}}
+ });
+ session.writerV92SessionMerge(plugin.settings);
+ const leaf={};workspace.activeLeaf=leaf;
+ const view=new session.WriterV92SessionView(leaf,plugin);
+ const controls=()=>{
+  const editor=view.contentEl.children.find(el=>el.tag==='textarea');
+  const status=view.contentEl.children.find(el=>el.cls.includes('writer-v92-session-status'));
+  const [save,open,clear,cancel]=view.contentEl.children.find(el=>el.cls==='writer-v92-session-actions').children;
+  const type=text=>{editor.value=text;editor.events.input();};
+  return {editor,status,save,open,clear,cancel,type};
+ };
+ return {view,plugin,session,controls,vault,workspace,files,created,loaded,opened,revealed,viewStates,commands,notices};
+}
+test('a save captures the selected revision once and keeps later typing in the session',async()=>{
+ const h=sessionDraftHarness({saveFolder:'Writing/Ideas'});
+ await h.view.onOpen();
+ const {editor,status,save,open,clear,type}=h.controls();
+ let accept,finish;
+ const started=new Promise(resolve=>{accept=resolve;});
+ h.vault.beforeCreate=()=>new Promise(resolve=>{finish=resolve;accept();});
+ type(' First **draft**\n');
+ const pending=save.events.click();await started;
+ assert.equal(save.disabled,true);assert.equal(clear.disabled,true);
+ await save.events.click();
+ type('New paragraph typed during save');
+ finish();await pending;
+ assert.equal(h.created.length,1);
+ assert.equal(h.created[0].text,' First **draft**\n');
+ assert.match(h.created[0].file.path,/^Writing\/Ideas\/Session-/);
+ assert.ok(h.files.get('Writing') instanceof TFolder);assert.ok(h.files.get('Writing/Ideas') instanceof TFolder);
+ assert.equal(editor.value,'New paragraph typed during save');
+ assert.equal(save.disabled,false);assert.equal(open.disabled,false);
+ assert.match(status.textContent,/latest edits/);assert.equal(h.opened.length,0);
+});
+test('an opening failure leaves the saved copy available and a retry writes nothing',async()=>{
+ const h=sessionDraftHarness();await h.view.onOpen();
+ const {type,status,save,open}=h.controls();
+ h.workspace.beforeOpen=()=>{throw Error('Workspace unavailable');};
+ type('Draft to keep');await save.events.click();
+ assert.match(status.textContent,/Draft saved\. Could not open the note/);
+ assert.equal(h.created.length,1);assert.equal(save.disabled,true);
+ await save.events.click();assert.equal(h.created.length,1);
+ delete h.workspace.beforeOpen;
+ await open.events.click();await open.events.click();
+ assert.equal(h.opened.length,1);assert.equal(h.opened[0],h.created[0].file);
+ assert.equal(h.revealed[0],h.loaded[0]);assert.equal(h.created.length,1);
+ h.files.delete(h.created[0].file.path);h.vault.delete(h.created[0].file);
+ assert.equal(open.disabled,true);assert.equal(save.disabled,false);
+});
+test('a keyboard save retries filename conflicts and discard is explicit and cancelable',async()=>{
+ const h=sessionDraftHarness({saveFolder:'',openAfterSave:false});await h.view.onOpen();
+ const {type,editor,clear,cancel,status,open}=h.controls();
+ h.vault.beforeCreate=path=>{
+  delete h.vault.beforeCreate;
+  h.files.set(path,new TFile(path));
+ };
+ type('Draft with coração');
+ let prevented=0;
+ const key={key:'Enter',ctrlKey:true,preventDefault(){prevented++;},stopPropagation(){}};
+ await editor.events.keydown({...key,isComposing:true});
+ assert.equal(prevented,0);
+ await editor.events.keydown(key);
+ // The DOM key handler starts the asynchronous save without awaiting it.
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(prevented,1);
+ assert.equal(h.created.length,1);assert.equal(h.opened.length,0);
+ assert.equal(h.created[0].file.path,'Session-2026-11-30T00-00-00-000Z-2.md');
+ clear.events.click();assert.equal(cancel.hidden,false);
+ cancel.events.click();assert.equal(cancel.hidden,true);assert.equal(editor.value,'Draft with coração');
+ clear.events.click();clear.events.click();
+ assert.equal(editor.value,'');assert.equal(editor.focused,true);
+ assert.match(status.textContent,/saved note is still available/);
+ assert.equal(open.disabled,false);assert.equal(h.files.size,2);
+});
+test('session creation respects feature visibility and closing a tab during save prevents late navigation',async()=>{
+ const h=sessionDraftHarness();await h.view.onOpen();
+ h.session.writerV92SessionRegister(h.plugin);
+ const command=h.commands[0];
+ assert.equal(command.checkCallback(true),true);
+ h.plugin.settings.visibleModules={sessionNotes:false};
+ assert.equal(command.checkCallback(false),false);assert.equal(h.viewStates.length,0);
+ h.plugin.settings.visibleModules.sessionNotes=true;
+ h.plugin.settings.v92Session.enabled=false;
+ assert.equal(command.checkCallback(false),false);assert.equal(h.viewStates.length,0);
+ h.plugin.settings.v92Session.enabled=true;
+ assert.equal(command.checkCallback(false),true);
+ assert.equal(h.viewStates[0].type,'writer-session-draft');
+ const {type,save}=h.controls();type('Save explicitly before closing');
+ let finish,accept;
+ const started=new Promise(resolve=>{accept=resolve;});
+ h.vault.beforeCreate=()=>new Promise(resolve=>{finish=resolve;accept();});
+ const pending=save.events.click();await started;
+ await h.view.onClose();finish();await pending;
+ assert.equal(h.created[0].text,'Save explicitly before closing');
+ assert.equal(h.opened.length,0);assert.deepEqual(h.view.contentEl.children,[]);
 });
 test('blocks do not execute arbitrary JS actions',()=>{
  const cfg=api.writerV92BlocksMerge({});

@@ -61,6 +61,37 @@ function writerModuleOn(plugin,id){return plugin?.settings?.visibleModules?.[id]
 function writerVisibleTabs(plugin,definitions){
  return definitions.filter(([id])=>writerModuleOn(plugin,id));
 }
+const writerModuleWrites=new WeakMap();
+function writerQueueModuleWrite(plugin,save){
+ const pending=writerModuleWrites.get(plugin);
+ const operation=(pending?pending.then(save,save):save()).finally(()=>{
+  if(writerModuleWrites.get(plugin)===operation)writerModuleWrites.delete(plugin);
+ });
+ writerModuleWrites.set(plugin,operation);
+ return operation;
+}
+function writerSaveModuleChoices(plugin,choices,completeSetup=false){
+ return writerQueueModuleWrite(plugin,async()=>{
+  if(plugin._writerQuickStartStopped)return false;
+  const settings=plugin.settings,previous=settings.visibleModules,previousStart=settings.quickStart;
+  const next={...previous};
+  for(const [id] of WRITER_MODULES)if(typeof choices?.[id]==='boolean')next[id]=choices[id];
+  settings.visibleModules=next;
+  const complete={version:1,status:'complete'};
+  if(completeSetup)settings.quickStart=complete;
+  try{await plugin.saveSettings();}
+  catch(error){
+   if(settings.visibleModules===next)settings.visibleModules=previous;
+   if(completeSetup&&settings.quickStart===complete)settings.quickStart=previousStart;
+   throw error;
+  }
+  if(plugin._writerQuickStartStopped)return false;
+  if(completeSetup)plugin.writerV4Extras?.resetTypewriterHighlights?.();
+  plugin.refreshModuleVisibility?.();
+  return true;
+ });
+}
+function writerModuleSearchTerms(query){return writerV13SearchText(query).split(/\s+/).filter(Boolean);}
 function writerDiagnostics(plugin){
  const app=plugin.app,settings=plugin.settings,checks=[];
  const count=app.vault.getMarkdownFiles?.().length??0;
@@ -90,37 +121,69 @@ function writerDiagnostics(plugin){
  checks.push([writerUi('Snapshots','Snapshots'),settings.snapshots?.enabled===false?writerUi('Desativados','Disabled'):writerUi('Ativos','Active')]);
  return checks;
 }
-function writerRenderModuleSettings(plugin,panel,refresh){
- panel.createEl('h3',{text:writerUi('Módulos visíveis','Visible modules')});
- panel.createEl('p',{text:writerUi('Desative recursos que não utiliza para ocultar abas, menus e atalhos de acesso. Os dados e configurações são mantidos. Recursos podem ser reativados aqui a qualquer momento.','Hide unused features from tabs and menus. Existing settings and data are retained and can be restored any time.'),cls:'dictionary-muted'});
- const label=writerUi('Filtrar módulos…','Filter modules…');
- const filter=panel.createEl('input',{cls:'writer-v13-module-filter',attr:{type:'search',placeholder:label,'aria-label':label}});
+function writerRenderModuleSettings(plugin,panel){
+ panel.createEl('p',{text:writerUi('Personalize os recursos que aparecem nas abas, menus e atalhos. Suas preferências e seus dados ficam salvos quando um recurso é desativado.','Choose the features shown in tabs, menus and shortcuts. Turning off a feature keeps its settings and data.'),cls:'dictionary-muted'});
+ const controls=panel.createDiv({cls:'writer-v13-module-controls'});
+ const label=writerUi('Buscar recurso…','Find a feature…');
+ const filter=controls.createEl('input',{cls:'writer-v13-module-filter',attr:{type:'search',placeholder:label,'aria-label':label}});
  filter.value=plugin.writerModuleFilterQuery||'';
+ const state=controls.createEl('select',{attr:{'aria-label':writerUi('Filtrar por estado do recurso','Filter by feature status')}});
+ for(const [id,pt,en] of [['all','Todos os recursos','All features'],['enabled','Só ativos','Enabled only'],['disabled','Só inativos','Disabled only']]){
+  state.createEl('option',{text:writerUi(pt,en),attr:{value:id}});
+ }
+ state.value=plugin.writerModuleFilterState||'all';
+ const reset=controls.createEl('button',{text:writerUi('Limpar filtros','Clear filters'),attr:{type:'button','data-settings-clear-module-filters':''}});
  const status=panel.createEl('p',{cls:'dictionary-muted',attr:{role:'status'}});
  const rows=[];
  for(const [id,pt,en,descPt,descEn] of WRITER_MODULES){
   const row=panel.createDiv({cls:'writer-v13-module-row'});
-  rows.push({row,search:writerV13SearchText([id,pt,en,descPt,descEn].join(' '))});
+  rows.push({id,row,search:writerV13SearchText([id,pt,en,descPt,descEn].join(' '))});
+  let saving=false;
   new Setting(row).setName(writerUi(pt,en)).setDesc(writerUi(descPt,descEn))
    .addToggle(t=>t.setValue(writerModuleOn(plugin,id)).onChange(async value=>{
-    plugin.settings.visibleModules[id]=value;
-    await plugin.saveSettings();
-    plugin.refreshModuleVisibility?.();
-    if(typeof refresh==='function')refresh();
+    if(saving)return;
+    saving=true;
+    t.setDisabled?.(true);
+    try{await writerSaveModuleChoices(plugin,{[id]:value});}
+    catch(error){
+     if(!plugin._writerQuickStartStopped)new Notice(writerUi('Não foi possível salvar a alteração do recurso.','Could not save the feature change.'));
+     console.error('[Basic] Feature settings:',error);
+    }
+    finally{
+     saving=false;
+     if(!plugin._writerQuickStartStopped&&row.isConnected!==false){
+      const hadFocus=row.contains?.(row.ownerDocument?.activeElement);
+      t.setValue(writerModuleOn(plugin,id));
+      t.setDisabled?.(false);
+      update();
+      if(hadFocus&&row.hidden)state.focus?.();
+     }
+    }
    }));
  }
  const update=()=>{
   plugin.writerModuleFilterQuery=filter.value;
-  const terms=writerV13SearchText(filter.value).split(/\s+/).filter(Boolean);
-  let matches=0;
-  for(const {row,search} of rows){
-   row.hidden=!terms.every(term=>search.includes(term));
-   if(!row.hidden)matches++;
+  plugin.writerModuleFilterState=state.value;
+  const terms=writerModuleSearchTerms(filter.value);
+  let shown=0,enabledCount=0;
+  for(const {id,row,search} of rows){
+   const enabled=writerModuleOn(plugin,id);
+   if(enabled)enabledCount++;
+   const statusMatches=state.value==='all'||(state.value==='enabled'&&enabled)||(state.value==='disabled'&&!enabled);
+   row.hidden=!statusMatches||!terms.every(term=>search.includes(term));
+   if(!row.hidden)shown++;
   }
-  status.setText(matches?matches+' / '+rows.length+' '+writerUi('módulos','modules'):
-   writerUi('Nenhum módulo encontrado.','No modules found.'));
+  const disabledCount=rows.length-enabledCount;
+  status.setText(writerUi(
+   `${enabledCount} ativos · ${disabledCount} inativos · ${shown} exibidos`,
+   `${enabledCount} enabled · ${disabledCount} disabled · ${shown} shown`));
+  reset.disabled=!filter.value&&state.value==='all';
  };
+ reset.addEventListener('click',()=>{
+  filter.value='';state.value='all';update();filter.focus?.();
+ });
  filter.addEventListener('input',update);
+ state.addEventListener('change',update);
  update();
 }
 function writerRenderDiagnostics(plugin,panel){

@@ -108,22 +108,31 @@ function writerV1048SearchWords(query){
   .replace(/\bsuperescrito\b/g,'sobrescrito')
   .split(/\s+/).filter(Boolean);
 }
-function writerV1048SearchIndex(sections,panel,active,cache){
- if(panel?.querySelectorAll){
-  const bucket=[],seen=new Set();
-  for(const row of panel.querySelectorAll('.setting-item')){
-   const title=String(row.querySelector?.('.setting-item-name')?.textContent||'').trim();
-   if(!title||seen.has(title))continue;
-   seen.add(title);
-   bucket.push({id:active,title,description:String(row.querySelector?.('.setting-item-description')?.textContent||'').trim(),
-    focus:title,source:'rendered'});
-  }
-  cache.set(active,bucket.slice(0,500));
+function writerV1048CacheSettingsRows(panel,active,cache){
+ if(!panel?.querySelectorAll)return;
+ const bucket=[],seen=new Set();
+ for(const row of panel.querySelectorAll('.setting-item')){
+  const title=String(row.querySelector?.('.setting-item-name')?.textContent||'').trim();
+  if(!title||seen.has(title))continue;
+  seen.add(title);
+  bucket.push({id:active,title,description:String(row.querySelector?.('.setting-item-description')?.textContent||'').trim(),
+   focus:title,source:'rendered'});
+  if(bucket.length===500)break;
  }
+ cache.set(active,bucket);
+}
+function writerV1048SearchIndex(sections,panel,active,cache){
+ writerV1048CacheSettingsRows(panel,active,cache);
  const labels=new Map(sections.map(([id,label])=>[id,label]));
- const all=[];
+ const all=[],byTitle=new Map();
+ const titleKey=(id,title)=>id+'\0'+writerWorkspaceSearchNormalize(title);
+ const add=item=>{
+  all.push(item);
+  const key=titleKey(item.id,item.title);
+  if(!byTitle.has(key))byTitle.set(key,item);
+ };
  for(const [id,items] of cache)for(const item of items)if(labels.has(id))
-  all.push({...item,section:labels.get(id)});
+  add({...item,section:labels.get(id)});
  // The build-time index contains labels only, never saved values or callbacks.
  // Options remain discoverable before their settings page has been visited.
  if(typeof WRITER_SETTINGS_SEARCH_INDEX!=='undefined')for(const item of WRITER_SETTINGS_SEARCH_INDEX){
@@ -132,9 +141,9 @@ function writerV1048SearchIndex(sections,panel,active,cache){
    !writerMobileStatusPlatform())continue;
   const title=writerUi(item.titlePt,item.titleEn);
   const keywords=[item.titlePt,item.titleEn,item.descriptionPt,item.descriptionEn,item.keywords].filter(Boolean).join(' ');
-  const existing=all.find(entry=>entry.id===item.id&&writerWorkspaceSearchNormalize(entry.title)===writerWorkspaceSearchNormalize(title));
+  const existing=byTitle.get(titleKey(item.id,title));
   if(existing){existing.keywords=keywords;continue;}
-  all.push({id:item.id,title,section:labels.get(item.id),description:writerUi(item.descriptionPt||'',item.descriptionEn||''),
+  add({id:item.id,title,section:labels.get(item.id),description:writerUi(item.descriptionPt||'',item.descriptionEn||''),
    keywords,focus:writerUi(item.focusPt||item.titlePt,item.focusEn||item.titleEn),source:'catalog'});
  }
  // The toolbar's built-in format buttons are settings options even when
@@ -144,8 +153,8 @@ function writerV1048SearchIndex(sections,panel,active,cache){
  if(toolbar&&typeof WRITER_V9_FORMAT_ACTIONS!=='undefined'){
   for(const [action,,pt,en] of WRITER_V9_FORMAT_ACTIONS){
    const title=writerUi(pt,en);
-   if(all.some(item=>item.id===toolbar[0]&&writerWorkspaceSearchNormalize(item.title)===writerWorkspaceSearchNormalize(title)))continue;
-   all.push({id:toolbar[0],section:toolbar[1],title,
+   if(byTitle.has(titleKey(toolbar[0],title)))continue;
+   add({id:toolbar[0],section:toolbar[1],title,
     description:writerUi('Ativar, mover, nomear ou trocar o ícone deste botão',
      'Enable, move, rename or change this button’s icon'),
     keywords:pt+' '+en+' '+action+(action==='subscript'?' subescrito subscript':''),
@@ -164,8 +173,8 @@ function writerV1048SearchIndex(sections,panel,active,cache){
   ['Realce','Highlight','highlight']
  ]){
   const title=writerUi(pt,en);
-  if(all.some(item=>item.id===syntax[0]&&writerWorkspaceSearchNormalize(item.title)===writerWorkspaceSearchNormalize(title)))continue;
-  all.push({id:syntax[0],section:syntax[1],title,
+  if(byTitle.has(titleKey(syntax[0],title)))continue;
+  add({id:syntax[0],section:syntax[1],title,
    description:writerUi('Sintaxe Markdown estendida','Extended Markdown syntax'),
    keywords:aliases,focus:title,source:'syntax'});
  }
@@ -202,6 +211,8 @@ function writerV1048SearchReveal(panel,title,focus=false){
   if(writerWorkspaceSearchNormalize(label)===norm){found=control;break;}
  }
  if(!found)return false;
+ if(found.closest?.('.writer-v13-module-row')?.hidden)
+  panel.querySelector?.('[data-settings-clear-module-filters]')?.click();
  for(const previous of panel.querySelectorAll('.writer-v1048-search-target'))
   previous.classList?.remove?.('writer-v1048-search-target');
  found.hidden=false;
@@ -248,87 +259,104 @@ function writerV1050SearchTarget(container,entry,activate){
  });
  return node;
 }
-function writerWorkspaceBindSearch(root,sections,onOpen,getPanel,getActive){
+function writerWorkspaceBindSearch(root,sections,onOpen,getPanel,getActive,id='writer-v51-settings-search'){
  const wrap=root.createDiv({cls:'writer-v901-settings-search writer-v1050-settings-search'});
  const field=wrap.createDiv({cls:'writer-v901-search-field'});
  const symbol=field.createSpan({cls:'writer-v901-search-icon',attr:{'aria-hidden':'true'}});
  require('obsidian').setIcon(symbol,'search');
- const input=field.createEl('input',{type:'search',attr:{
-  placeholder:writerUi('Buscar uma configuração específica…','Search an individual setting…'),
-  'aria-label':writerUi('Buscar opções e comandos','Search options and commands'),autocomplete:'off'}});
- input.id='writer-v51-settings-search';
+ const input=field.createEl('input',{attr:{id,type:'search',
+  placeholder:writerUi('Buscar configurações…','Search settings…'),
+  'aria-label':writerUi('Buscar configurações','Search settings'),'aria-controls':id+'-results',
+  'aria-keyshortcuts':'ArrowDown ArrowUp Enter Escape',autocomplete:'off'}});
+ const clearLabel=writerUi('Limpar busca','Clear search');
+ const clear=field.createEl('button',{cls:'writer-settings-search-clear',attr:{type:'button','aria-label':clearLabel,title:clearLabel}});
+ require('obsidian').setIcon(clear,'x');
+ clear.hidden=true;
  const feedback=wrap.createDiv({cls:'writer-v1050-results',
-  attr:{role:'region','aria-live':'polite',
+  attr:{id:id+'-results',role:'region','aria-live':'polite',
    'aria-label':writerUi('Resultados de configurações','Settings results')}});
  feedback.hidden=true;
  const cache=new Map();
- let latest=[],jumpSerial=0;
+ let latest=[],targets=[],jumpSerial=0;
+ const dismiss=()=>{input.value='';++jumpSerial;update();};
  const jump=entry=>{
   if(!entry)return;
-  input.value='';feedback.hidden=true;
+  dismiss();
   const previous=getActive();
   const serial=++jumpSerial;
   if(entry.id!==previous)onOpen(entry.id);
   const reveal=()=>{
    if(serial!==jumpSerial||entry.id!==getActive()||input.value)return;
    const panel=getPanel();
-   if(!writerV1048SearchReveal(panel,entry.focus||entry.title,true)){
-    // Keep the correct section visible if a nested control is rendered lazily.
-    writerWorkspaceFilterRows(panel,'');
-   }
+   if(panel?.isConnected===false)return;
+   if(!entry.focus||!writerV1048SearchReveal(panel,entry.focus,true))panel?.focus?.();
   };
   if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>setTimeout(reveal,40));
   else setTimeout(reveal,40);
  };
- const update=()=>{
+ const locations=sections.map(([id,title])=>{
+  const meta=typeof WRITER_SETTINGS_CATALOG!=='undefined'?WRITER_SETTINGS_CATALOG.find(item=>item.id===id):null;
+  return {id,title,section:title,aliases:meta?.keywords||'',keywords:[WRITER_WORKSPACE_HINTS[id],meta?.pt,meta?.en,
+   meta?.descriptionPt,meta?.descriptionEn,meta?.keywords].filter(Boolean).join(' '),focus:'',source:'category'};
+ });
+ const update=(remember=false)=>{
   const q=input.value.trim(),panel=getPanel(),active=getActive();
   feedback.empty();feedback.hidden=!q;
+  clear.hidden=!input.value;
+  latest=[];targets=[];
+  if(!q){
+   if(remember)writerV1048CacheSettingsRows(panel,active,cache);
+   return;
+  }
   const all=writerV1048SearchIndex(sections,panel,active,cache);
-  // Also index not-yet-opened categories, with contextual aliases and fuzzy ranking.
-  const locations=sections.map(([id,title])=>{
-   const meta=typeof WRITER_SETTINGS_CATALOG!=='undefined'?WRITER_SETTINGS_CATALOG.find(item=>item.id===id):null;
-   return {id,title,section:title,aliases:meta?.keywords||'',keywords:[WRITER_WORKSPACE_HINTS[id],meta?.pt,meta?.en,
-    meta?.descriptionPt,meta?.descriptionEn,meta?.keywords].filter(Boolean).join(' '),focus:'',source:'category'};
-  });
   latest=writerV131RankSettings([...all,...locations],q,18);
-  // Fuzzy results remain in the compact dropdown; do not hide actual settings
-  // just because the approximate query does not literally match their text.
-  writerWorkspaceFilterRows(panel,'');
-  if(!q)return;
-  if(latest.length){
-   const grouped=writerV1050SearchGroups(latest);
-   feedback.createDiv({cls:'writer-v1050-result-count',text:
-    writerUi('Configurações: ','Settings: ')+grouped.length+
-    (grouped.length!==latest.length?writerUi(' · locais: ',' · locations: ')+latest.length:'')});
-   const list=feedback.createDiv({cls:'writer-v1050-result-list',attr:{role:'list'}});
-   for(const group of grouped){
-    const row=list.createDiv({cls:'writer-v1050-result-group',attr:{role:'listitem'}});
-    row.createDiv({cls:'writer-v1050-result-title',text:group.title});
-    const targets=row.createDiv({cls:'writer-v1050-result-targets'});
-    for(const entry of group.entries)writerV1050SearchTarget(targets,entry,jump);
-   }
-  }else{
-   const categories=writerWorkspaceSearchSections(sections,q);
-   if(categories.length){
-    feedback.createDiv({cls:'writer-v1050-result-count',
-     text:writerUi('Categorias relacionadas','Related categories')});
-    const list=feedback.createDiv({cls:'writer-v1050-result-list',attr:{role:'list'}});
-    for(const [id,label] of categories.slice(0,6)){
-     const row=list.createDiv({cls:'writer-v1050-result-group',attr:{role:'listitem'}});
-     const entry={id,title:label,section:label,focus:''};
-     writerV1050SearchTarget(row,entry,()=>onOpen(id));
-    }
-   }else feedback.createDiv({cls:'writer-v1050-result-empty',text:writerUi(
+  const fallback=!latest.length;
+  if(fallback)latest=writerWorkspaceSearchSections(sections,q).slice(0,6)
+   .map(([id,title])=>({id,title,section:title,focus:''}));
+  if(!latest.length){
+   feedback.createDiv({cls:'writer-v1050-result-empty',text:writerUi(
     'Nenhuma opção encontrada. Tente outra palavra.','No matching option. Try another word.')});
+   return;
+  }
+  const grouped=writerV1050SearchGroups(latest);
+  feedback.createDiv({cls:'writer-v1050-result-count',text:fallback?
+   writerUi('Categorias relacionadas','Related categories'):
+   writerUi('Configurações: ','Settings: ')+grouped.length+
+   (grouped.length!==latest.length?writerUi(' · locais: ',' · locations: ')+latest.length:'')});
+  const list=feedback.createDiv({cls:'writer-v1050-result-list',attr:{role:'list'}});
+  for(const group of grouped){
+   const row=list.createDiv({cls:'writer-v1050-result-group',attr:{role:'listitem'}});
+   row.createDiv({cls:'writer-v1050-result-title',text:group.title});
+   const destinations=row.createDiv({cls:'writer-v1050-result-targets'});
+   for(const entry of group.entries)targets.push(writerV1050SearchTarget(destinations,entry,jump));
   }
  };
- input.addEventListener('input',update);
+ const unmodified=event=>!(event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey);
+ const clearAndFocus=()=>{dismiss();input.focus();};
+ const escape=event=>{
+  event.preventDefault();event.stopPropagation?.();clearAndFocus();
+ };
+ clear.addEventListener('click',clearAndFocus);
+ clear.addEventListener('keydown',event=>{if(unmodified(event)&&event.key==='Escape')escape(event);});
+ input.addEventListener('input',()=>{++jumpSerial;update();});
  input.addEventListener('keydown',event=>{
-  if(event.isComposing||event.keyCode===229||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
-  if(event.key==='Escape'){input.value='';update();}
-  if(event.key==='Enter'&&latest[0]){event.preventDefault();jump(latest[0]);}
+  if(!unmodified(event))return;
+  if(event.key==='Escape'&&input.value){escape(event);return;}
+  if(event.key==='Enter'&&latest[0]){event.preventDefault();jump(latest[0]);return;}
+  if(targets.length&&['ArrowDown','ArrowUp'].includes(event.key)){
+   event.preventDefault();targets[event.key==='ArrowDown'?0:targets.length-1].focus();
+  }
  });
- return {update,input,wrap};
+ feedback.addEventListener('keydown',event=>{
+  if(!unmodified(event))return;
+  if(event.key==='Escape'){escape(event);return;}
+  if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+  const current=targets.indexOf(event.target?.closest?.('.writer-v1050-result-target'));
+  if(current<0)return;
+  const next=event.key==='Home'?0:event.key==='End'?targets.length-1:current+(event.key==='ArrowDown'?1:-1);
+  event.preventDefault();(targets[next]||input).focus();
+ });
+ return {update,input,wrap,dispose:()=>{++jumpSerial;}};
 }
 function writerWorkspaceNormalizeShortcut(key){
  return String(key||'').toLowerCase().replace(/command|cmd|ctrl|control/g,'mod').replace(/arrow/g,'').split('-').filter(Boolean).sort().join('-');

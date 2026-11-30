@@ -40,7 +40,11 @@ class Setting{
   const control={selectEl:element,addOption:()=>control,setValue:value=>{element.value=value;return control;},onChange:callback=>{element.events.change=callback;return control;}};
   register(control);return this;
  }
- addToggle(register){const control={setValue:()=>control,onChange:()=>control};register(control);return this;}
+ addToggle(register){
+  const element=this.settingEl.createEl('button',{attr:{role:'switch'}});
+  const control={setValue:value=>{element.value=value;return control;},setDisabled:value=>{element.disabled=value;return control;},onChange:callback=>{element.events.change=value=>{element.value=value;return callback(value);};return control;}};
+  register(control);return this;
+ }
  addTextArea(register){const control={inputEl:{},setValue:()=>control,onChange:()=>control};register(control);return this;}
 }
 function profileRuntime(language='en'){
@@ -168,11 +172,11 @@ function quickStartRuntime(){
   open(){this.onOpen?.();}
   close(){this.closed=true;this.modalEl.isConnected=false;this.onClose?.();}
  }
- const context={console,Modal,Setting,writerUi:(_pt,en)=>en,writerV13SearchText:value=>value.toLowerCase(),writerSettingsLabelControls(){},Notice:class{constructor(message){notices.push(message);}}};
- const api=vm.runInNewContext(read('src/settings/modules.js')+'\n'+read('src/settings/setup-guide.js')+'\n({writerQuickStartOpen,writerQuickStartApply,writerQuickStartRegister});',context);
+ const context={console:{...console,error(){}},Modal,Setting,writerUi:(_pt,en)=>en,writerV13SearchText:value=>value.toLowerCase(),writerSettingsLabelControls(){},Notice:class{constructor(message){notices.push(message);}}};
+ const api=vm.runInNewContext(read('src/settings/modules.js')+'\n'+read('src/settings/setup-guide.js')+'\n({writerQuickStartOpen,writerQuickStartApply,writerQuickStartRegister,writerRenderModuleSettings});',context);
  const plugin={settings:{visibleModules:{dictionary:true}},app:{workspace:{}},saveSettings:async()=>{},register:callback=>cleanups.push(callback),addCommand:command=>commands.push(command),refreshModuleVisibility:()=>refreshes.push('modules'),writerSettingsTab:{display:()=>refreshes.push('settings')}};
  api.writerQuickStartRegister(plugin,false);
- return {api,plugin,notices,commands,refreshes,stop:()=>cleanups.forEach(cleanup=>cleanup()),button:(modal,text)=>modal.contentEl.all().find(item=>item.text===text)};
+ return {api,plugin,notices,commands,refreshes,document,stop:()=>cleanups.forEach(cleanup=>cleanup()),button:(modal,text)=>modal.contentEl.all().find(item=>item.text===text)};
 }
 
 test('unload closes a busy first-run dialog immediately and a completed write cannot refresh unloaded UI',async()=>{
@@ -216,4 +220,71 @@ test('a failed quick-start save does not overwrite settings replaced by a newer 
  h.plugin.settings.visibleModules=newModules;h.plugin.settings.quickStart=newSetup;
  save.reject(Error('Disk full'));await assert.rejects(pending,/Disk full/);
  assert.equal(h.plugin.settings.visibleModules,newModules);assert.equal(h.plugin.settings.quickStart,newSetup);assert.deepEqual(h.refreshes,[]);
+});
+
+test('feature status filters combine with search and recover a failed toggle in place',async()=>{
+ const h=quickStartRuntime(),root=new Element({},h.document);
+ const original=h.plugin.settings.visibleModules={dictionary:true,review:false,study:false};
+ h.api.writerRenderModuleSettings(h.plugin,root);
+ const state=root.querySelector('[aria-label="Filter by feature status"]');
+ const search=root.querySelector('[type="search"]');
+ const setting=root.querySelector('[data-setting-name="Review & LanguageTool"]');
+ const row=root.children.find(child=>child.contains(setting));
+ const study=root.children.find(child=>child.contains(root.querySelector('[data-setting-name="Study and spaced repetition"]')));
+ const toggle=setting.querySelector('[role="switch"]');
+ state.value='disabled';state.events.change();
+ assert.equal(row.hidden,false);assert.equal(study.hidden,false);
+ search.value='languagetool';search.events.input();
+ assert.equal(row.hidden,false);assert.equal(study.hidden,true);
+ assert.match(root.querySelector('[role="status"]').text,/2 disabled · 1 shown/);
+ const save=deferred();h.plugin.saveSettings=()=>save.promise;
+ toggle.focus();const pending=toggle.events.change(true);
+ assert.equal(toggle.disabled,true);assert.equal(h.plugin.settings.visibleModules.review,true);
+ save.reject(Error('Disk full'));await pending;
+ assert.equal(h.plugin.settings.visibleModules,original);assert.equal(toggle.disabled,false);assert.equal(toggle.value,false);
+ assert.deepEqual(h.notices,['Could not save the feature change.']);assert.deepEqual(h.refreshes,[]);
+ h.plugin.saveSettings=async()=>{};
+ await toggle.events.change(true);
+ assert.equal(row.hidden,true);assert.equal(h.document.activeElement,state);assert.deepEqual(h.refreshes,['modules']);
+ root.all().find(item=>item.text==='Clear filters').events.click();
+ assert.equal(row.hidden,false);assert.equal(study.hidden,false);assert.equal(search.value,'');
+ assert.equal(state.value,'all');assert.equal(h.document.activeElement,search);
+});
+
+test('quick-start previews only pending changes and restores current saved choices without writing',()=>{
+ const h=quickStartRuntime();h.plugin.settings.visibleModules.study=false;
+ let writes=0;h.plugin.saveSettings=async()=>{writes++;};
+ const modal=h.api.writerQuickStartOpen(h.plugin),root=modal.contentEl;
+ const preset=root.querySelector('[aria-label="Starting point"]'),preview=root.querySelector('[aria-label="Filter preview"]');
+ const dictionary=root.querySelector('[data-setting-name="Dictionary & definitions"]');
+ const study=root.querySelector('[data-setting-name="Study and spaced repetition"]');
+ const reset=h.button(modal,'Use current choices'),status=root.querySelector('[role="status"]');
+ assert.equal(reset.disabled,true);
+ preview.value='changed';preview.events.change();
+ assert.equal(dictionary.hidden,true);assert.equal(study.hidden,true);
+ preset.value='study';preset.events.change();
+ assert.equal(dictionary.hidden,true);assert.equal(study.hidden,false);assert.equal(reset.disabled,false);
+ assert.match(status.text,/1 to enable/);
+ reset.events.click();
+ assert.equal(preview.value,'all');assert.equal(preset.value,'custom');assert.equal(study.hidden,false);
+ assert.equal(study.querySelector('[role="switch"]').value,false);
+ assert.equal(dictionary.querySelector('[role="switch"]').value,true);
+ assert.equal(reset.disabled,true);assert.equal(h.document.activeElement,preset);assert.equal(writes,0);
+});
+
+test('a queued quick-start save sees feature state after an earlier toggle fails',async()=>{
+ const h=quickStartRuntime(),root=new Element({},h.document),gate=deferred(),writes=[];
+ h.api.writerRenderModuleSettings(h.plugin,root);
+ const toggle=root.querySelector('[data-setting-name="Dictionary & definitions"]').querySelector('[role="switch"]');
+ h.plugin.saveSettings=()=>{
+  writes.push(copy(h.plugin.settings));
+  return writes.length===1?gate.promise:Promise.resolve();
+ };
+ const earlier=toggle.events.change(false);
+ const later=h.api.writerQuickStartApply(h.plugin,{study:false});
+ assert.equal(writes.length,1);assert.equal(writes[0].visibleModules.dictionary,false);
+ gate.reject(Error('Disk full'));await earlier;assert.equal(await later,true);
+ assert.equal(writes.length,2);assert.equal(writes[1].visibleModules.dictionary,true);
+ assert.equal(writes[1].visibleModules.study,false);assert.equal(writes[1].quickStart.status,'complete');
+ assert.deepEqual(h.refreshes,['modules']);
 });

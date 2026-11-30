@@ -331,3 +331,14 @@ body.writer-v102-prose-layout .markdown-preview-view p.writer-v102-dropcap:not(.
   font-size:2.7em;margin-right:.1em;
  }
 }
+
+.writer-capture-form,
+.writer-capture-form > label{
+ display:grid;
+ gap:var(--size-2-2);
+}
+.writer-capture-form{gap:var(--size-4-3);}
+.writer-capture-form :is(input,textarea){width:100%;}
+.writer-capture-form > p{margin:0;overflow-wrap:anywhere;}
+.writer-capture-form > button{justify-self:end;}
+.is-mobile .writer-capture-form > button{min-height:44px;}

@@ -6,13 +6,15 @@ const path=require('node:path');
 const vm=require('node:vm');
 
 function runtime(settings={}){
- const rows=[],saves=[];
+ const rows=[],saves=[],notices=[];
  class Setting{
   constructor(){this.row={controls:[]};rows.push(this.row);}
   setName(value){this.row.name=value;return this;}
   setDesc(){return this;}
   addControl(type,register){
-   const control={type,inputEl:{},setValue(value){this.value=value;return this;},
+   const inputEl={addEventListener(event,listener){this[event]=listener;}};
+   const control={type,inputEl,setValue(value){this.value=inputEl.value=value;return this;},
+    setPlaceholder(){return this;},setDisabled(value){inputEl.disabled=value;return this;},
     setLimits(){return this;},setDynamicTooltip(){return this;},addOption(){return this;},
     setButtonText(){return this;},setCta(){return this;},
     onChange(callback){this.change=callback;return this;},onClick(callback){this.click=callback;return this;}};
@@ -24,7 +26,7 @@ function runtime(settings={}){
   addButton(register){return this.addControl('button',register);}
   addDropdown(register){return this.addControl('dropdown',register);}
  }
- const context={Setting,writerUi:(_pt,en)=>en,console,
+ const context={Setting,writerUi:(_pt,en)=>en,console,Notice:class{constructor(text){notices.push(text);}},
   WriterV83CalendarView:class{async onOpen(){}},WRITER_V83_CAL_VIEW:'calendar',writerV8HomeIsMobile:()=>false};
  const files=['src/core/unified-toolkit.js','src/settings/settings-hub-1201.js','src/integrations/suite-education-1011.js',
   'src/workspace/calendar-studio.js','src/editor/image-inserter.js'];
@@ -39,7 +41,7 @@ function runtime(settings={}){
   assert.ok(found,'Missing '+type+' control for '+name);
   return found;
  };
- return {api,plugin,rows,saves,control,panel:{createEl:()=>({})}};
+ return {api,plugin,rows,saves,notices,control,panel:{createEl:()=>({})}};
 }
 
 test('formatting, capture and folder focus toggles save after all sibling controls render',async()=>{
@@ -64,6 +66,34 @@ test('task controls persist through later configuration reads and keep unrelated
  assert.equal(h.plugin.settings.v12Toolkit.taskNavigator,false);
  assert.equal(h.plugin.settings.v12Toolkit.localInbox,false);
  assert.equal(h.saves.at(-1).v12Toolkit.maxTaskFiles,500);
+});
+
+test('capture settings normalize vault paths, restore persisted values, and allow background capture',async()=>{
+ const h=runtime();
+ h.api.writerV1201SettingsTasks(h.plugin,h.panel);
+ const folder=h.control('Quick capture folder','text').inputEl;
+ const brainstorm=h.control('Brainstorm folder','text').inputEl;
+ const open=h.control('Open captured note after creation','toggle');
+ folder.value=' Work/Inbox/ ';
+ await folder.change();
+ brainstorm.value='/';
+ await brainstorm.change();
+ await open.change(false);
+ assert.deepEqual([h.saves.at(-1).v12Toolkit.captureFolder,h.saves.at(-1).v12Toolkit.brainstormFolder,
+  h.saves.at(-1).v12Toolkit.openCapturedNote],['Work/Inbox','/',false]);
+ folder.value='Work/../Bad';
+ await folder.change();
+ assert.equal(folder.value,'Work/Inbox');
+ assert.match(h.notices.at(-1),/valid folder path/);
+ h.plugin.saveSettings=async()=>{throw Error('disk full');};
+ folder.value='Other';
+ await folder.change();
+ await open.change(true);
+ assert.equal(folder.value,'Work/Inbox');
+ assert.equal(open.value,false);
+ assert.equal(folder.disabled,false);
+ assert.equal(open.inputEl.disabled,false);
+ assert.match(h.notices.at(-1),/disk full/);
 });
 
 test('study folder fields preserve every successive keystroke and later field changes',async()=>{

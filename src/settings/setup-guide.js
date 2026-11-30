@@ -9,22 +9,21 @@ function writerQuickStartChoices(settings,preset='custom'){
  const enabled=WRITER_QUICK_START_PRESETS[preset];
  return Object.fromEntries(WRITER_MODULES.map(([id])=>[id,enabled?enabled.includes(id):settings.visibleModules?.[id]!==false]));
 }
-async function writerQuickStartApply(plugin,choices){
- if(plugin._writerQuickStartStopped)return false;
- const previous=plugin.settings.visibleModules,previousStart=plugin.settings.quickStart;
- const next={...previous};
- for(const [id] of WRITER_MODULES)if(typeof choices?.[id]==='boolean')next[id]=choices[id];
- plugin.settings.visibleModules=next;
- const complete={version:1,status:'complete'};plugin.settings.quickStart=complete;
- try{await plugin.saveSettings();}
- catch(error){if(plugin.settings.visibleModules===next)plugin.settings.visibleModules=previous;if(plugin.settings.quickStart===complete)plugin.settings.quickStart=previousStart;throw error;}
- if(plugin._writerQuickStartStopped)return false;
- plugin.refreshModuleVisibility?.();
- plugin.writerV4Extras?.resetTypewriterHighlights?.();plugin.writerV4Extras?.updateTypewriterClass?.();
- plugin.writerV92Research?.refreshStyle?.();
- if(!writerModuleOn(plugin,'soundscapes'))plugin.writerV91Sound?.pause?.();
- plugin.writerV91Sound?.emit?.();
- return true;
+function writerQuickStartApply(plugin,choices){
+ return writerSaveModuleChoices(plugin,choices,true);
+}
+function writerQuickStartDefer(plugin){
+ return writerQueueModuleWrite(plugin,async()=>{
+  if(plugin._writerQuickStartStopped||plugin.settings.quickStart)return;
+  const settings=plugin.settings,deferred={version:1,status:'deferred'};
+  settings.quickStart=deferred;
+  try{await plugin.saveSettings();}
+  catch(error){
+   if(settings.quickStart===deferred)delete settings.quickStart;
+   if(!plugin._writerQuickStartStopped)new Notice(writerUi('Não foi possível adiar a configuração inicial.','Could not defer Quick start.'));
+   console.error('[Basic] Quick start preferences:',error);
+  }
+ });
 }
 function writerQuickStartOpen(plugin,initial=false){
  if(plugin._writerQuickStartStopped)return null;
@@ -32,65 +31,96 @@ function writerQuickStartOpen(plugin,initial=false){
  const modal=new Modal(plugin.app);plugin._writerQuickStartModal=modal;
  modal.modalEl.addClass('writer-v137-quick-start-modal');
  modal.setTitle(writerUi('Configuração inicial','Quick start'));
- let choices=writerQuickStartChoices(plugin.settings,initial?'essentials':'custom'),finished=false,busy=false,closed=false;
+ const initialPreset=initial?'essentials':'custom';
+ let current=writerQuickStartChoices(plugin.settings);
+ let choices=writerQuickStartChoices(plugin.settings,initialPreset),finished=false,busy=false,closed=false;
  const active=()=>!closed&&!plugin._writerQuickStartStopped;
  const close=modal.close.bind(modal);modal.close=()=>{if(!busy||finished||plugin._writerQuickStartStopped)close();};
  modal.onOpen=()=>{
   const root=modal.contentEl;root.addClass('writer-v137-quick-start');
   root.createEl('p',{text:writerUi('Escolha os recursos que você quer usar. As opções desligadas ficam ocultas nos menus; suas configurações e dados continuam disponíveis.','Choose the features you want to use. Features you turn off are hidden from menus; their settings and data remain available.')});
-  let preset=initial?'essentials':'custom';
   const controls=root.createDiv({cls:'writer-v137-quick-start-controls'});
   const select=controls.createEl('select',{attr:{'aria-label':writerUi('Ponto de partida','Starting point')}});
   for(const [id,pt,en] of [['essentials','Essencial','Essentials'],['books','Escrita de livros','Book writing'],['study','Estudo','Study'],['custom','Personalizado','Custom']]){
    const option=select.createEl('option',{text:writerUi(pt,en)});option.value=id;
   }
-  select.value=preset;
+  select.value=initialPreset;
   const label=writerUi('Buscar recurso…','Find a feature…');
   const filter=controls.createEl('input',{attr:{type:'search','aria-label':label,placeholder:label}});
+  const preview=controls.createEl('select',{attr:{'aria-label':writerUi('Filtrar prévia','Filter preview')}});
+  for(const [id,pt,en] of [['all','Todos os recursos','All features'],['changed','Só alterações','Changes only']]){
+   const option=preview.createEl('option',{text:writerUi(pt,en)});option.value=id;
+  }
+  preview.value='all';
   const status=root.createEl('p',{cls:'writer-v137-quick-start-status',attr:{role:'status','aria-live':'polite'}});
   const list=root.createDiv({cls:'writer-v137-quick-start-list'}),rows=[];
   const update=()=>{
-   const terms=writerV13SearchText(filter.value).split(/\s+/).filter(Boolean);let shown=0;
-   for(const item of rows){item.row.hidden=!terms.every(term=>item.search.includes(term));if(!item.row.hidden)shown++;}
-   const count=Object.values(choices).filter(Boolean).length;
-   status.setText(count+' / '+WRITER_MODULES.length+' '+writerUi('recursos selecionados','features selected')+' · '+shown+' '+writerUi('na lista','in the list'));
-  };
-  const render=()=>{
-   rows.length=0;list.empty();
-   for(const [id,pt,en,descriptionPt,descriptionEn] of WRITER_MODULES){
-    const setting=new Setting(list).setName(writerUi(pt,en)).setDesc(writerUi(descriptionPt,descriptionEn));
-    const row=setting.settingEl;
-    rows.push({row,search:writerV13SearchText([id,pt,en,descriptionPt,descriptionEn].join(' '))});
-    setting.addToggle(toggle=>toggle.setValue(choices[id]).onChange(value=>{choices[id]=value;select.value='custom';update();}));
+   const terms=writerModuleSearchTerms(filter.value);
+   let shown=0,selected=0,enable=0,disable=0;
+   for(const {id,row,search} of rows){
+    const enabled=choices[id],changed=enabled!==current[id];
+    if(enabled)selected++;
+    if(changed){if(enabled)enable++;else disable++;}
+    row.hidden=(preview.value==='changed'&&!changed)||!terms.every(term=>search.includes(term));
+    if(!row.hidden)shown++;
    }
-   writerSettingsLabelControls(list);update();
+   status.setText(writerUi(
+    `${selected} selecionados · ${enable} a ativar · ${disable} a desativar · ${shown} exibidos`,
+    `${selected} selected · ${enable} to enable · ${disable} to disable · ${shown} shown`));
+   reset.disabled=busy||enable+disable===0;
   };
+  const syncChoices=()=>{
+   for(const {id,toggle} of rows)toggle.setValue(choices[id]);
+   update();
+  };
+  for(const [id,pt,en,descriptionPt,descriptionEn] of WRITER_MODULES){
+   const setting=new Setting(list).setName(writerUi(pt,en)).setDesc(writerUi(descriptionPt,descriptionEn));
+   const row=setting.settingEl,search=writerV13SearchText([id,pt,en,descriptionPt,descriptionEn].join(' '));
+   setting.addToggle(toggle=>{
+    rows.push({id,row,search,toggle});
+    toggle.setValue(choices[id]).onChange(value=>{
+     if(busy)return;
+     const hadFocus=row.contains?.(row.ownerDocument?.activeElement);
+     choices[id]=value;select.value='custom';update();
+     if(hadFocus&&row.hidden)preview.focus?.();
+    });
+   });
+  }
+  writerSettingsLabelControls(list);
   select.addEventListener('change',()=>{
-   preset=select.value;
-   if(preset!=='custom')choices=writerQuickStartChoices(plugin.settings,preset);
-   render();
+   if(select.value!=='custom')choices=writerQuickStartChoices(plugin.settings,select.value);
+   syncChoices();
   });
   filter.addEventListener('input',update);
+  preview.addEventListener('change',update);
   root.createEl('p',{cls:'writer-v137-quick-start-note',text:writerUi('Você pode mudar essas escolhas em Geral → Recursos. Conexões de IA são configuradas separadamente; esta tela não envia texto nem testa serviços.','You can change these choices in General → Features. AI connections are configured separately; this screen does not send text or test services.')});
   const footer=root.createDiv({cls:'writer-v137-quick-start-footer'});
-  const later=footer.createEl('button',{text:writerUi('Configurar depois','Set up later'),attr:{type:'button'}});
+  const reset=footer.createEl('button',{text:writerUi('Usar escolhas atuais','Use current choices'),attr:{type:'button'}});
+  reset.addEventListener('click',()=>{
+   current=writerQuickStartChoices(plugin.settings);
+   choices={...current};select.value='custom';preview.value='all';syncChoices();select.focus?.();
+  });
+  const later=footer.createEl('button',{text:initial?writerUi('Configurar depois','Set up later'):writerUi('Cancelar','Cancel'),attr:{type:'button'}});
   later.addEventListener('click',()=>{if(!busy)modal.close();});
   const apply=footer.createEl('button',{cls:'mod-cta',text:writerUi('Aplicar escolhas','Apply choices'),attr:{type:'button'}});
+  const setBusy=value=>{
+   busy=value;
+   for(const control of [select,filter,preview,later,apply])control.disabled=value;
+   for(const {toggle} of rows)toggle.setDisabled?.(value);
+   update();
+  };
   apply.addEventListener('click',async()=>{
-   if(busy||!active())return;busy=true;apply.disabled=true;later.disabled=true;
+   if(busy||!active())return;setBusy(true);
    try{const applied=await writerQuickStartApply(plugin,choices);if(!active()||applied===false)return;finished=true;modal.close();plugin.writerSettingsTab?.display?.();}
    catch(error){if(active())new Notice(String(error?.message||error));}
-   finally{busy=false;if(active()){apply.disabled=false;later.disabled=false;}}
+   finally{if(active())setBusy(false);}
   });
-  render();
+  update();
  };
  modal.onClose=()=>{
   closed=true;
   if(plugin._writerQuickStartModal===modal)plugin._writerQuickStartModal=null;
-  if(initial&&!finished&&!plugin._writerQuickStartStopped){
-   plugin.settings.quickStart={version:1,status:'deferred'};
-   void plugin.saveSettings().catch(error=>console.error('[Basic] Quick start preferences:',error));
-  }
+  if(initial&&!finished&&!plugin._writerQuickStartStopped)void writerQuickStartDefer(plugin);
   modal.contentEl.empty();
  };
  modal.open();return modal;

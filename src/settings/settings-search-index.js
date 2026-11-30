@@ -912,6 +912,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "modules",
+  "titlePt": "Limpar filtros",
+  "titleEn": "Clear filters"
+ },
+ {
+  "id": "modules",
   "titlePt": "Comentários",
   "titleEn": "Comments",
   "descriptionPt": "Oculta os comentários dos projetos; mantém seus dados.",
@@ -958,6 +963,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Fictional chats",
   "descriptionPt": "Mensagens em balões com avatares opcionais.",
   "descriptionEn": "Chat bubbles with optional avatars."
+ },
+ {
+  "id": "modules",
+  "titlePt": "Filtrar por estado do recurso",
+  "titleEn": "Filter by feature status"
  },
  {
   "id": "modules",
@@ -1820,7 +1830,14 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  {
   "id": "sessionDrafts",
   "titlePt": "Pasta para salvar rascunhos",
-  "titleEn": "Folder for saved drafts"
+  "titleEn": "Folder for saved drafts",
+  "descriptionPt": "Aceita subpastas. Deixe em branco para salvar na raiz do cofre.",
+  "descriptionEn": "Supports nested folders. Leave blank to save at the vault root."
+ },
+ {
+  "id": "sessionDrafts",
+  "titlePt": "Abrir nota após salvar um rascunho",
+  "titleEn": "Open the note after saving a draft"
  },
  {
   "id": "smartInsert",
@@ -2052,6 +2069,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tasks",
+  "titlePt": "Pasta das sessões de ideias",
+  "titleEn": "Brainstorm folder",
+  "descriptionPt": "Caminho dentro do cofre. Use / para a raiz ou deixe em branco para usar a pasta padrão.",
+  "descriptionEn": "Path within the vault. Use / for the vault root or leave blank to use the default folder."
+ },
+ {
+  "id": "tasks",
   "titlePt": "Máximo de notas pesquisadas",
   "titleEn": "Maximum notes to scan"
  },
@@ -2064,6 +2088,18 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "tasks",
   "titlePt": "Nova captura rápida",
   "titleEn": "New quick capture"
+ },
+ {
+  "id": "tasks",
+  "titlePt": "Abrir a captura após criar",
+  "titleEn": "Open captured note after creation"
+ },
+ {
+  "id": "tasks",
+  "titlePt": "Pasta da captura rápida",
+  "titleEn": "Quick capture folder",
+  "descriptionPt": "Caminho dentro do cofre. Use / para a raiz ou deixe em branco para usar a pasta padrão.",
+  "descriptionEn": "Path within the vault. Use / for the vault root or leave blank to use the default folder."
  },
  {
   "id": "tasks",

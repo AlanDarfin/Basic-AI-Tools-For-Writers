@@ -23,6 +23,7 @@ class Element{
  empty(){for(const child of this.children)child.parentElement=null;this.children=[];this.ownText='';}
  setText(value){this.empty();this.ownText=String(value);}
  setAttribute(name,value){this.attributes[name]=String(value);}
+ removeAttribute(name){delete this.attributes[name];}
  getAttribute(name){return this.attributes[name]??null;}
  addEventListener(type,callback){(this.events[type]??=[]).push(callback);}
  descendants(){return this.children.flatMap(child=>[child,...child.descendants()]);}
@@ -71,7 +72,7 @@ function fixture(language='en'){
  const context={console,writerUi:(pt,en)=>language==='pt'?pt:en,Setting,
   require:()=>({setIcon(){}}),setTimeout:fn=>{timers.push(fn);return timers.length;},
   Notice:class{constructor(text){notices.push(text);}},writerV5RefreshEditors(){}};
- const api=vm.runInNewContext(ui+catalog+index+search+'\n({writerWorkspaceBindSearch,writerV1048SearchIndex,writerV1048SearchReveal,writerV131RankSettings,writerV13BindSettingsTabs,writerV137SyncSettingsTabs,writerWorkspaceMerge,WriterWorkspaceProfiles,WRITER_SETTINGS_CATALOG,WRITER_SETTINGS_SEARCH_INDEX})',context);
+ const api=vm.runInNewContext(ui+catalog+index+search+'\n({writerWorkspaceBindSearch,writerV1048SearchIndex,writerV1048SearchReveal,writerV131RankSettings,writerV13BindSettingsTabs,writerV137SyncSettingsTabs,writerSettingsRenderDirectory,writerWorkspaceMerge,WriterWorkspaceProfiles,WRITER_SETTINGS_CATALOG,WRITER_SETTINGS_SEARCH_INDEX})',context);
  return {document,api,timers,notices,root:document.body.createDiv()};
 }
 const row=(parent,title)=>{
@@ -99,12 +100,64 @@ test('search keyboard activation ignores IME and modified Enter while plain Ente
   let prevented=false;search.input.events.keydown[0]({key:'Enter',...event,preventDefault(){prevented=true;}});
   assert.equal(prevented,false);assert.equal(search.input.value,'keysho');assert.equal(opened.length,0);
  }
+ const target=h.root.querySelector('.writer-v1050-result-target');
+ for(const event of [{isComposing:true},{keyCode:229},{ctrlKey:true},{shiftKey:true}])target.events.keydown[0]({key:' ',...event,preventDefault(){throw Error('Composition was intercepted');}});
+ assert.equal(opened.length,0);
  search.input.events.keydown[0]({key:'Enter',preventDefault(){}});
  assert.deepEqual(opened,['keyshots']);assert.equal(search.input.value,'');
- const target=h.root.querySelector('.writer-v1050-result-target');
- const before=opened.length;
- for(const event of [{isComposing:true},{keyCode:229},{ctrlKey:true},{shiftKey:true}])target.events.keydown[0]({key:' ',...event,preventDefault(){throw Error('Composition was intercepted');}});
- assert.equal(opened.length,before);
+ assert.equal(search.wrap.querySelector('.writer-v1050-results').hidden,true);
+});
+
+test('search results are reachable with arrows and can be cleared without closing settings',()=>{
+ const h=fixture(),sections=h.api.WRITER_SETTINGS_CATALOG.map(item=>[item.id,item.en]);
+ const search=h.api.writerWorkspaceBindSearch(h.root,sections,()=>{},()=>h.root,()=>'general');
+ const clear=search.wrap.querySelector('.writer-settings-search-clear');
+ assert.equal(clear.hidden,true);
+ search.input.value='reading';search.update();
+ const feedback=search.wrap.querySelector('.writer-v1050-results');
+ const targets=feedback.querySelectorAll('.writer-v1050-result-target');
+ assert.ok(targets.length>1);
+ const key=(host,key,target=host)=>{
+  let prevented=false,stopped=false;
+  host.events.keydown[0]({key,target,preventDefault(){prevented=true;},stopPropagation(){stopped=true;}});
+  assert.equal(prevented,true);return stopped;
+ };
+ key(search.input,'ArrowDown');assert.equal(h.document.activeElement,targets[0]);
+ key(feedback,'ArrowDown',targets[0]);assert.equal(h.document.activeElement,targets[1]);
+ key(feedback,'End',targets[1]);assert.equal(h.document.activeElement,targets.at(-1));
+ key(feedback,'Home',targets.at(-1));assert.equal(h.document.activeElement,targets[0]);
+ key(feedback,'ArrowUp',targets[0]);assert.equal(h.document.activeElement,search.input);
+ key(search.input,'ArrowUp');assert.equal(h.document.activeElement,targets.at(-1));
+ assert.equal(key(feedback,'Escape',targets.at(-1)),true);
+ assert.equal(h.document.activeElement,search.input);
+ assert.equal(clear.hidden,true);assert.equal(feedback.hidden,true);assert.equal(search.input.value,'');
+ search.input.value='unknown';search.update();assert.equal(clear.hidden,false);
+ clear.click();assert.equal(search.input.value,'');assert.equal(h.document.activeElement,search.input);
+});
+
+test('all sections directory keeps stable routes and marks the current section',()=>{
+ const h=fixture('pt'),heading=h.root.createDiv(),opened=[];
+ const directory=h.api.writerSettingsRenderDirectory(heading,h.root,'settings-directory',id=>{
+  opened.push(id);directory.update(id);
+ });
+ const toggle=heading.querySelector('button');
+ assert.equal(toggle.textContent,'Todas as seções');
+ assert.equal(directory.directory.hidden,true);
+ assert.equal(directory.directory.children.length,0);
+ directory.update('typing');toggle.click();
+ assert.equal(toggle.getAttribute('aria-expanded'),'true');
+ const current=directory.directory.querySelector('[aria-current="page"]');
+ assert.equal(current.textContent,'Digitação e tipografia');
+ assert.equal(current.closest('details').open,true);
+ const entries=directory.directory.querySelectorAll('button');
+ assert.equal(entries.length,h.api.WRITER_SETTINGS_CATALOG.length);
+ entries.find(entry=>entry.textContent==='Revisão gramatical').click();
+ assert.deepEqual(opened,['review']);assert.equal(directory.directory.hidden,true);
+ assert.equal(current.getAttribute('aria-current'),null);
+ toggle.click();assert.equal(directory.directory.querySelector('[aria-current="page"]').textContent,'Revisão gramatical');
+ let stopped=false;
+ directory.directory.events.keydown[0]({key:'Escape',preventDefault(){},stopPropagation(){stopped=true;}});
+ assert.equal(stopped,true);assert.equal(directory.directory.hidden,true);assert.equal(h.document.activeElement,toggle);
 });
 
 test('revealing a result opens nested details, replaces the previous highlight and focuses its control',()=>{
@@ -124,6 +177,15 @@ test('revealing a result opens nested details, replaces the previous highlight a
  h.api.writerV1048SearchReveal(h.root,'Advanced options',true);assert.equal(detail.open,true);
 });
 
+test('revealing a filtered feature uses its filter controls before focusing it',()=>{
+ const h=fixture(),wrapper=h.root.createDiv({cls:'writer-v13-module-row'});wrapper.hidden=true;
+ const target=row(wrapper,'Writing dashboard');
+ const clear=h.root.createEl('button',{attr:{'data-settings-clear-module-filters':''}});
+ clear.addEventListener('click',()=>{wrapper.hidden=false;});
+ assert.equal(h.api.writerV1048SearchReveal(h.root,'Writing dashboard',true),true);
+ assert.equal(wrapper.hidden,false);assert.equal(h.document.activeElement,target.control);
+});
+
 test('a delayed result cannot steal focus after another page or a new query is selected',()=>{
  const h=fixture();let active='general',target;const panel=h.root.createDiv();
  const search=h.api.writerWorkspaceBindSearch(h.root,[['general','Get started'],['cursor','Cursor position']],id=>{active=id;panel.empty();target=row(panel,'Maximum remembered notes');},()=>panel,()=>active);
@@ -134,6 +196,8 @@ test('a delayed result cannot steal focus after another page or a new query is s
  search.input.value='another query';while(h.timers.length)h.timers.shift()();assert.notEqual(h.document.activeElement,target.control);
  search.input.focus();search.input.value='Maximum remembered notes';search.update();enter();
  while(h.timers.length)h.timers.shift()();assert.equal(h.document.activeElement,target.control);
+ search.input.focus();search.input.value='Maximum remembered notes';search.update();enter();search.dispose();
+ while(h.timers.length)h.timers.shift()();assert.equal(h.document.activeElement,search.input);
 });
 
 test('settings tabs use one tab stop, logical RTL arrows and preserve composition or modified keys',()=>{

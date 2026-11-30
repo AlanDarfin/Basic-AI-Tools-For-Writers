@@ -57,6 +57,15 @@ body .writer-v8-home .writer-v8-home-heading .writer-v8-home-title-icon svg{
  align-items:center;
  gap:8px;
 }
+.writer-v8-home .writer-v161-home-resume{
+ margin-block-end:8px;
+}
+.writer-v8-home .writer-v161-home-resume[hidden]{
+ display:none;
+}
+body.is-mobile .writer-v8-home .writer-v161-home-resume .writer-v905-note-open{
+ min-height:44px;
+}
 .writer-v8-home .writer-v903-widget-heading h3{
  line-height:1.35;
 }

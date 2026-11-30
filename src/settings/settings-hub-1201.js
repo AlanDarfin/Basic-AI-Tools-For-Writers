@@ -7,7 +7,16 @@ function writerV1201SettingToggle(plugin,panel,key,pt,en,description){
   .setDesc(writerUi(description?.[0]||'',description?.[1]||''))
   .addToggle(toggle=>toggle.setValue(cfg[key]!==false)
    .onChange(async value=>{
-    cfg[key]=value;await plugin.saveSettings();
+    const previous=cfg[key];
+    toggle.setDisabled(true);
+    cfg[key]=value;
+    try{await plugin.saveSettings();}
+    catch(error){
+     cfg[key]=previous;
+     toggle.setValue(previous!==false);
+     new Notice(writerUi('Não foi possível salvar a opção: ','Could not save the option: ')+String(error.message||error));
+     return;
+    }finally{toggle.setDisabled(false);}
     if(key==='folderFocus')writerV12FocusRefresh(plugin);
    }));
 }
@@ -61,6 +70,39 @@ function writerV1201SettingsTasks(plugin,panel){
   .setDesc(writerUi('Agrupa por etiqueta, filtra e permite marcar tarefas.','Group by tag, filter and toggle tasks.'))
   .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
    .onClick(()=>writerV12TaskWorkbench(plugin)));
+ panel.createEl('h3',{text:writerUi('Captura de ideias','Idea capture')});
+ for(const [key,pt,en,fallback] of [
+  ['captureFolder','Pasta da captura rápida','Quick capture folder','Inbox'],
+  ['brainstormFolder','Pasta das sessões de ideias','Brainstorm folder','Basic Brainstorms']
+ ]){
+  new Setting(panel).setName(writerUi(pt,en))
+   .setDesc(writerUi('Caminho dentro do cofre. Use / para a raiz ou deixe em branco para usar a pasta padrão.',
+    'Path within the vault. Use / for the vault root or leave blank to use the default folder.'))
+   .addText(text=>{
+    text.setPlaceholder(fallback).setValue(cfg[key]);
+    const input=text.inputEl;
+    input.maxLength=180;
+    input.addEventListener('change',async()=>{
+     const previous=cfg[key],folder=writerV12CaptureFolder(input.value);
+     if(folder===null){
+      input.value=previous;
+      new Notice(writerUi('Informe um caminho de pasta válido dentro do cofre.','Enter a valid folder path within the vault.'));
+      return;
+     }
+     input.value=folder||fallback;
+     if(input.value===previous)return;
+     input.disabled=true;
+     cfg[key]=input.value;
+     try{await plugin.saveSettings();}
+     catch(error){
+      cfg[key]=input.value=previous;
+      new Notice(writerUi('Não foi possível salvar a pasta: ','Could not save the folder: ')+String(error.message||error));
+     }finally{input.disabled=false;}
+    });
+   });
+ }
+ writerV1201SettingToggle(plugin,panel,'openCapturedNote','Abrir a captura após criar','Open captured note after creation',
+  ['Abre novas capturas e sessões de ideias.','Open new captures and brainstorms.']);
  new Setting(panel).setName(writerUi('Nova captura rápida','New quick capture'))
   .addButton(b=>b.setButtonText(writerUi('Criar','Create'))
    .onClick(()=>writerV12Capture(plugin,false)));

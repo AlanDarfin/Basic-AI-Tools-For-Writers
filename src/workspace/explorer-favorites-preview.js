@@ -481,15 +481,7 @@ function writerV92ExplorerRegister(plugin){
   attach();schedule();
  }));
  for(const name of ['rename','delete','create','modify'])plugin.registerEvent(plugin.app.vault.on(name,(file,old)=>{
-  if(name==='rename'&&old){
-   const list=plugin.settings.v8Finish.homeFavorites;
-   const index=list.indexOf(old);if(index>=0){list[index]=file.path;void plugin.saveSettings();}
-   cached.delete(old);
-  }
-  if(name==='delete'){
-   const list=plugin.settings.v8Finish.homeFavorites;
-   const index=list.indexOf(file.path);if(index>=0){list.splice(index,1);void plugin.saveSettings();}
-  }
+  if(name==='rename'&&old)cached.delete(old);
   if(file?.path)cached.delete(file.path);
   schedule();
  }));

@@ -79,3 +79,9 @@ test('narrative line and body geometry is bounded and shipped in the CSS bundle'
  assert.match(fix,/max-width:calc\(100% - 2 \* var\(--writer-v95-card-inset\)\)/);
  assert.match(fix,/is-heading-only > \.writer-v95-timeline-head/);
 });
+
+test('classic timeline cards respect side image widths and stack at narrow card widths',()=>{
+ assert.match(css,/is-theme-classic:is\(\.is-body-2,\.is-body-3\)[^\n]*> \.writer-v95-timeline-image\{\s*width:var\(--writer-v95-image-width,calc\(100% - 2 \* var\(--writer-v95-card-inset\)\)\);/);
+ assert.match(css,/container:basic-timeline-media \/ inline-size;/);
+ assert.match(css,/@container basic-timeline-media \(max-width:380px\)\{[^{}]*\{\s*--writer-v95-image-width:calc\(100% - 24px\);\s*float:none;/);
+});

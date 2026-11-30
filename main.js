@@ -23755,8 +23755,13 @@ function writerV931PomodoroSettings(plugin,panel){
  * Longform's independent project timeline and event store remain unchanged. */
 const WRITER_V95_TIMELINE_OPTIONS={
  layout:'vertical',theme:'classic',density:'normal',sort:'source',controls:true,
- line:3,body:2,accent:'',maxEvents:80,pageSize:30,spacedLines:false,hideTitles:false
+ line:3,body:2,accent:'',maxEvents:80,pageSize:30,spacedLines:false,hideTitles:false,imageLayout:'inline'
 };
+const WRITER_V95_TIMELINE_IMAGE_LAYOUTS=['inline','gradient','full','left','right','top','bottom'];
+function writerV95TimelineImageLayout(value,fallback=''){
+ const mode=String(value||'').trim().toLowerCase();
+ return WRITER_V95_TIMELINE_IMAGE_LAYOUTS.includes(mode)?mode:fallback;
+}
 const WRITER_V95_TIMELINE_THEMES=['classic','cards','minimal','compact','editorial','poster','glass','terminal'];
 const WRITER_V95_TIMELINE_ACCENTS={
  'active-color-background-modifier-success':'--background-modifier-success',
@@ -23776,7 +23781,8 @@ function writerV95TimelineConfigOption(cfg,key,value){
  const val=String(value).trim().toLowerCase();
  if(['layout','orientation','direction'].includes(name)){
   if(['horizontal','vertical'].includes(val))cfg.layout=val;
- }else if(name==='theme'&&WRITER_V95_TIMELINE_THEMES.includes(val))cfg.theme=val;
+ }else if(name==='image-layout')cfg.imageLayout=writerV95TimelineImageLayout(val,cfg.imageLayout);
+ else if(name==='theme'&&WRITER_V95_TIMELINE_THEMES.includes(val))cfg.theme=val;
  else if(name==='density'&&['normal','compact','comfortable'].includes(val))cfg.density=val;
  else if(['spaced-lines','hide-titles'].includes(name)&&['true','false','on','off','yes','no'].includes(val))cfg[name==='spaced-lines'?'spacedLines':'hideTitles']=['true','on','yes'].includes(val);
  else if(name==='sort'&&['source','asc','desc','dependencies'].includes(val))cfg.sort=val;
@@ -23818,6 +23824,8 @@ function writerV95TimelineCleanEvent(raw){
   title:writerV95TimelineNormalizeBreaks(e.title||'').trim().slice(0,200),
   content:content.trim()?content:'',
   image:String(e.image||'').trim().slice(0,400),
+  imageLayout:writerV95TimelineImageLayout(e['image-layout']),
+  imageAlt:String(e['image-alt']||'').trim().slice(0,200),
   icon:String(e.icon||'').trim().slice(0,45),
   color:/^#[0-9a-f]{6}$/i.test(String(e.color||''))?String(e.color):'',
   group:String(e.group||e.track||'').trim().slice(0,80),
@@ -23826,7 +23834,7 @@ function writerV95TimelineCleanEvent(raw){
   after:String(e.after||e.depends||'').trim().slice(0,120),
   era:String(e.era||'').trim().slice(0,80)
  };
- return result.date||result.title||result.content?result:null;
+ return result.date||result.title||result.content||result.image?result:null;
 }
 function writerV95TimelineLegacy(lines){
  const events=[];let parts=[],extra=[],fence='';
@@ -23841,7 +23849,7 @@ function writerV95TimelineLegacy(lines){
     remaining.push(row);
     continue;
    }
-   const m=/^(image|icon|color|group|track|link|id|after|era):\s*(.+)\s*$/i.exec(row);
+   const m=/^(image|image-layout|image-alt|icon|color|group|track|link|id|after|era):\s*(.+)\s*$/i.exec(row);
    if(m){item[m[1].toLowerCase()]=m[2].trim();continue;}
    remaining.push(row);
   }
@@ -23875,7 +23883,7 @@ function writerV95TimelineLabeled(lines){
  const events=[];let current=null,content=false,fence='';
  const push=()=>{const clean=writerV95TimelineCleanEvent(current);if(clean)events.push(clean);current=null;content=false;fence='';};
  const keys={date:'date',time:'date',when:'date',title:'title',content:'content',description:'content',
-  image:'image',photo:'image',icon:'icon',color:'color',group:'group',track:'group',link:'link',id:'id',after:'after',depends:'after',era:'era'};
+  image:'image',photo:'image','image-layout':'image-layout','image-alt':'image-alt',icon:'icon',color:'color',group:'group',track:'group',link:'link',id:'id',after:'after',depends:'after',era:'era'};
  for(let index=0;index<lines.length;index++){
   const line=lines[index];
   if(current&&content){
@@ -23947,7 +23955,7 @@ function writerV95TimelineParse(source,format='timeline'){
    }
    begin++;continue;
   }
-  const option=/^(layout|orientation|direction|theme|density|sort|controls|toolbar|color|line|body|spaced-lines|hide-titles|max-events|page-size):\s*(.*)$/i.exec(line);
+  const option=/^(layout|orientation|direction|theme|density|sort|controls|toolbar|color|line|body|spaced-lines|hide-titles|max-events|page-size|image-layout):\s*(.*)$/i.exec(line);
   if(option){writerV95TimelineConfigOption(cfg,option[1],option[2]);begin++;continue;}
   break;
  }
@@ -23984,6 +23992,27 @@ function writerV95TimelineLink(plugin,ctx,raw){
  const file=plugin.app.metadataCache?.getFirstLinkpathDest?.(text,ctx.sourcePath||'')
   ||plugin.app.vault.getAbstractFileByPath?.(text);
  return file instanceof TFile&&file.extension==='md'?file:null;
+}
+// Render inline labels with the same Markdown engine as event descriptions.
+function writerV95TimelineInline(plugin,ctx,parent,tag,cls,value,prefix=''){
+ const raw=String(value||'');
+ const node=parent.createEl(tag,{cls,text:prefix+raw});
+ if(!/[*_~^+|!=<>\[\]\\\x60]/.test(raw))return node;
+ void (async()=>{
+  node.empty();
+  try{
+   await writerV8Markdown(plugin,ctx,node,raw.replace(/\n/g,'  \n'));
+   const config=plugin.settings?.extendedSyntax;
+   if(config?.enabled&&writerModuleOn(plugin,'extendedSyntax'))writerExtendedReading(node,config);
+   const paragraph=node.firstElementChild;
+   if(node.childNodes.length===1&&paragraph?.tagName==='P')paragraph.replaceWith(...paragraph.childNodes);
+   if(prefix)node.prepend(node.ownerDocument.createTextNode(prefix));
+  }catch(error){
+   console.warn('[Basic AI] Timeline inline Markdown:',error);
+   node.setText(prefix+raw);
+  }
+ })();
+ return node;
 }
 function writerV95TimelineRender(plugin,source,element,ctx,format){
  const parsed=writerV95TimelineParse(source,format);
@@ -24096,19 +24125,32 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
    const file=event.link&&writerV95TimelineLink(plugin,ctx,event.link);
    if(!event.content&&!event.group&&!event.era&&!event.after&&!image&&!file)
     info.classList.add('is-heading-only');
+   const imageLayout=event.imageLayout||cfg.imageLayout;
+   const addImage=()=>info.createEl('img',{cls:'writer-v95-timeline-image writer-v95-image-'+imageLayout,
+    attr:{src:image,alt:event.imageAlt||event.title||writerUi('Imagem do evento','Event photo'),loading:'lazy',decoding:'async'}});
+   if(image){
+    info.classList.add('writer-v95-has-image-'+imageLayout);
+    if(imageLayout==='top'||imageLayout==='gradient')addImage();
+   }
    const head=info.createDiv({cls:'writer-v95-timeline-head'});
-   if(event.date)head.createSpan({cls:'writer-v95-timeline-date',text:event.date});
-   if(event.title)head.createEl('strong',{cls:'writer-v95-timeline-title',text:event.title});
-   if(event.group)info.createSpan({cls:'writer-v95-timeline-group',text:event.group});
-   if(event.era)info.createSpan({cls:'writer-v101-timeline-era',text:event.era});
-   if(event.after)info.createSpan({cls:'writer-v101-timeline-after',text:writerUi('Depois de: ','After: ')+event.after});
-   if(image)info.createEl('img',{cls:'writer-v95-timeline-image',attr:{src:image,alt:event.title||writerUi('Imagem do evento','Event photo'),loading:'lazy',decoding:'async'}});
+   if(event.date)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.date);
+   if(event.title)writerV95TimelineInline(plugin,ctx,head,'strong','writer-v95-timeline-title',event.title);
+   if(event.group)writerV95TimelineInline(plugin,ctx,info,'span','writer-v95-timeline-group',event.group);
+   if(event.era)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-era',event.era);
+   if(event.after)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-after',event.after,writerUi('Depois de: ','After: '));
+   if(image&&!['top','gradient','bottom'].includes(imageLayout))addImage();
    if(event.content){
     const area=info.createDiv({cls:'writer-v95-timeline-content'});
-    void writerV8Markdown(plugin,ctx,area,event.content).catch(error=>{
+    void writerV8Markdown(plugin,ctx,area,event.content).then(()=>{
+     const config=plugin.settings?.extendedSyntax;
+     if(config?.enabled&&writerModuleOn(plugin,'extendedSyntax')){
+      writerExtendedReading(area,config);writerExtendedFencedDivs(area,config);
+     }
+    }).catch(error=>{
      console.warn('[Basic AI] Timeline Markdown:',error);area.setText(event.content);
     });
    }
+   if(image&&imageLayout==='bottom')addImage();
    if(file)info.createEl('button',{cls:'writer-v95-timeline-link',text:writerUi('Abrir nota','Open note'),attr:{type:'button'}})
     .addEventListener('click',()=>void plugin.app.workspace.getLeaf('tab').openFile(file));
   }

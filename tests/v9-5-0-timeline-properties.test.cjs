@@ -226,3 +226,23 @@ test('Timeline numeric limits produce whole pages',()=>{
  assert.equal(data.config.maxEvents,22);
  assert.equal(data.config.pageSize,10);
 });
+
+test('Timeline image variants support defaults and per-event overrides',()=>{
+ const input=['image-layout: gradient','date: ~~2024~~ 0','title: ++New era++','image: [[Art.png]]','image-alt: A castle','image-layout: left','content: Description','date: 2025','title: Next','image: [[Next.png]]','image-layout: url(javascript)'].join('\n');
+ const parsed=api.writerV95TimelineParse(input,'timeline-labeled');
+ assert.equal(parsed.config.imageLayout,'gradient');
+ assert.equal(parsed.events[0].date,'~~2024~~ 0');
+ assert.equal(parsed.events[0].title,'++New era++');
+ assert.equal(parsed.events[0].imageLayout,'left');
+ assert.equal(parsed.events[0].imageAlt,'A castle');
+ assert.equal(parsed.events[1].imageLayout,'');
+ for(const mode of ['inline','full','top','bottom','gradient','left','right']){
+  const item=api.writerV95TimelineParse('+ 1\n+ Title\n+ Body\nimage: [[Art.png]]\nimage-layout: '+mode);
+  assert.equal(item.events[0].imageLayout,mode);
+ }
+});
+test('Inline timeline rendering connects native Markdown and Basic extensions',()=>{
+ assert.match(source,/await writerV8Markdown\(plugin,ctx,node,/);
+ assert.match(source,/writerExtendedReading\(node,config\)/);
+ assert.match(source,/writerExtendedFencedDivs\(area,config\)/);
+});

@@ -762,3 +762,17 @@ seleção, a nota atual. Agrupa frases em 1–12, 13–24 e 25+ palavras, destac
 frases e os parágrafos mais longos e mostra repetições próximas. Toque num
 resultado para voltar ao texto original. As contagens são aproximadas e a
 análise é local, com limite de 200 mil caracteres por relatório.
+
+### Imagens e Markdown nos eventos da Timeline
+
+Datas, títulos, grupos, eras e dependências aceitam Markdown inline e a formatação estendida ativada do Basic. Use `image-layout: inline` (padrão), `gradient` (degradê), `full` (sem recorte), `left`, `right`, `top` ou `bottom` no cabeçalho do bloco ou em cada evento. A imagem lateral passa para cima da descrição em cartões estreitos. `image-alt:` fornece descrição acessível. As imagens continuam sendo anexos locais do cofre.
+
+```timeline-labeled
+image-layout: gradient
+date: ~~2024~~ 0
+title: ++Aqueles Sonhos++
+image: [[sonhos.jpg]]
+image-alt: Uma paisagem onírica
+image-layout: full
+content: **Descrição** do evento.
+```

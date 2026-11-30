@@ -10207,7 +10207,7 @@ body.is-mobile .writer-home-bookmark-filters>:is(input,select){min-height:44px}
  max-width:calc(100% - 2 * var(--writer-v95-card-inset));
 }
 .writer-v95-timeline.is-narrative-timeline.is-theme-classic:is(.is-body-2,.is-body-3) .writer-v95-timeline-event-body > .writer-v95-timeline-image{
- width:calc(100% - 2 * var(--writer-v95-card-inset));
+ width:var(--writer-v95-image-width,calc(100% - 2 * var(--writer-v95-card-inset)));
 }
 @media(max-width:540px){
  .writer-v95-timeline.is-narrative-timeline{
@@ -10215,6 +10215,46 @@ body.is-mobile .writer-home-bookmark-filters>:is(input,select){min-height:44px}
  }
  .writer-v95-timeline.is-narrative-timeline.is-theme-compact .writer-v95-timeline-head{
   grid-template-columns:minmax(0,1fr);
+ }
+}
+
+/* Timeline media variants: preserve the default inline layout. */
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-full{
+ aspect-ratio:auto;
+ max-height:none;
+ height:auto;
+ object-fit:contain;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-top,.writer-v95-image-bottom,.writer-v95-image-gradient){
+ display:block;
+ aspect-ratio:16/9;
+ object-fit:cover;
+ max-height:260px;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-gradient{
+ mask-image:linear-gradient(to bottom,black 55%,transparent 100%);
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body:is(.writer-v95-has-image-left,.writer-v95-has-image-right){
+ display:flow-root;
+ container:basic-timeline-media / inline-size;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-left,.writer-v95-image-right){
+ --writer-v95-image-width:36%;
+ width:var(--writer-v95-image-width);
+ aspect-ratio:3/4;
+ object-fit:cover;
+ margin:4px 12px 10px 12px;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-left{float:left;}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > .writer-v95-image-right{float:right;}
+.writer-v95-timeline.is-narrative-timeline :is(.writer-v95-timeline-date,.writer-v95-timeline-title,.writer-v95-timeline-group,.writer-v101-timeline-era,.writer-v101-timeline-after) > p{
+ margin:0;
+}
+@container basic-timeline-media (max-width:380px){
+ .writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body > :is(.writer-v95-image-left,.writer-v95-image-right){
+  --writer-v95-image-width:calc(100% - 24px);
+  float:none;
+  aspect-ratio:16/9;
  }
 }
 

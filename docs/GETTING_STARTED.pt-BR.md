@@ -1,6 +1,6 @@
 # Primeiros passos com o Basic
 
-O Basic 13.7.0 requer Obsidian 1.11.4 ou superior. Este guia explica a instalação, a escolha de recursos e um primeiro fluxo de escrita. Para localizar todas as seções, consulte o [guia de recursos](SUITES_AND_INTEGRATIONS.pt-BR.md).
+O Basic requer Obsidian 1.11.4 ou superior. Este guia explica a instalação, a escolha de recursos e um primeiro fluxo de escrita. Para localizar todas as seções, consulte o [guia de recursos](SUITES_AND_INTEGRATIONS.pt-BR.md).
 
 [English](GETTING_STARTED.en.md) · [README](README.pt-BR.md)
 
@@ -39,7 +39,7 @@ Uma instalação nova abre a **Configuração inicial** depois de carregar a ár
 | **Estudo** | Começar com estudo, leitura, citações e formatação. |
 | **Personalizado** | Conferir a seleção atual e escolher os recursos individualmente. |
 
-Um perfil preenche os interruptores propostos. Use **Buscar recurso…** e ajuste qualquer escolha antes de **Aplicar escolhas**. Essa tela não pede credenciais nem testa serviços. Aplicar escolhas não cria notas nem reorganiza o cofre. **Configurar depois** fecha a tela para continuar trabalhando.
+Um perfil preenche os interruptores propostos. Filtre pelas alterações propostas ou volte à seleção atual do cofre. Use **Buscar recurso…** e ajuste qualquer escolha antes de **Aplicar escolhas**. Essa tela não pede credenciais nem testa serviços. Aplicar escolhas não cria notas nem reorganiza o cofre. **Configurar depois** fecha a tela para continuar trabalhando.
 
 Atualizar uma instalação existente não abre essa configuração automaticamente nem substitui suas escolhas. Para reabrir, use **Configuração inicial: abrir** na paleta de comandos ou o botão em **Geral → Comece por aqui**. Ao reabrir, a seleção parte dos recursos atuais.
 
@@ -49,7 +49,7 @@ No dia a dia, use **Geral → Recursos**. Desligar um recurso oculta suas entrad
 
 Abra **Configurações → Basic**. Escolha categoria e seção ou pesquise uma opção antes de visitar a página. A busca aceita nomes atuais, nomes anteriores e os dois idiomas disponíveis.
 
-Experimente *posição do cursor*, *aspas*, *PNG*, *numeração*, *criptografia*, *feed de calendário* ou *modelo*. Selecione um resultado para abrir a seção e localizar o controle. Favorite as seções que você usa mais; até 12 podem ficar salvas.
+Experimente *posição do cursor*, *aspas*, *PNG*, *numeração*, *criptografia*, *feed de calendário* ou *modelo*. Selecione um resultado para abrir a seção e localizar o controle. Use as setas para percorrer os resultados, Enter para abrir e Escape para limpar. O botão **Todas as seções** abre o índice por categoria. Favorite as seções que você usa mais; até 12 podem ficar salvas.
 
 | Você quer… | Abra esta categoria e seção |
 | --- | --- |
@@ -63,6 +63,12 @@ Experimente *posição do cursor*, *aspas*, *PNG*, *numeração*, *criptografia*
 | Conferir o estado local | **Geral → Diagnóstico e atalhos** |
 
 O idioma da interface acompanha o português ou inglês do Obsidian. Outros idiomas do programa usam a interface em inglês. Os idiomas das respostas, traduções e revisões gramaticais são configurações independentes.
+
+## Retome e capture sua escrita
+
+Na página inicial, **Continuar escrevendo** reabre a última nota Markdown disponível. O comando **Início: reabrir nota recente** ignora a nota aberta. Favoritos e recentes acompanham mudanças de pasta.
+
+Em **Organização e foco → Tarefas e captura**, configure as pastas de captura rápida e de brainstorm, e escolha se a nota criada deve ser aberta. Use Ctrl+Enter (⌘+Enter no macOS) para salvar. Nos rascunhos temporários, o mesmo atalho salva uma cópia no cofre; repetir o salvamento sem alterar o texto reaproveita a nota criada. O descarte exige confirmação. Configure a abertura automática em **Rascunhos temporários**.
 
 ## Escreva seu primeiro livro
 

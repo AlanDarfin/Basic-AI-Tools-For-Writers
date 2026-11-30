@@ -1,6 +1,6 @@
 # Getting started with Basic
 
-Basic 13.7.0 requires Obsidian 1.11.4 or later. This guide covers installation, choosing features and completing a first writing workflow. For every settings section, see the [feature guide](SUITES_AND_INTEGRATIONS.en.md).
+Basic requires Obsidian 1.11.4 or later. This guide covers installation, choosing features and completing a first writing workflow. For every settings section, see the [feature guide](SUITES_AND_INTEGRATIONS.en.md).
 
 [Português](GETTING_STARTED.pt-BR.md) · [README](../README.md)
 
@@ -39,7 +39,7 @@ A fresh installation opens **Quick start** after the workspace is ready:
 | **Study** | Start with study, reading, citation and formatting features. |
 | **Custom** | Review the current feature selection and choose it yourself. |
 
-A preset fills in the proposed switches. Use **Find a feature…** and adjust any of them before **Apply choices**. This screen does not request credentials, test services, create notes or restructure your vault. **Set up later** closes it so you can continue working.
+A preset fills in the proposed switches. Filter to show proposed changes or return to the vault's current selection. Use **Find a feature…** and adjust any of them before **Apply choices**. This screen does not request credentials, test services, create notes or restructure your vault. **Set up later** closes it so you can continue working.
 
 Upgrading an existing installation does not open this setup automatically or replace its feature choices. To reopen it, run **Quick start: open** from the command palette, or use **General → Get started** in Basic settings. Reopening starts from your current choices.
 
@@ -47,7 +47,7 @@ For day-to-day changes, open **General → Features**. Turning a feature off hid
 
 ## Find and favorite settings
 
-Open **Settings → Basic**. Choose a category and a section, or use the search field to find a specific option before opening its page. Search accepts current names, previous names and both supported languages.
+Open **Settings → Basic**. Choose a category and a section, or use the search field to find a specific option before opening its page. Search accepts current names, previous names and both supported languages. Use **All sections** to open the category directory; use the arrow keys, Enter and Escape to navigate search results.
 
 Useful starting queries include *cursor position*, *quote*, *PNG*, *numbering*, *encryption*, *calendar feed* and *model*. Select a result to open the relevant section and find its control. Favorite the sections you return to most; up to 12 sections can be saved.
 
@@ -63,6 +63,12 @@ Useful starting queries include *cursor position*, *quote*, *PNG*, *numbering*, 
 | Inspect local status | **General → Diagnostics & shortcuts** |
 
 The interface language follows Obsidian's English or Portuguese setting. Other host languages use the English interface. Response languages, translation languages and grammar languages are separate settings.
+
+## Resume and capture your writing
+
+On the homepage, **Continue writing** reopens the last available Markdown note. **Home: reopen recent note** skips the currently open note. Favorites and recent notes follow folder moves.
+
+Under **Organization & focus → Tasks & capture**, configure quick capture and brainstorming folders and choose whether to open the created note. Press Ctrl+Enter (⌘+Enter on macOS) to save. In temporary drafts, the same shortcut saves a vault copy; saving unchanged text again reuses the created note. Discarding requires confirmation. Configure automatic opening under **Temporary drafts**.
 
 ## Write your first book
 

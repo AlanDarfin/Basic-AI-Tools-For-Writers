@@ -1,6 +1,6 @@
 # Guia de recursos e integrações
 
-**Basic 13.7.0** · Obsidian 1.11.4+ · [English](SUITES_AND_INTEGRATIONS.en.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [README](README.pt-BR.md)
+**Basic 16.1.0** · Obsidian 1.11.4+ · [English](SUITES_AND_INTEGRATIONS.en.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [README](README.pt-BR.md)
 
 Use este guia para localizar uma configuração e entender o recurso. Os nomes acompanham a interface atual. Identificadores internos e sintaxes Markdown aceitas continuam compatíveis com cofres existentes; guias antigos de release podem usar nomes anteriores.
 

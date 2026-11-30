@@ -139,7 +139,7 @@ class WriterV83StudyView extends ItemView{
    const option=select.createEl('option',{text:label});option.value=value;
   }
   select.value=this.deck;
-  select.addEventListener('change',()=>{this.deck=select.value;cfg.lastDeck=this.deck;void this.plugin.saveSettings();this.index=0;this.revealed=false;this.render();});
+  select.addEventListener('change',()=>{this.deck=select.value;cfg.lastDeck=this.deck;void Promise.resolve(this.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));this.index=0;this.revealed=false;this.render();});
   const dailyLimit=cfg.dailyMax;
   const due=writerV83StudyDue(this.cards,cfg.history,Date.now(),cfg.newMax,this.deck).slice(0,dailyLimit);
   const today=new Date().toDateString();

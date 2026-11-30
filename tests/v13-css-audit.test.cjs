@@ -148,3 +148,8 @@ test('cascade audit rejects stray closing braces and unterminated comments',()=>
  assert.throws(()=>collectRules('.a{color:red} /* bad'),/unterminated comment/);
  assert.equal(collectRules('.a\\{x{color:red}').length,1);
 });
+test('cascade audit keeps accurate rule lines across comments and @media blocks',()=>{
+ const css='/* comment\nspanning lines */\n.a{color:red}\n@media(max-width:650px){\n .b{color:blue}\n}\n/* x */ .c{color:green}';
+ const rules=collectRules(css);
+ assert.deepEqual(rules.map(rule=>[rule.selector,rule.line]),[['.a',3],['.b',5],['.c',7]]);
+});

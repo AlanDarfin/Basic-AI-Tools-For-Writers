@@ -275,17 +275,25 @@ test('homepage registration is idempotent and old events and timers cannot mutat
 
 function draftExportHarness(){
  let release,active=true,index=0,fail=false,saves=0;
- const drafts=['first draft','second draft',''],editor={value:drafts[0]};
+ const drafts=['first draft','second draft',''],editor={value:drafts[0]},paths=[];
  const file={path:'Quick Notes/export.md'};
  const view={plugin:{settings:{v8Finish:{homeQuick:drafts}},saveSettings:async()=>{saves++;if(fail)throw Error('save failure');}},
-  app:{vault:{getAbstractFileByPath:path=>path==='Quick Notes'?{}:null,create:()=>new Promise(resolve=>{release=()=>resolve(file);})}}};
- return {drafts,editor,view,file,release:()=>release(),close:()=>{active=false;},switchTab:()=>{index=1;editor.value=drafts[1];},fail:()=>{fail=true;},saves:()=>saves,
+  app:{vault:{getAbstractFileByPath:path=>path==='Quick Notes'?{}:null,create:path=>{paths.push(path);return new Promise(resolve=>{release=()=>resolve(file);});}}}};
+ return {drafts,editor,view,file,paths,release:()=>release(),close:()=>{active=false;},switchTab:()=>{index=1;editor.value=drafts[1];},fail:()=>{fail=true;},saves:()=>saves,
   run:exportDraft=>exportDraft(view,0,'first draft',()=>active,()=>index,editor)};
 }
 test('quick draft export clears only its unchanged selected snapshot',async()=>{
  const exportDraft=load('src/workspace/writing-home.js','writerV16HomeExportDraft',{ItemView:class{}});
  const h=draftExportHarness(),pending=h.run(exportDraft);h.release();const result=await pending;
  assert.equal(result.file,h.file);assert.equal(result.cleared,true);assert.deepEqual(h.drafts,['','second draft','']);assert.equal(h.editor.value,'');assert.equal(h.saves(),1);
+});
+test('quick draft export names notes with the local day, not the UTC day',async()=>{
+ const exportDraft=load('src/workspace/writing-home.js','writerV16HomeExportDraft',{ItemView:class{},Date:class extends Date{
+  constructor(...args){super(...(args.length?args:[2026,10,30,23,30,0]));}
+  toISOString(){return '2026-12-01T02:30:00Z';}
+ }});
+ const h=draftExportHarness(),pending=h.run(exportDraft);h.release();await pending;
+ assert.deepEqual(h.paths,['Quick Notes/2026-11-30-writing.md']);
 });
 test('quick draft export retains both drafts if the user switches tabs while creating a note',async()=>{
  const exportDraft=load('src/workspace/writing-home.js','writerV16HomeExportDraft',{ItemView:class{}});
@@ -405,6 +413,21 @@ test('weekly dashboard activity preserves previous time windows with one timesta
  assert.equal(reads,files.length);
  assert.equal(result.days.length,7);
 });
+test('weekly dashboard activity keeps DST days at their real local length',()=>{
+ const previous=process.env.TZ;
+ process.env.TZ='America/New_York';
+ try{
+  const counts=load('src/workspace/writing-home.js','writerV16HomeActivityCounts',{ItemView:class{}});
+  const now=new Date(2026,2,10,12),files=[
+   {stat:{mtime:new Date(2026,2,8,23,30).getTime()}},
+   {stat:{mtime:new Date(2026,2,9,0,30).getTime()}}
+  ];
+  const result=counts(files,now);
+  assert.deepEqual(Array.from(result.counts),[0,0,0,0,1,1,0]);
+ }finally{
+  if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;
+ }
+});
 test('explorer cached sorting preserves order and bounds metadata reads to one per compared row',()=>{
  const {sort,compare}=load('src/workspace/explorer-flex.js','({sort:writerV16FlexSortRows,compare:writerV93FlexCompare})');
  const files=Array.from({length:200},(_,i)=>({name:'Note '+i+'.md',path:'Note '+i+'.md',extension:'md',rank:(i*37)%200}));
@@ -442,4 +465,24 @@ test('context reader coalesces pointer timers and ignores stale callbacks after 
  callback({pointerType:'touch'});assert.equal(tasks.size,0);
  callback({pointerType:'mouse'});const late=posted.at(-1);cleanups[0]();late();callback({pointerType:'mouse'});
  assert.equal(tasks.size,0);assert.equal(menus,1);
+});
+
+test('fire-and-forget settings writes always attach a rejection handler',()=>{
+ const path=require('node:path');
+ const walk=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(entry=>{
+  const full=path.join(dir,entry.name);
+  return entry.isDirectory()?walk(full):entry.name.endsWith('.js')?[full]:[];
+ });
+ let checked=0;
+ for(const file of walk('src')){
+  for(const line of fs.readFileSync(file,'utf8').split('\n')){
+   const at=line.indexOf('void ');
+   if(at<0)continue;
+   const end=line.indexOf(';',at),expr=line.slice(at+5,end<0?line.length:end);
+   if(!/saveSettings\(\)|(?<![\w$])save\(\)/.test(expr))continue;
+   checked++;
+   assert.match(line,/\.catch\(/,file+': '+line.trim());
+  }
+ }
+ assert.ok(checked>=25,'expected the known fire-and-forget settings writes to be guarded');
 });

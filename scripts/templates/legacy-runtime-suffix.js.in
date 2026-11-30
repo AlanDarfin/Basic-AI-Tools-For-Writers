@@ -1,4 +1,40 @@
 // END WRITER V3 MODULES
+// One endpoint/auth table for chat and model listing. Both callers used to build
+// their own maps, so adding or correcting a provider required two edits.
+const WRITER_AI_ENDPOINTS={
+ openai:{chat:'https://api.openai.com/v1/chat/completions',models:'https://api.openai.com/v1/models',auth:'bearer'},
+ gemini:{chat:'https://generativelanguage.googleapis.com/v1beta/models/',models:'https://generativelanguage.googleapis.com/v1beta/models',auth:'key'},
+ grok:{chat:'https://api.x.ai/v1/chat/completions',models:'https://api.x.ai/v1/models',auth:'bearer'},
+ claude:{chat:'https://api.anthropic.com/v1/messages',models:'https://api.anthropic.com/v1/models',auth:'anthropic'},
+ ollama:{chat:'',models:'',auth:'none'},
+ openrouter:{chat:'https://openrouter.ai/api/v1/chat/completions',models:'https://openrouter.ai/api/v1/models',auth:'bearer'},
+ groqcloud:{chat:'https://api.groq.com/openai/v1/chat/completions',models:'https://api.groq.com/openai/v1/models',auth:'bearer'},
+ custom:{chat:'',models:'',auth:'bearer'}
+};
+function writerAIRequestInfo(id,key,model='',endpoint=''){
+ const spec=WRITER_AI_ENDPOINTS[id]||WRITER_AI_ENDPOINTS.custom;
+ const url=id==='gemini'&&model?spec.chat+encodeURIComponent(model)+':generateContent':
+  id==='custom'||id==='ollama'?(endpoint||spec.chat):spec.chat;
+ const headers={'Content-Type':'application/json'};
+ if(spec.auth==='key')headers['x-goog-api-key']=key;
+ else if(spec.auth==='anthropic'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
+ else if(spec.auth==='bearer'&&key)headers.Authorization='Bearer '+key;
+ return {url,headers};
+}
+function writerAIModelsUrl(id,endpoint=''){
+ if(id==='ollama'){
+  const url=new URL(endpoint),suffix=/\/v1\/chat\/completions\/?$/;
+  if(!suffix.test(url.pathname))throw Error(msg('Informe o modelo manualmente ou use um endpoint Ollama terminado em /v1/chat/completions.','Enter the model manually or use an Ollama endpoint ending in /v1/chat/completions.'));
+  url.pathname=url.pathname.replace(suffix,'/api/tags');url.hash='';return url.toString();
+ }
+ return WRITER_AI_ENDPOINTS[id]?.models||'';
+}
+function writerAIRequestError(){
+ // Transport errors can contain the full URL, including a key for some
+ // providers. Never surface their raw text in a notice or status line.
+ return Error(msg('Não foi possível concluir a solicitação de IA. Verifique a conexão e o provedor.',
+  'Could not complete the AI request. Check the connection and provider.'));
+}
 function writerBasicChatButton(parent,label,icon,classes='',title=label){
  const button=parent.createEl('button',{cls:('writer-basic-chat-button '+classes).trim(),
   attr:{type:'button',title,'aria-label':label}});
@@ -1774,23 +1810,13 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   async fetchModels(id){
     const connection=writerV13Connection(this.settings,id,'test');
     const key=connection.key;
-    const urls={openai:'https://api.openai.com/v1/models',gemini:'https://generativelanguage.googleapis.com/v1beta/models',grok:'https://api.x.ai/v1/models',claude:'https://api.anthropic.com/v1/models',openrouter:'https://openrouter.ai/api/v1/models',groqcloud:'https://api.groq.com/openai/v1/models'};
     if(id==='custom')throw new Error(msg('O provedor personalizado não tem endpoint padrão de listagem. Digite o modelo manualmente.','Custom providers have no standard model listing endpoint. Enter the model manually.'));
     if(connection.problem)throw Error(connection.problem);
-    let url=urls[id];
-    if(id==='ollama'){
-     const endpoint=new URL(connection.endpoint);
-     const suffix=/\/v1\/chat\/completions\/?$/;
-     if(!suffix.test(endpoint.pathname))throw Error(msg('Informe o modelo manualmente ou use um endpoint Ollama terminado em /v1/chat/completions.','Enter the model manually or use an Ollama endpoint ending in /v1/chat/completions.'));
-     endpoint.pathname=endpoint.pathname.replace(suffix,'/api/tags');
-     endpoint.hash='';
-     url=endpoint.toString();
-    }
-    const headers={};
-    if(id==='gemini')headers['x-goog-api-key']=key;
-    else if(id==='claude'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
-    else if(id!=='ollama')headers.Authorization='Bearer '+key;
-    const response=await requestUrl({url,method:'GET',headers,throw:false});
+    const url=writerAIModelsUrl(id,connection.endpoint);
+    const headers=writerAIRequestInfo(id,key).headers;
+    let response;
+    try{response=await requestUrl({url,method:'GET',headers,throw:false});}
+    catch(_){throw writerAIRequestError();}
     if(response.status<200||response.status>=300)throw new Error(id+' HTTP '+response.status);
     const data=response.json;
     const items=id==='ollama'?data?.models:(data?.data||data?.models);
@@ -1830,24 +1856,14 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const translation=mode==='filetranslate'||mode==='translate';
     const maxTokens=translation||mode==='review'?4096:mode==='writing'?2200:mode==='test'?32:700;
     const temperature=mode==='writing'&&settings.assistantSendTemperature!==false?{temperature:Number(settings.assistantTemperature??0.7)}:{};
-    const urls={openai:'https://api.openai.com/v1/chat/completions',grok:'https://api.x.ai/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',groqcloud:'https://api.groq.com/openai/v1/chat/completions'};
-    let url,body;
-    const headers={'Content-Type':'application/json'};
-    if(id==='gemini'){
-      url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-      headers['x-goog-api-key']=key;
-      body={systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:maxTokens,...temperature}};
-    }else if(id==='claude'){
-      url='https://api.anthropic.com/v1/messages';
-      headers['x-api-key']=key;
-      headers['anthropic-version']='2023-06-01';
-      body={model,max_tokens:maxTokens,system:instruction,messages:[{role:'user',content:input}],...temperature};
-    }else{
-      url=endpoint||urls[id];
-      if(id!=='ollama'||key)headers.Authorization='Bearer '+key;
-      body={model,max_tokens:maxTokens,messages:[{role:'system',content:instruction},{role:'user',content:input}],...temperature};
-    }
-    const response=await requestUrl({url,method:'POST',headers,body:JSON.stringify(body),throw:false});
+    const {url,headers}=writerAIRequestInfo(id,key,model,endpoint);
+    let body;
+    if(id==='gemini')body={systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:maxTokens,...temperature}};
+    else if(id==='claude')body={model,max_tokens:maxTokens,system:instruction,messages:[{role:'user',content:input}],...temperature};
+    else body={model,max_tokens:maxTokens,messages:[{role:'system',content:instruction},{role:'user',content:input}],...temperature};
+    let response;
+    try{response=await requestUrl({url,method:'POST',headers,body:JSON.stringify(body),throw:false});}
+    catch(_){throw writerAIRequestError();}
     if(response.status<200||response.status>=300){
       let detail='';
       try{

@@ -24,7 +24,7 @@ function writerV83CalFormat(event,body=''){
   'category: '+writerV83CalYaml(event.category||''),'---','',body||''].join('\n');
 }
 function writerV83CalParse(text,path){
- const yaml=/^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
+ const yaml=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
  if(!yaml||!/^writerCalendar:\s*true\s*$/m.test(yaml[1]))return null;
  const fields={};
  for(const line of yaml[1].split(/\r?\n/)){

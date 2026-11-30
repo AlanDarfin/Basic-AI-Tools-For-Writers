@@ -34,7 +34,7 @@ function writerProjectRemember(view,path){
  view.selected=path;
  if(view.plugin.settings.lastLongformProject!==path){
   view.plugin.settings.lastLongformProject=path;
-  void view.plugin.saveSettings();
+  void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  }
 }
 function writerProjectMetaRender(view,panel,project){

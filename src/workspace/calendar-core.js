@@ -45,7 +45,7 @@ function writerV9CalParseExtraField(frontmatter,name){
 writerV83CalParse=function(text,path){
  const original=writerV9PriorParse(text,path);
  if(!original)return null;
- const front=/^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
+ const front=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
  const values={};
  for(const name of ['repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate']){
   values[name]=writerV9CalParseExtraField(front,name);
@@ -126,7 +126,7 @@ async function writerV9CalUpdateSeries(view,old,transform){
   const changed=transform(latest);
   const valid=writerV83CalValid(changed);
   if(!valid)throw Error(writerUi('Dados do evento inválidos.','Invalid event data.'));
-  const body=source.replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'');
+  const body=source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\s*/,'');
   return writerV83CalFormat(valid,body);
  });
 }

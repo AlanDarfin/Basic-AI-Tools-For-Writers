@@ -49,6 +49,7 @@ test('calendar event notes store writable metadata, preserve body and parse recu
  assert.equal(result.title,'Aula de escrita');
  assert.equal(result.repeat,'weekly');
  assert.equal(cal.parse('---\ntitle: unrelated\n---\n','Notes.md'),null);
+ assert.equal(cal.parse('\uFEFF'+markdown,'Writing Calendar/bom.md').title,'Aula de escrita');
 });
 test('recurrence correctly handles weekly / monthly / daily and stays bounded',()=>{
  const weekly=cal.occur({date:'2026-11-02',repeat:'weekly',title:'Aula'},'2026-11-01','2026-11-30');

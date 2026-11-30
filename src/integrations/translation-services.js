@@ -187,16 +187,16 @@ function writerTranslationServiceSettings(plugin,panel){
    'Stored locally in plugin data without encryption. LibreTranslate only needs a key if the instance requires it.'));
  keySetting.addText(input=>{
   input.inputEl.type='password';input.inputEl.autocomplete='off';input.inputEl.spellcheck=false;
-  input.setValue(connection.key).onChange(value=>{(settings.translationKeys??={})[id]=value.trim();void plugin.saveSettings();});
+  input.setValue(connection.key).onChange(value=>{(settings.translationKeys??={})[id]=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));});
  });
  if(id==='libretranslate')new Setting(panel).setName(msg('Endereço do LibreTranslate','LibreTranslate address'))
   .setDesc(msg('Use HTTPS ou HTTP no próprio dispositivo (localhost).','Use HTTPS or HTTP on this device (localhost).'))
   .addText(input=>input.setPlaceholder('http://localhost:5000').setValue(settings.translationEndpoint||'')
-   .onChange(value=>{settings.translationEndpoint=value.trim();void plugin.saveSettings();}));
+   .onChange(value=>{settings.translationEndpoint=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}));
  if(id==='microsoft-translator')new Setting(panel).setName(msg('Região do recurso Azure','Azure resource region'))
   .setDesc(msg('Necessária para recursos regionais ou de vários serviços.','Required for regional or multi-service resources.'))
   .addText(input=>input.setPlaceholder('brazilsouth').setValue(settings.translationAzureRegion||'')
-   .onChange(value=>{settings.translationAzureRegion=value.trim();void plugin.saveSettings();}));
+   .onChange(value=>{settings.translationAzureRegion=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}));
  const status=panel.createEl('p',{cls:'dictionary-muted',attr:{role:'status'}});
  let running=false;
  new Setting(panel).setName(msg('Testar tradução','Test translation')).setDesc(connection.title).addButton(button=>button.setButtonText(msg('Testar tradução','Test translation')).onClick(async()=>{

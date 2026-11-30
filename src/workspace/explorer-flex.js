@@ -454,7 +454,7 @@ function writerV91FlexReorder(plugin,path,target,direction){
  const targetIndex=order.indexOf(other.name);
  order.splice(targetIndex+(direction==='after'?1:0),0,file.name);
  store[dir]={...record,sort:'custom',order};
- void plugin.saveSettings();plugin.writerV91FlexRefresh?.();
+ void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));plugin.writerV91FlexRefresh?.();
 }
 function writerV91FlexSetSort(plugin,folder,sort){
  const key=writerV1043RootKey(folder?.path),store=writerV93FlexStore(plugin,key);
@@ -462,7 +462,7 @@ function writerV91FlexSetSort(plugin,folder,sort){
  record.sort=sort;
  if(sort==='custom'&&!record.order.length)
   record.order=(folder?.children||[]).map(f=>f.name);
- store[key]=record;void plugin.saveSettings();plugin.writerV91FlexRefresh?.();
+ store[key]=record;void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));plugin.writerV91FlexRefresh?.();
 }
 function writerV93FlexSortModal(plugin,folder){
  const cfg=plugin.settings.v91Flex,key=writerV1043RootKey(folder?.path);
@@ -553,7 +553,7 @@ function writerV1043GlobalSortingMenu(plugin,menu){
   menu.addItem(item=>{
    item.setTitle(writerUi('Revelar arquivos ocultos','Reveal hidden files')).setIcon(cfg.showHidden?'eye-off':'eye');
    item.setChecked?.(cfg.showHidden===true);
-   item.onClick(()=>{cfg.showHidden=!cfg.showHidden;void plugin.saveSettings().then(()=>plugin.writerV91FlexRefresh?.());});
+   item.onClick(()=>{cfg.showHidden=!cfg.showHidden;void Promise.resolve(plugin.saveSettings().then(()=>plugin.writerV91FlexRefresh?.())).catch(e=>console.warn('[Basic] settings save failed:',e));});
   });
   menu.addItem(item=>item.setTitle(writerUi('Restaurar ordem nativa em todas as pastas','Restore native order in all folders'))
   .setIcon('rotate-ccw').onClick(()=>void set('native')));
@@ -600,7 +600,7 @@ function writerV91FlexRegister(plugin){
     const result=original.apply(self,args);
     if(active()&&cfg.nativeSortIntegration&&cfg.globalSortMode!=='native'){
      cfg.globalSortMode='native';
-     void plugin.saveSettings();
+     void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
      plugin.writerV91FlexRefresh?.();
     }
     return result;
@@ -717,7 +717,7 @@ function writerV91FlexRegister(plugin){
    for(const key of Object.keys(space.folderSorts||{}))if(key===old||key.startsWith(old+'/'))delete space.folderSorts[key];
   }
   for(const key of Object.keys(cfg.folders))if(key===old||key.startsWith(old+'/'))delete cfg.folders[key];
-  void plugin.saveSettings();refresh();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>{
   if(!session.active)return;
@@ -740,7 +740,7 @@ function writerV91FlexRegister(plugin){
     if(local)local.order=local.order.map(name=>name===old.split('/').pop()?file.name:name);
    }
   }
-  void plugin.saveSettings();refresh();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('modify',refresh));
  // Keep native drag-and-drop untouched except for Alt+drag between items

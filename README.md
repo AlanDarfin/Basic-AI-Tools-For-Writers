@@ -120,6 +120,7 @@ When another plugin is installed and enabled, Basic provides the support below. 
 | **Syncthing Manager** | Its native panel, cached status and explicit scan/diagnostic actions. Server configuration and schedules remain native. |
 | **Obsidian Git** | Native source-control/history views and commands checked against the running backend. Mobile availability depends on Git's own initialized backend. |
 | **FIT** | Explicit sync/status commands when the installed release exposes them. No invented panel or automatic synchronization. |
+| **Surfing** | On desktop, the homepage can mount Surfing's native header and search. Other configured paths use the native Web Viewer or an external browser; mobile links use the system browser. |
 
 There is no dedicated **Integrations** settings page. Keep each plugin's full configuration in that plugin. Basic's speech provider stays under **Read aloud**, duplicate icon priority under **File explorer**, and floating-control layout under **Files & tools**. Existing command IDs and saved preferences are retained. Legacy panel commands remain available for existing setups.
 

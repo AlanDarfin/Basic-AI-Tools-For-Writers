@@ -5030,7 +5030,7 @@ class WriterV4Extras{
     class FolderPicker extends require('obsidian').FuzzySuggestModal{
      getItems(){return plugin.app.vault.getAllLoadedFiles?.().filter(f=>f.children&&f.path!=='/')||[];}
      getItemText(folder){return folder.path;}
-     onChooseItem(folder){cfg.mention.folder=folder.path;void plugin.saveSettings();panel.querySelector('input[placeholder="Buscar pasta…"],input[placeholder="Search folder…"]')?.setAttribute('value',folder.path);}
+     onChooseItem(folder){cfg.mention.folder=folder.path;void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));panel.querySelector('input[placeholder="Buscar pasta…"],input[placeholder="Search folder…"]')?.setAttribute('value',folder.path);}
     }
     new FolderPicker(plugin.app).open();
    }));
@@ -8184,7 +8184,7 @@ function writerProjectRemember(view,path){
  view.selected=path;
  if(view.plugin.settings.lastLongformProject!==path){
   view.plugin.settings.lastLongformProject=path;
-  void view.plugin.saveSettings();
+  void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  }
 }
 function writerProjectMetaRender(view,panel,project){
@@ -10941,7 +10941,7 @@ function writerV7RCRenderBoard(view,panel,project){
   }
  };
  for(const select of [status,pov,arc,act,mode])select.addEventListener('change',()=>{
-  if(select===mode){pref.v7RCBoardMode=mode.value;void view.plugin.saveSettings();}
+  if(select===mode){pref.v7RCBoardMode=mode.value;void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}
   draw();
  });
  q.addEventListener('input',draw);draw();
@@ -11089,7 +11089,7 @@ function writerV7RCRenderBeats(view,panel,project){
   if(progress)progress.setText(done+'/'+template.length+' '+writerUi('marcos associados','beats assigned'));
  };
  root.createEl('p',{cls:'writer-v7-rc-beat-progress writer-v7-muted'});
- type.addEventListener('change',()=>{prefs.v7RCBeatPreset=type.value;void view.plugin.saveSettings();draw();});
+ type.addEventListener('change',()=>{prefs.v7RCBeatPreset=type.value;void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));draw();});
  draw();
 }
 function writerV7RCContinuityFindings(scenes){
@@ -13590,7 +13590,7 @@ function writerV83CalFormat(event,body=''){
   'category: '+writerV83CalYaml(event.category||''),'---','',body||''].join('\n');
 }
 function writerV83CalParse(text,path){
- const yaml=/^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
+ const yaml=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
  if(!yaml||!/^writerCalendar:\s*true\s*$/m.test(yaml[1]))return null;
  const fields={};
  for(const line of yaml[1].split(/\r?\n/)){
@@ -13994,7 +13994,7 @@ class WriterV83StudyView extends ItemView{
    const option=select.createEl('option',{text:label});option.value=value;
   }
   select.value=this.deck;
-  select.addEventListener('change',()=>{this.deck=select.value;cfg.lastDeck=this.deck;void this.plugin.saveSettings();this.index=0;this.revealed=false;this.render();});
+  select.addEventListener('change',()=>{this.deck=select.value;cfg.lastDeck=this.deck;void Promise.resolve(this.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));this.index=0;this.revealed=false;this.render();});
   const dailyLimit=cfg.dailyMax;
   const due=writerV83StudyDue(this.cards,cfg.history,Date.now(),cfg.newMax,this.deck).slice(0,dailyLimit);
   const today=new Date().toDateString();
@@ -14192,7 +14192,8 @@ function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[
 function writerV16HomeActivityCounts(files,now){
  const days=[],counts=Array(7).fill(0);
  for(let i=6;i>=0;i--)days.push(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i));
- const bounds=days.map(day=>[day.getTime(),day.getTime()+86400000]);
+ // Use real local midnights: a spring-forward/fall-back day is 23 or 25 hours.
+ const bounds=days.map(day=>[day.getTime(),new Date(day.getFullYear(),day.getMonth(),day.getDate()+1).getTime()]);
  for(const file of files){
   const mtime=file.stat?.mtime||0;
   for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1])counts[i]++;
@@ -14226,7 +14227,10 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- const label=new Date().toISOString().slice(0,10);
+ // Use the vault's local calendar day, like tasks and calendar events, so a
+ // quick note written near midnight does not land on the UTC day instead.
+ const now=new Date();
+ const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  let path=folder+'/'+label+'-writing.md',n=2;
  while(vault.getAbstractFileByPath(path))path=folder+'/'+label+'-writing-'+n+++'.md';
  const file=await vault.create(path,body+'\n');
@@ -15532,7 +15536,7 @@ function writerV8RegisterHome(plugin){
   const file=plugin.app.workspace.getActiveFile?.();
   if(!(file instanceof TFile))return new Notice(writerUi('Abra uma nota primeiro.','Open a note first.'));
   writerV8HomeToggleFavorite(plugin,file.path);
-  void plugin.saveSettings();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)||[])leaf.view?.render?.();
  }});
  let timer=null;
@@ -15639,7 +15643,7 @@ function writerV8FinishSettings(plugin,panel){
   }
  });
  writerV9ColorSetting(panel,'Cor do título da homepage','Homepage title color',cfg.homeTitleColor,value=>{
-  cfg.homeTitleColor=value;void plugin.saveSettings().then(refreshHome);
+  cfg.homeTitleColor=value;void Promise.resolve(plugin.saveSettings().then(refreshHome)).catch(e=>console.warn('[Basic] settings save failed:',e));
  });
  new Setting(panel).setName(writerUi('Imagem do ícone (cofre ou HTTPS)','Icon image (vault or HTTPS)'))
   .setDesc(writerUi('Caminho de uma imagem no cofre ou URL HTTPS. Deixe em branco para usar o ícone Lucide escolhido. Links remotos fazem uma requisição ao site da imagem.','Vault image path or HTTPS URL. Leave empty to use the selected Lucide icon. Remote images contact the image host.'))
@@ -16396,7 +16400,7 @@ function writerV9ToolbarSettings(plugin,panel){
  sizeInput.value=String(cfg.buttonSize);
  sizeInput.addEventListener('input',()=>{
   cfg.buttonSize=Math.max(26,Math.min(46,Number(sizeInput.value)||32));
-  sizeValue.setText(String(cfg.buttonSize));void save();
+  sizeValue.setText(String(cfg.buttonSize));void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
  });
  styledSelect('writer-v1049-toolbar-position',writerUi('Posição da barra','Toolbar position'),[
   ['bottom',writerUi('Embaixo','Bottom')],
@@ -16411,7 +16415,7 @@ function writerV9ToolbarSettings(plugin,panel){
   const display=field.controls.createSpan({cls:'writer-v1049-color-value',text:cfg[key]});
   picker.addEventListener('input',()=>{
    cfg[key]=writerV1048ToolbarHex(picker.value,cfg[key]);
-   display.setText(cfg[key]);void save();
+   display.setText(cfg[key]);void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
   });
  };
  colorField(writerUi('Cor aplicada ao texto','Text formatting color'),
@@ -16474,7 +16478,7 @@ function writerV9ToolbarSettings(plugin,panel){
      const i=cfg.actions.indexOf(source),j=cfg.actions.indexOf(id);
      if(i<0||j<0||i===j)return;
      cfg.actions.splice(i,1);cfg.actions.splice(j,0,source);
-     void save().then(draw);
+     void Promise.resolve(save().then(draw)).catch(e=>console.warn('[Basic] settings save failed:',e));
     });
    }
    const edit=rows.createEl('details',{cls:'writer-v1048-toolbar-customizer'});
@@ -16701,7 +16705,7 @@ function writerV922OpenIconPicker(plugin,options){
    const i=library.favorites.indexOf(chosen);
    if(i>=0)library.favorites.splice(i,1);else library.favorites.unshift(chosen);
    plugin.settings.v922IconFavorites=[...library.favorites].slice(0,24);
-   void plugin.saveSettings();
+   void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
    setPin();if(tab==='favorites')draw();
   });
   setPreview();setPin();draw();
@@ -16907,7 +16911,7 @@ function writerV9RegisterExplorer(plugin){
    const next=file.path+path.slice(old.length);
    cfg.items[next]=cfg.items[path];delete cfg.items[path];
   }
-  if(affected.length)void plugin.saveSettings();
+  if(affected.length)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('delete',file=>{
@@ -16915,7 +16919,7 @@ function writerV9RegisterExplorer(plugin){
   const cfg=plugin.settings.v9Explorer;
   const keys=Object.keys(cfg.items).filter(path=>path===file.path||path.startsWith(file.path+'/'));
   for(const key of keys)delete cfg.items[key];
-  if(keys.length)void plugin.saveSettings();
+  if(keys.length)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  }));
  const explorerObservers=new Map();
  const attachObservers=()=>{
@@ -18280,7 +18284,7 @@ function writerV9CalParseExtraField(frontmatter,name){
 writerV83CalParse=function(text,path){
  const original=writerV9PriorParse(text,path);
  if(!original)return null;
- const front=/^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
+ const front=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
  const values={};
  for(const name of ['repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate']){
   values[name]=writerV9CalParseExtraField(front,name);
@@ -18361,7 +18365,7 @@ async function writerV9CalUpdateSeries(view,old,transform){
   const changed=transform(latest);
   const valid=writerV83CalValid(changed);
   if(!valid)throw Error(writerUi('Dados do evento inválidos.','Invalid event data.'));
-  const body=source.replace(/^---\r?\n[\s\S]*?\r?\n---\s*/,'');
+  const body=source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\s*/,'');
   return writerV83CalFormat(valid,body);
  });
 }
@@ -20211,7 +20215,7 @@ function writerV91FlexReorder(plugin,path,target,direction){
  const targetIndex=order.indexOf(other.name);
  order.splice(targetIndex+(direction==='after'?1:0),0,file.name);
  store[dir]={...record,sort:'custom',order};
- void plugin.saveSettings();plugin.writerV91FlexRefresh?.();
+ void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));plugin.writerV91FlexRefresh?.();
 }
 function writerV91FlexSetSort(plugin,folder,sort){
  const key=writerV1043RootKey(folder?.path),store=writerV93FlexStore(plugin,key);
@@ -20219,7 +20223,7 @@ function writerV91FlexSetSort(plugin,folder,sort){
  record.sort=sort;
  if(sort==='custom'&&!record.order.length)
   record.order=(folder?.children||[]).map(f=>f.name);
- store[key]=record;void plugin.saveSettings();plugin.writerV91FlexRefresh?.();
+ store[key]=record;void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));plugin.writerV91FlexRefresh?.();
 }
 function writerV93FlexSortModal(plugin,folder){
  const cfg=plugin.settings.v91Flex,key=writerV1043RootKey(folder?.path);
@@ -20310,7 +20314,7 @@ function writerV1043GlobalSortingMenu(plugin,menu){
   menu.addItem(item=>{
    item.setTitle(writerUi('Revelar arquivos ocultos','Reveal hidden files')).setIcon(cfg.showHidden?'eye-off':'eye');
    item.setChecked?.(cfg.showHidden===true);
-   item.onClick(()=>{cfg.showHidden=!cfg.showHidden;void plugin.saveSettings().then(()=>plugin.writerV91FlexRefresh?.());});
+   item.onClick(()=>{cfg.showHidden=!cfg.showHidden;void Promise.resolve(plugin.saveSettings().then(()=>plugin.writerV91FlexRefresh?.())).catch(e=>console.warn('[Basic] settings save failed:',e));});
   });
   menu.addItem(item=>item.setTitle(writerUi('Restaurar ordem nativa em todas as pastas','Restore native order in all folders'))
   .setIcon('rotate-ccw').onClick(()=>void set('native')));
@@ -20357,7 +20361,7 @@ function writerV91FlexRegister(plugin){
     const result=original.apply(self,args);
     if(active()&&cfg.nativeSortIntegration&&cfg.globalSortMode!=='native'){
      cfg.globalSortMode='native';
-     void plugin.saveSettings();
+     void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
      plugin.writerV91FlexRefresh?.();
     }
     return result;
@@ -20474,7 +20478,7 @@ function writerV91FlexRegister(plugin){
    for(const key of Object.keys(space.folderSorts||{}))if(key===old||key.startsWith(old+'/'))delete space.folderSorts[key];
   }
   for(const key of Object.keys(cfg.folders))if(key===old||key.startsWith(old+'/'))delete cfg.folders[key];
-  void plugin.saveSettings();refresh();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('rename',(file,old)=>{
   if(!session.active)return;
@@ -20497,7 +20501,7 @@ function writerV91FlexRegister(plugin){
     if(local)local.order=local.order.map(name=>name===old.split('/').pop()?file.name:name);
    }
   }
-  void plugin.saveSettings();refresh();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('modify',refresh));
  // Keep native drag-and-drop untouched except for Alt+drag between items
@@ -21808,7 +21812,7 @@ function writerV92StoredValue(values,id,fallback){
 }
 function writerV92UpdateWidgetValue(plugin,values,id,value,selector,dataKey){
  Object.defineProperty(values,id,{value,writable:true,enumerable:true,configurable:true});
- void plugin.saveSettings();
+ void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[])
   for(const node of leaf.view?.containerEl?.querySelectorAll?.(selector)||[])
    if(node.dataset[dataKey]===id)node.dispatchEvent(new Event('writer-widget-sync'));
@@ -24752,7 +24756,7 @@ function writerV109AddStandaloneBook(plugin,done){
  class BookNotePicker extends require('obsidian').FuzzySuggestModal{
   getItems(){return (plugin.app.vault.getMarkdownFiles?.()||[]).filter(file=>!indexed.has(file.path)&&!existing.has(file.path));}
   getItemText(file){return file.path;}
-  onChooseItem(file){plugin.settings.v10Bookshelf.standalone=[...existing,file.path];void plugin.saveSettings().then(()=>done?.());}
+  onChooseItem(file){plugin.settings.v10Bookshelf.standalone=[...existing,file.path];void Promise.resolve(plugin.saveSettings().then(()=>done?.())).catch(e=>console.warn('[Basic] settings save failed:',e));}
  }
  const modal=new BookNotePicker(plugin.app);
  modal.setPlaceholder(writerUi('Buscar nota para adicionar à biblioteca…','Search a note to add to the library…'));
@@ -28221,7 +28225,7 @@ function writerV107GraphRender(plugin,container){
   });
   g.addEventListener('pointerup',event=>{
    if(!start)return;start=null;
-   if(moved){cfg.positions[item.source]={...position};void plugin.saveSettings();}
+   if(moved){cfg.positions[item.source]={...position};void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}
    else void plugin.app.workspace.getLeaf('tab').openFile(item.file);
   });
   g.addEventListener('keydown',event=>{if(event.key==='Enter')void plugin.app.workspace.getLeaf('tab').openFile(item.file);});
@@ -29356,12 +29360,12 @@ function writerV1010Register(plugin){
    }else cfg.width.current=amount;
    paintWidth();
   });
-  range.addEventListener('change',()=>{void plugin.saveSettings();});
+  range.addEventListener('change',()=>{void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));});
   value.addEventListener('click',()=>{
    const file=workspace.getActiveFile?.();
    if(file?.path)plugin._writerV1010TemporaryWidths?.delete(file.path);
    cfg.width.current=cfg.width.defaultPercent;
-   void plugin.saveSettings().then(paintWidth);
+   void Promise.resolve(plugin.saveSettings().then(paintWidth)).catch(e=>console.warn('[Basic] settings save failed:',e));
   });
  }
  for(const name of ['layout-change','active-leaf-change','file-open']){
@@ -30757,7 +30761,7 @@ function writerV11StudioRegister(plugin){
     notes[next]=notes[path];delete notes[path];changed=true;
    }
   }
-  if(changed)void plugin.saveSettings();
+  if(changed)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   if(recovery){recovery.rename(oldPath,file.path);return;}
   const drafts=plugin._writerV11Drafts;
   for(const [path,draft] of Array.from(drafts?.entries()||[])){
@@ -31488,11 +31492,10 @@ function writerV12RegisterImageViewer(plugin){
  });
 }
 function writerV12TaskLines(source){
- const out=[],rx=/^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(.+)$/gm;
- let match;
- while((match=rx.exec(String(source||'')))!==null&&out.length<150)
-  out.push({done:match[1].toLowerCase()==='x',text:match[2].slice(0,350)});
- return out;
+ // One parser for every vault task surface: the dashboard scanner already
+ // excludes frontmatter, fences and comments and understands numbered lists.
+ return writerV1391TaskScan(source).tasks.slice(0,150)
+  .map(task=>({done:task.done,text:task.text.slice(0,350)}));
 }
 async function writerV12OpenTasks(plugin){
  if(typeof writerV12TaskWorkbench==='function')return writerV12TaskWorkbench(plugin);
@@ -31601,10 +31604,10 @@ function writerV12Capture(plugin,brainstorm){
    catch(error){new Notice(writerUi('A nota foi criada, mas não pôde ser aberta: ','The note was created but could not be opened: ')+file.path);}
   }
  };
- form.addEventListener('submit',event=>{event.preventDefault();void save();});
+ form.addEventListener('submit',event=>{event.preventDefault();void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));});
  form.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){
-   event.preventDefault();event.stopPropagation();void save();
+   event.preventDefault();event.stopPropagation();void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
   }
  });
  modal.open();
@@ -33233,40 +33236,46 @@ function writerV13RankCommands(commands,query,limit=70){
    String(a.command.id).localeCompare(String(b.command.id)))
   .slice(0,max).map(item=>item.command);
 }
+// One keyboard contract for every Basic tab strip. Callers only choose the
+// selector, ownership marker and whether an unfocused key press should fall
+// back to the selected (or first) tab.
+function writerBindTabStrip(strip,{selector,key,label='',sync=null,requireTarget=false}={}){
+ if(!strip?.dataset||strip.dataset[key]==='1')return;
+ strip.dataset[key]='1';
+ if(label){strip.setAttribute('role','tablist');strip.setAttribute('aria-label',label);sync?.(strip);}
+ if(sync)strip.addEventListener('click',()=>sync(strip));
+ strip.addEventListener('keydown',event=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
+  if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||event.keyCode===229)return;
+  const tabs=Array.from(strip.querySelectorAll(selector));
+  if(!tabs.length)return;
+  let current=tabs.indexOf(event.target.closest?.('button[role="tab"]'));
+  if(current<0){
+   if(requireTarget)return;
+   current=tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
+   if(current<0)current=0;
+  }
+  const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
+   (current+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+  sync?.(strip);
+  tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
+ });
+}
 function writerV137SyncSettingsTabs(strip){
  const tabs=Array.from(strip?.querySelectorAll?.('button[role="tab"]:not(:disabled)')||[]);
  const selected=tabs.find(tab=>tab.getAttribute('aria-selected')==='true')||tabs[0];
  for(const tab of tabs)tab.tabIndex=tab===selected?0:-1;
 }
 function writerV13BindSettingsTabs(nav,subnav){
- const bind=(strip,label)=>{
-  if(!strip||strip.dataset.basicV13Keyboard==='1')return;
-  strip.dataset.basicV13Keyboard='1';
-  strip.setAttribute('role','tablist');
-  strip.setAttribute('aria-label',label);
-  writerV137SyncSettingsTabs(strip);
-  strip.addEventListener('click',()=>writerV137SyncSettingsTabs(strip));
-  strip.addEventListener('keydown',event=>{
-   if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
-   if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||event.keyCode===229)return;
-   const tabs=Array.from(strip.querySelectorAll('button[role="tab"]:not(:disabled)'));
-   if(!tabs.length)return;
-   let current=tabs.indexOf(event.target.closest?.('button[role="tab"]'));
-   if(current<0)current=tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
-   if(current<0)current=0;
-   const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
-   const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
-    (current+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
-   event.preventDefault();
-   tabs[next].focus();
-   tabs[next].click();
-   writerV137SyncSettingsTabs(strip);
-   tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
-  });
- };
  const label=(pt,en)=>typeof writerUi==='function'?writerUi(pt,en):en;
- bind(nav,label('Categorias de configurações','Settings categories'));
- bind(subnav,label('Seções de configurações','Settings sections'));
+ const options=text=>({selector:'button[role="tab"]:not(:disabled)',key:'basicV13Keyboard',
+  label:text,sync:writerV137SyncSettingsTabs});
+ writerBindTabStrip(nav,options(label('Categorias de configurações','Settings categories')));
+ writerBindTabStrip(subnav,options(label('Seções de configurações','Settings sections')));
 }
 
 /** Protect card legibility when a 720p view is split with Obsidian sidebars. */
@@ -33354,22 +33363,8 @@ function writerV132ProtectStatusBar(plugin,item){
 
 /** Keep horizontal sidebar tabs usable without a pointer or a visible scrollbar. */
 function writerV136BindProjectTabs(strip){
- if(!strip?.dataset||strip.dataset.basicV136Keyboard==='1')return;
- strip.dataset.basicV136Keyboard='1';
- strip.addEventListener('keydown',event=>{
-  if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
-  const tabs=Array.from(strip.querySelectorAll('button[role="tab"]:not(:disabled):not([hidden])'));
-  if(!tabs.length)return;
-  const target=event.target.closest?.('button[role="tab"]');
-  const index=tabs.indexOf(target);
-  if(index<0)return;
-  const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
-  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
-   (index+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
-  event.preventDefault();
-  tabs[next].focus();tabs[next].click();
-  tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
- });
+ writerBindTabStrip(strip,{selector:'button[role="tab"]:not(:disabled):not([hidden])',
+  key:'basicV136Keyboard',requireTarget:true});
 }
 function writerSidebarButtonIcon(button,icon,label,labelClass='writer-sidebar-action-label'){
  const glyph=button.createSpan({cls:'writer-v901-nav-icon',attr:{'aria-hidden':'true'}});
@@ -39229,16 +39224,16 @@ function writerTranslationServiceSettings(plugin,panel){
    'Stored locally in plugin data without encryption. LibreTranslate only needs a key if the instance requires it.'));
  keySetting.addText(input=>{
   input.inputEl.type='password';input.inputEl.autocomplete='off';input.inputEl.spellcheck=false;
-  input.setValue(connection.key).onChange(value=>{(settings.translationKeys??={})[id]=value.trim();void plugin.saveSettings();});
+  input.setValue(connection.key).onChange(value=>{(settings.translationKeys??={})[id]=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));});
  });
  if(id==='libretranslate')new Setting(panel).setName(msg('Endereço do LibreTranslate','LibreTranslate address'))
   .setDesc(msg('Use HTTPS ou HTTP no próprio dispositivo (localhost).','Use HTTPS or HTTP on this device (localhost).'))
   .addText(input=>input.setPlaceholder('http://localhost:5000').setValue(settings.translationEndpoint||'')
-   .onChange(value=>{settings.translationEndpoint=value.trim();void plugin.saveSettings();}));
+   .onChange(value=>{settings.translationEndpoint=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}));
  if(id==='microsoft-translator')new Setting(panel).setName(msg('Região do recurso Azure','Azure resource region'))
   .setDesc(msg('Necessária para recursos regionais ou de vários serviços.','Required for regional or multi-service resources.'))
   .addText(input=>input.setPlaceholder('brazilsouth').setValue(settings.translationAzureRegion||'')
-   .onChange(value=>{settings.translationAzureRegion=value.trim();void plugin.saveSettings();}));
+   .onChange(value=>{settings.translationAzureRegion=value.trim();void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}));
  const status=panel.createEl('p',{cls:'dictionary-muted',attr:{role:'status'}});
  let running=false;
  new Setting(panel).setName(msg('Testar tradução','Test translation')).setDesc(connection.title).addButton(button=>button.setButtonText(msg('Testar tradução','Test translation')).onClick(async()=>{
@@ -43029,6 +43024,42 @@ In order to be iterable, non-array objects must have a [Symbol.iterator]() metho
  return module.exports.default;
 }
 // END WRITER V3 MODULES
+// One endpoint/auth table for chat and model listing. Both callers used to build
+// their own maps, so adding or correcting a provider required two edits.
+const WRITER_AI_ENDPOINTS={
+ openai:{chat:'https://api.openai.com/v1/chat/completions',models:'https://api.openai.com/v1/models',auth:'bearer'},
+ gemini:{chat:'https://generativelanguage.googleapis.com/v1beta/models/',models:'https://generativelanguage.googleapis.com/v1beta/models',auth:'key'},
+ grok:{chat:'https://api.x.ai/v1/chat/completions',models:'https://api.x.ai/v1/models',auth:'bearer'},
+ claude:{chat:'https://api.anthropic.com/v1/messages',models:'https://api.anthropic.com/v1/models',auth:'anthropic'},
+ ollama:{chat:'',models:'',auth:'none'},
+ openrouter:{chat:'https://openrouter.ai/api/v1/chat/completions',models:'https://openrouter.ai/api/v1/models',auth:'bearer'},
+ groqcloud:{chat:'https://api.groq.com/openai/v1/chat/completions',models:'https://api.groq.com/openai/v1/models',auth:'bearer'},
+ custom:{chat:'',models:'',auth:'bearer'}
+};
+function writerAIRequestInfo(id,key,model='',endpoint=''){
+ const spec=WRITER_AI_ENDPOINTS[id]||WRITER_AI_ENDPOINTS.custom;
+ const url=id==='gemini'&&model?spec.chat+encodeURIComponent(model)+':generateContent':
+  id==='custom'||id==='ollama'?(endpoint||spec.chat):spec.chat;
+ const headers={'Content-Type':'application/json'};
+ if(spec.auth==='key')headers['x-goog-api-key']=key;
+ else if(spec.auth==='anthropic'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
+ else if(spec.auth==='bearer'&&key)headers.Authorization='Bearer '+key;
+ return {url,headers};
+}
+function writerAIModelsUrl(id,endpoint=''){
+ if(id==='ollama'){
+  const url=new URL(endpoint),suffix=/\/v1\/chat\/completions\/?$/;
+  if(!suffix.test(url.pathname))throw Error(msg('Informe o modelo manualmente ou use um endpoint Ollama terminado em /v1/chat/completions.','Enter the model manually or use an Ollama endpoint ending in /v1/chat/completions.'));
+  url.pathname=url.pathname.replace(suffix,'/api/tags');url.hash='';return url.toString();
+ }
+ return WRITER_AI_ENDPOINTS[id]?.models||'';
+}
+function writerAIRequestError(){
+ // Transport errors can contain the full URL, including a key for some
+ // providers. Never surface their raw text in a notice or status line.
+ return Error(msg('Não foi possível concluir a solicitação de IA. Verifique a conexão e o provedor.',
+  'Could not complete the AI request. Check the connection and provider.'));
+}
 function writerBasicChatButton(parent,label,icon,classes='',title=label){
  const button=parent.createEl('button',{cls:('writer-basic-chat-button '+classes).trim(),
   attr:{type:'button',title,'aria-label':label}});
@@ -44804,23 +44835,13 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   async fetchModels(id){
     const connection=writerV13Connection(this.settings,id,'test');
     const key=connection.key;
-    const urls={openai:'https://api.openai.com/v1/models',gemini:'https://generativelanguage.googleapis.com/v1beta/models',grok:'https://api.x.ai/v1/models',claude:'https://api.anthropic.com/v1/models',openrouter:'https://openrouter.ai/api/v1/models',groqcloud:'https://api.groq.com/openai/v1/models'};
     if(id==='custom')throw new Error(msg('O provedor personalizado não tem endpoint padrão de listagem. Digite o modelo manualmente.','Custom providers have no standard model listing endpoint. Enter the model manually.'));
     if(connection.problem)throw Error(connection.problem);
-    let url=urls[id];
-    if(id==='ollama'){
-     const endpoint=new URL(connection.endpoint);
-     const suffix=/\/v1\/chat\/completions\/?$/;
-     if(!suffix.test(endpoint.pathname))throw Error(msg('Informe o modelo manualmente ou use um endpoint Ollama terminado em /v1/chat/completions.','Enter the model manually or use an Ollama endpoint ending in /v1/chat/completions.'));
-     endpoint.pathname=endpoint.pathname.replace(suffix,'/api/tags');
-     endpoint.hash='';
-     url=endpoint.toString();
-    }
-    const headers={};
-    if(id==='gemini')headers['x-goog-api-key']=key;
-    else if(id==='claude'){headers['x-api-key']=key;headers['anthropic-version']='2023-06-01';}
-    else if(id!=='ollama')headers.Authorization='Bearer '+key;
-    const response=await requestUrl({url,method:'GET',headers,throw:false});
+    const url=writerAIModelsUrl(id,connection.endpoint);
+    const headers=writerAIRequestInfo(id,key).headers;
+    let response;
+    try{response=await requestUrl({url,method:'GET',headers,throw:false});}
+    catch(_){throw writerAIRequestError();}
     if(response.status<200||response.status>=300)throw new Error(id+' HTTP '+response.status);
     const data=response.json;
     const items=id==='ollama'?data?.models:(data?.data||data?.models);
@@ -44860,24 +44881,14 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const translation=mode==='filetranslate'||mode==='translate';
     const maxTokens=translation||mode==='review'?4096:mode==='writing'?2200:mode==='test'?32:700;
     const temperature=mode==='writing'&&settings.assistantSendTemperature!==false?{temperature:Number(settings.assistantTemperature??0.7)}:{};
-    const urls={openai:'https://api.openai.com/v1/chat/completions',grok:'https://api.x.ai/v1/chat/completions',openrouter:'https://openrouter.ai/api/v1/chat/completions',groqcloud:'https://api.groq.com/openai/v1/chat/completions'};
-    let url,body;
-    const headers={'Content-Type':'application/json'};
-    if(id==='gemini'){
-      url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent';
-      headers['x-goog-api-key']=key;
-      body={systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:maxTokens,...temperature}};
-    }else if(id==='claude'){
-      url='https://api.anthropic.com/v1/messages';
-      headers['x-api-key']=key;
-      headers['anthropic-version']='2023-06-01';
-      body={model,max_tokens:maxTokens,system:instruction,messages:[{role:'user',content:input}],...temperature};
-    }else{
-      url=endpoint||urls[id];
-      if(id!=='ollama'||key)headers.Authorization='Bearer '+key;
-      body={model,max_tokens:maxTokens,messages:[{role:'system',content:instruction},{role:'user',content:input}],...temperature};
-    }
-    const response=await requestUrl({url,method:'POST',headers,body:JSON.stringify(body),throw:false});
+    const {url,headers}=writerAIRequestInfo(id,key,model,endpoint);
+    let body;
+    if(id==='gemini')body={systemInstruction:{parts:[{text:instruction}]},contents:[{role:'user',parts:[{text:input}]}],generationConfig:{maxOutputTokens:maxTokens,...temperature}};
+    else if(id==='claude')body={model,max_tokens:maxTokens,system:instruction,messages:[{role:'user',content:input}],...temperature};
+    else body={model,max_tokens:maxTokens,messages:[{role:'system',content:instruction},{role:'user',content:input}],...temperature};
+    let response;
+    try{response=await requestUrl({url,method:'POST',headers,body:JSON.stringify(body),throw:false});}
+    catch(_){throw writerAIRequestError();}
     if(response.status<200||response.status>=300){
       let detail='';
       try{

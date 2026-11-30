@@ -43,7 +43,7 @@ test('sidebar keyboard navigation skips hidden and disabled tabs and reveals the
 });
 test('project tabs respect right-to-left order and leave modified or unrelated keys alone',()=>{
  const h=tabs('rtl');h.press('ArrowRight');assert.deepEqual(h.actions[1],['click',4]);
- for(const modifier of [{ctrlKey:true},{altKey:true},{metaKey:true}])assert.equal(h.press('ArrowLeft',0,modifier),false);
+ for(const modifier of [{ctrlKey:true},{altKey:true},{metaKey:true},{shiftKey:true},{isComposing:true},{keyCode:229}])assert.equal(h.press('ArrowLeft',0,modifier),false);
  assert.equal(h.press('Enter'),false);assert.equal(h.press('ArrowDown'),false);
  const before=h.actions.length;assert.equal(h.press('End',99),false);assert.equal(h.actions.length,before);
 });

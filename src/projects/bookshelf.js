@@ -289,7 +289,7 @@ function writerV109AddStandaloneBook(plugin,done){
  class BookNotePicker extends require('obsidian').FuzzySuggestModal{
   getItems(){return (plugin.app.vault.getMarkdownFiles?.()||[]).filter(file=>!indexed.has(file.path)&&!existing.has(file.path));}
   getItemText(file){return file.path;}
-  onChooseItem(file){plugin.settings.v10Bookshelf.standalone=[...existing,file.path];void plugin.saveSettings().then(()=>done?.());}
+  onChooseItem(file){plugin.settings.v10Bookshelf.standalone=[...existing,file.path];void Promise.resolve(plugin.saveSettings().then(()=>done?.())).catch(e=>console.warn('[Basic] settings save failed:',e));}
  }
  const modal=new BookNotePicker(plugin.app);
  modal.setPlaceholder(writerUi('Buscar nota para adicionar à biblioteca…','Search a note to add to the library…'));

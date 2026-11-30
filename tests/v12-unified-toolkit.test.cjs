@@ -5,9 +5,10 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const text=fs.readFileSync(path.join(__dirname,'../src/core/unified-toolkit.js'),'utf8');
+const tasks=fs.readFileSync(path.join(__dirname,'../src/writing/task-workbench.js'),'utf8');
 class Folder{}
 const context={writerUi:(pt,en)=>en,console,TFolder:Folder};
-vm.runInNewContext(text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
+vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
 const v=context.v12;
 
 test('v12 bridges all eight requested projects without copying upstream engines',()=>{
@@ -42,6 +43,10 @@ test('task navigator parses checkboxes without modifying source',()=>{
  assert.equal(tasks[1].done,true);
  assert.equal(tasks[2].text,'Reviewed');
  assert.equal(input.includes('- [ ] Write scene'),true);
+ const modern='---\ntitle: Notes\n---\n- [ ] Real\n```\n- [ ] In code\n```\n1. [ ] Numbered\n<!-- - [ ] Comment -->\n';
+ assert.equal(JSON.stringify(v.writerV12TaskLines(modern)),JSON.stringify([
+  {done:false,text:'Real'},{done:false,text:'Numbered'}
+ ]));
 });
 test('safe filenames cannot escape the inbox',()=>{
  assert.equal(v.writerV12SafeName('../../something<>:##'), '.. .. something');

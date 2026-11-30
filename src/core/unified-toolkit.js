@@ -217,11 +217,10 @@ function writerV12RegisterImageViewer(plugin){
  });
 }
 function writerV12TaskLines(source){
- const out=[],rx=/^[ \t]*[-*][ \t]+\[([ xX])\][ \t]+(.+)$/gm;
- let match;
- while((match=rx.exec(String(source||'')))!==null&&out.length<150)
-  out.push({done:match[1].toLowerCase()==='x',text:match[2].slice(0,350)});
- return out;
+ // One parser for every vault task surface: the dashboard scanner already
+ // excludes frontmatter, fences and comments and understands numbered lists.
+ return writerV1391TaskScan(source).tasks.slice(0,150)
+  .map(task=>({done:task.done,text:task.text.slice(0,350)}));
 }
 async function writerV12OpenTasks(plugin){
  if(typeof writerV12TaskWorkbench==='function')return writerV12TaskWorkbench(plugin);
@@ -330,10 +329,10 @@ function writerV12Capture(plugin,brainstorm){
    catch(error){new Notice(writerUi('A nota foi criada, mas não pôde ser aberta: ','The note was created but could not be opened: ')+file.path);}
   }
  };
- form.addEventListener('submit',event=>{event.preventDefault();void save();});
+ form.addEventListener('submit',event=>{event.preventDefault();void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));});
  form.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)&&!event.altKey&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){
-   event.preventDefault();event.stopPropagation();void save();
+   event.preventDefault();event.stopPropagation();void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
   }
  });
  modal.open();

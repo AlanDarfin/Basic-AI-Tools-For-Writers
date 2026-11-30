@@ -120,6 +120,7 @@ Quando outro plugin está instalado e ativo, o Basic oferece o suporte abaixo. E
 | **Syncthing Manager** | Painel nativo, estado já disponível e ações explícitas de varredura/diagnóstico. Configuração do servidor e agendas permanecem no plugin. |
 | **Obsidian Git** | Painéis nativos de controle de versão/histórico e comandos verificados conforme o backend ativo. No celular, depende do backend do próprio Git estar inicializado. |
 | **FIT** | Comandos explícitos de sincronização/estado quando a versão instalada os oferece. Sem painel inventado nem sincronização automática. |
+| **Surfing** | No computador, a página inicial pode montar o cabeçalho e a busca nativos do Surfing. Os outros caminhos usam o visualizador nativo ou um navegador externo; no celular, os links abrem no navegador do sistema. |
 
 Não há uma página dedicada de **Integrações** nas configurações. A configuração completa de cada plugin continua nele. No Basic, o provedor de voz fica em **Leitura em voz alta**, a prioridade de ícones em **Explorador de arquivos** e a organização dos controles em **Arquivos e ferramentas**. IDs de comandos e preferências salvas são preservados. Comandos antigos de painéis continuam disponíveis para instalações existentes.
 

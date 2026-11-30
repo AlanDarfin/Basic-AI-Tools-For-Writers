@@ -540,7 +540,7 @@ class WriterV4Extras{
     class FolderPicker extends require('obsidian').FuzzySuggestModal{
      getItems(){return plugin.app.vault.getAllLoadedFiles?.().filter(f=>f.children&&f.path!=='/')||[];}
      getItemText(folder){return folder.path;}
-     onChooseItem(folder){cfg.mention.folder=folder.path;void plugin.saveSettings();panel.querySelector('input[placeholder="Buscar pasta…"],input[placeholder="Search folder…"]')?.setAttribute('value',folder.path);}
+     onChooseItem(folder){cfg.mention.folder=folder.path;void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));panel.querySelector('input[placeholder="Buscar pasta…"],input[placeholder="Search folder…"]')?.setAttribute('value',folder.path);}
     }
     new FolderPicker(plugin.app).open();
    }));

@@ -54,7 +54,7 @@ function writerV92StoredValue(values,id,fallback){
 }
 function writerV92UpdateWidgetValue(plugin,values,id,value,selector,dataKey){
  Object.defineProperty(values,id,{value,writable:true,enumerable:true,configurable:true});
- void plugin.saveSettings();
+ void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[])
   for(const node of leaf.view?.containerEl?.querySelectorAll?.(selector)||[])
    if(node.dataset[dataKey]===id)node.dispatchEvent(new Event('writer-widget-sync'));

@@ -389,6 +389,48 @@ test('Gemini complete responses and compatible responses without a finish reason
  }
 });
 
+test('chat and model listing share one provider endpoint and auth table',async()=>{
+ const cases=[
+  ['openai','test-key','https://api.openai.com/v1/chat/completions',/Authorization/, 'https://api.openai.com/v1/models'],
+  ['gemini','gemini-key','https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',/x-goog-api-key/, 'https://generativelanguage.googleapis.com/v1beta/models'],
+  ['claude','claude-key','https://api.anthropic.com/v1/messages',/x-api-key/, 'https://api.anthropic.com/v1/models'],
+  ['grok','grok-key','https://api.x.ai/v1/chat/completions',/Authorization/, 'https://api.x.ai/v1/models']
+ ];
+ for(const [id,key,chatUrl,auth,modelsUrl] of cases){
+  const env=runtime(),{plugin}=env,seen=[];
+  plugin.settings.aiKeys[id]=key;
+  plugin.settings.aiModels[id]=id==='gemini'?'gemini-2.5-flash':'some-model';
+  env.reply(async options=>{
+   seen.push(options);
+   if(options.method==='POST')return {status:200,json:id==='gemini'?
+    {candidates:[{finishReason:'STOP',content:{parts:[{text:'ok'}]}}]}:
+    id==='claude'?{content:[{text:'ok'}],stop_reason:'end_turn'}:
+    {choices:[{finish_reason:'stop',message:{content:'ok'}}]}};
+   return {status:200,json:id==='gemini'?{models:[{name:'models/gemini-2.5-flash'}]}:{data:[{id:'some-model'}]}};
+  });
+  assert.equal((await plugin.lookupAI('Question','definition','',id)).definitions[0],'ok');
+  assert.equal(seen[0].url,chatUrl,id);
+  assert.ok(auth.test(Object.keys(seen[0].headers).join(',')),id);
+  const models=await plugin.fetchModels(id);
+  assert.ok(models.length>0&&models.every(model=>typeof model==='string'&&model.trim()),id);
+  assert.equal(seen[1].url,modelsUrl,id);
+  assert.ok(auth.test(Object.keys(seen[1].headers).join(',')),id);
+ }
+});
+
+test('AI transport failures never expose the endpoint or the API key',async()=>{
+ const env=runtime(),{plugin}=env;
+ plugin.settings.aiKeys.openai='secret-key-value';
+ env.reply(async()=>{throw Error('connect ECONNREFUSED https://api.openai.com/v1/chat/completions?key=secret-key-value');});
+ await assert.rejects(plugin.lookupAI('Question','definition'),error=>{
+  assert.doesNotMatch(error.message,/secret-key-value|api\.openai\.com|ECONNREFUSED/);
+  assert.match(error.message,/Could not complete the AI request/);
+  return true;
+ });
+ env.reply(async()=>{throw Error('socket hang up');});
+ await assert.rejects(plugin.fetchModels('openai'),/Could not complete the AI request/);
+});
+
 test('chat restores failed drafts and ignores an answer after clearing the conversation',async()=>{
  const {plugin,view}=runtime();
  plugin.settings.visibleModules.chat=true;

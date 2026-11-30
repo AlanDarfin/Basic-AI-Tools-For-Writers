@@ -559,12 +559,12 @@ function writerV1010Register(plugin){
    }else cfg.width.current=amount;
    paintWidth();
   });
-  range.addEventListener('change',()=>{void plugin.saveSettings();});
+  range.addEventListener('change',()=>{void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));});
   value.addEventListener('click',()=>{
    const file=workspace.getActiveFile?.();
    if(file?.path)plugin._writerV1010TemporaryWidths?.delete(file.path);
    cfg.width.current=cfg.width.defaultPercent;
-   void plugin.saveSettings().then(paintWidth);
+   void Promise.resolve(plugin.saveSettings().then(paintWidth)).catch(e=>console.warn('[Basic] settings save failed:',e));
   });
  }
  for(const name of ['layout-change','active-leaf-change','file-open']){

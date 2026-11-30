@@ -573,7 +573,7 @@ function writerV11StudioRegister(plugin){
     notes[next]=notes[path];delete notes[path];changed=true;
    }
   }
-  if(changed)void plugin.saveSettings();
+  if(changed)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   if(recovery){recovery.rename(oldPath,file.path);return;}
   const drafts=plugin._writerV11Drafts;
   for(const [path,draft] of Array.from(drafts?.entries()||[])){

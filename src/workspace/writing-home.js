@@ -102,7 +102,8 @@ function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[
 function writerV16HomeActivityCounts(files,now){
  const days=[],counts=Array(7).fill(0);
  for(let i=6;i>=0;i--)days.push(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i));
- const bounds=days.map(day=>[day.getTime(),day.getTime()+86400000]);
+ // Use real local midnights: a spring-forward/fall-back day is 23 or 25 hours.
+ const bounds=days.map(day=>[day.getTime(),new Date(day.getFullYear(),day.getMonth(),day.getDate()+1).getTime()]);
  for(const file of files){
   const mtime=file.stat?.mtime||0;
   for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1])counts[i]++;
@@ -136,7 +137,10 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- const label=new Date().toISOString().slice(0,10);
+ // Use the vault's local calendar day, like tasks and calendar events, so a
+ // quick note written near midnight does not land on the UTC day instead.
+ const now=new Date();
+ const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  let path=folder+'/'+label+'-writing.md',n=2;
  while(vault.getAbstractFileByPath(path))path=folder+'/'+label+'-writing-'+n+++'.md';
  const file=await vault.create(path,body+'\n');
@@ -1442,7 +1446,7 @@ function writerV8RegisterHome(plugin){
   const file=plugin.app.workspace.getActiveFile?.();
   if(!(file instanceof TFile))return new Notice(writerUi('Abra uma nota primeiro.','Open a note first.'));
   writerV8HomeToggleFavorite(plugin,file.path);
-  void plugin.saveSettings();
+  void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)||[])leaf.view?.render?.();
  }});
  let timer=null;
@@ -1549,7 +1553,7 @@ function writerV8FinishSettings(plugin,panel){
   }
  });
  writerV9ColorSetting(panel,'Cor do título da homepage','Homepage title color',cfg.homeTitleColor,value=>{
-  cfg.homeTitleColor=value;void plugin.saveSettings().then(refreshHome);
+  cfg.homeTitleColor=value;void Promise.resolve(plugin.saveSettings().then(refreshHome)).catch(e=>console.warn('[Basic] settings save failed:',e));
  });
  new Setting(panel).setName(writerUi('Imagem do ícone (cofre ou HTTPS)','Icon image (vault or HTTPS)'))
   .setDesc(writerUi('Caminho de uma imagem no cofre ou URL HTTPS. Deixe em branco para usar o ícone Lucide escolhido. Links remotos fazem uma requisição ao site da imagem.','Vault image path or HTTPS URL. Leave empty to use the selected Lucide icon. Remote images contact the image host.'))

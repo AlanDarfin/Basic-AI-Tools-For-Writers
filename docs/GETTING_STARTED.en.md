@@ -1,6 +1,6 @@
 # Getting started with Basic
 
-Basic 13.7.0 requires Obsidian 1.11.4 or later. This guide covers installation, choosing features and completing a first writing workflow. For every settings section, see the [feature guide](SUITES_AND_INTEGRATIONS.en.md).
+Basic 16.1.0 requires Obsidian 1.11.4 or later. This guide covers installation, choosing features and completing a first writing workflow. For every settings section, see the [feature guide](SUITES_AND_INTEGRATIONS.en.md).
 
 [Português](GETTING_STARTED.pt-BR.md) · [README](../README.md)
 

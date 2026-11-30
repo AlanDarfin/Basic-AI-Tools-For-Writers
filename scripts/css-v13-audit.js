@@ -50,9 +50,10 @@ function maskComments(css){
 }
 function collectRules(css){
  const masked=maskComments(css),stack=[],rules=[];
- let start=0,quote='',escaped=false,parentheses=0,brackets=0;
+ let start=0,quote='',escaped=false,parentheses=0,brackets=0,line=1;
  for(let i=0;i<masked.length;i++){
   const ch=masked[i];
+  if(ch==='\n')line++;
   if(escaped){escaped=false;continue;}
   if(ch==='\\'){escaped=true;continue;}
   if(quote){if(ch===quote)quote='';continue;}
@@ -65,7 +66,7 @@ function collectRules(css){
   if(ch==='{'){
    const header=normalized(masked.slice(start,i));
    if(stack.length)stack[stack.length-1].children++;
-   stack.push({header,offset:i,children:0});start=i+1;
+   stack.push({header,offset:i,line,children:0});start=i+1;
   }else if(ch==='}'){
    if(!stack.length)throw Error('CSS contains an unmatched closing brace');
    const item=stack.pop();
@@ -75,7 +76,7 @@ function collectRules(css){
      .map(parent=>parent.header).join(' / ');
     if(item.header&&body.trim())rules.push({
      selector:item.header,context,body,
-     line:1+masked.slice(0,item.offset).split('\n').length-1
+     line:item.line
     });
    }
    start=i+1;
@@ -132,7 +133,8 @@ function analyze(css){
    if(list.length<2)continue;
    const prior=new Map();
    const priorBodies=new Set();
-   for(const rule of list){
+   for(let index=0;index<list.length;index++){
+    const rule=list[index];
     const signature=normalized(rule.body);
     if(priorBodies.has(signature))exactBlocks++;
     priorBodies.add(signature);
@@ -143,7 +145,7 @@ function analyze(css){
      else if(seen.size){overrides++;matches++;}
      seen.add(value);prior.set(property,seen);
     }
-    if(!matches&&prior.size&&list.indexOf(rule)>0)complementary++;
+    if(!matches&&prior.size&&index>0)complementary++;
    }
   }
   metrics.identicalDeclarationOccurrences+=identical;

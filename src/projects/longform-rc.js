@@ -162,7 +162,7 @@ function writerV7RCRenderBoard(view,panel,project){
   }
  };
  for(const select of [status,pov,arc,act,mode])select.addEventListener('change',()=>{
-  if(select===mode){pref.v7RCBoardMode=mode.value;void view.plugin.saveSettings();}
+  if(select===mode){pref.v7RCBoardMode=mode.value;void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}
   draw();
  });
  q.addEventListener('input',draw);draw();
@@ -310,7 +310,7 @@ function writerV7RCRenderBeats(view,panel,project){
   if(progress)progress.setText(done+'/'+template.length+' '+writerUi('marcos associados','beats assigned'));
  };
  root.createEl('p',{cls:'writer-v7-rc-beat-progress writer-v7-muted'});
- type.addEventListener('change',()=>{prefs.v7RCBeatPreset=type.value;void view.plugin.saveSettings();draw();});
+ type.addEventListener('change',()=>{prefs.v7RCBeatPreset=type.value;void Promise.resolve(view.plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));draw();});
  draw();
 }
 function writerV7RCContinuityFindings(scenes){

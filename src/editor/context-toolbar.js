@@ -682,7 +682,7 @@ function writerV9ToolbarSettings(plugin,panel){
  sizeInput.value=String(cfg.buttonSize);
  sizeInput.addEventListener('input',()=>{
   cfg.buttonSize=Math.max(26,Math.min(46,Number(sizeInput.value)||32));
-  sizeValue.setText(String(cfg.buttonSize));void save();
+  sizeValue.setText(String(cfg.buttonSize));void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
  });
  styledSelect('writer-v1049-toolbar-position',writerUi('Posição da barra','Toolbar position'),[
   ['bottom',writerUi('Embaixo','Bottom')],
@@ -697,7 +697,7 @@ function writerV9ToolbarSettings(plugin,panel){
   const display=field.controls.createSpan({cls:'writer-v1049-color-value',text:cfg[key]});
   picker.addEventListener('input',()=>{
    cfg[key]=writerV1048ToolbarHex(picker.value,cfg[key]);
-   display.setText(cfg[key]);void save();
+   display.setText(cfg[key]);void Promise.resolve(save()).catch(e=>console.warn('[Basic] settings save failed:',e));
   });
  };
  colorField(writerUi('Cor aplicada ao texto','Text formatting color'),
@@ -760,7 +760,7 @@ function writerV9ToolbarSettings(plugin,panel){
      const i=cfg.actions.indexOf(source),j=cfg.actions.indexOf(id);
      if(i<0||j<0||i===j)return;
      cfg.actions.splice(i,1);cfg.actions.splice(j,0,source);
-     void save().then(draw);
+     void Promise.resolve(save().then(draw)).catch(e=>console.warn('[Basic] settings save failed:',e));
     });
    }
    const edit=rows.createEl('details',{cls:'writer-v1048-toolbar-customizer'});

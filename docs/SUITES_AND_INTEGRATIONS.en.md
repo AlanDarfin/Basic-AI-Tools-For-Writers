@@ -1,6 +1,6 @@
 # Feature and integration guide
 
-**Basic 13.7.0** · Obsidian 1.11.4+ · [Português](SUITES_AND_INTEGRATIONS.pt-BR.md) · [First steps](GETTING_STARTED.en.md) · [README](../README.md)
+**Basic 16.1.0** · Obsidian 1.11.4+ · [Português](SUITES_AND_INTEGRATIONS.pt-BR.md) · [First steps](GETTING_STARTED.en.md) · [README](../README.md)
 
 Use this guide to locate a setting and understand what its feature does. The names match the current interface. Implementation IDs and supported Markdown syntax remain compatible with existing vaults; older release guides can use earlier labels.
 

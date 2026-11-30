@@ -32,6 +32,7 @@ function makeFixture(){
     return node;
    }},
    dataset:{},classList:{toggle(name,on){on?classes.add(name):classes.delete(name);}},
+   getAttribute:()=>null,setAttribute(){},removeAttribute(){},
    querySelector:selector=>selector.includes('writer-v93-reorder-actions')?title.action||null:null,
    appendChild(node){title.action=node;},
    get actionCount(){return this.action?.children.length||0;},
@@ -81,7 +82,7 @@ test('compact mobile presentation preserves preview shells and passes Obsidian C
  assert.match(css,/writer-v1047-reorder-title/);
  assert.match(css,/position:absolute/);
  assert.match(css,/\.writer-v93-reorder-actions\{display:none/);
- assert.match(css,/:not\(\.writer-v92-has-preview\)/);
+ assert.match(css,/\.writer-v92-preview-shell/);
  assert.doesNotMatch(css,/:has\s*\(|!important/);
  assert.match(source,/id:'v1047-toggle-explorer-mobile-reorder'/);
  assert.match(source,/Reorganizar itens no celular/);

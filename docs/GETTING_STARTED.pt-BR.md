@@ -1,6 +1,6 @@
 # Primeiros passos com o Basic
 
-O Basic 13.7.0 requer Obsidian 1.11.4 ou superior. Este guia explica a instalação, a escolha de recursos e um primeiro fluxo de escrita. Para localizar todas as seções, consulte o [guia de recursos](SUITES_AND_INTEGRATIONS.pt-BR.md).
+O Basic 16.1.0 requer Obsidian 1.11.4 ou superior. Este guia explica a instalação, a escolha de recursos e um primeiro fluxo de escrita. Para localizar todas as seções, consulte o [guia de recursos](SUITES_AND_INTEGRATIONS.pt-BR.md).
 
 [English](GETTING_STARTED.en.md) · [README](README.pt-BR.md)
 

@@ -5,7 +5,7 @@ Thanks for helping improve this writing workspace. / Obrigado por contribuir com
 ## Development / Desenvolvimento
 
 1. Use Node.js **22**; run `npm ci --ignore-scripts`.
-2. Edit relevant `src/v*/` modules (or `projects.js`), not only the generated `main.js`.
+2. Edit the relevant modules under `src/` (for example `src/core/`, `src/editor/`, `src/projects/` or `src/workspace/`) or `projects.js`, not only the generated `main.js`.
 3. Run `npm run build`, `npm run check`, and `node --test tests/css-community-lint.test.cjs`.
 4. Test in an isolated vault. For mobile changes, check Android too; Node.js-only desktop APIs require an `app.isMobile` guard **before** use.
 5. Keep UI and documentation bilingual (English and pt-BR); add regression tests.

@@ -58,40 +58,46 @@ function writerV13RankCommands(commands,query,limit=70){
    String(a.command.id).localeCompare(String(b.command.id)))
   .slice(0,max).map(item=>item.command);
 }
+// One keyboard contract for every Basic tab strip. Callers only choose the
+// selector, ownership marker and whether an unfocused key press should fall
+// back to the selected (or first) tab.
+function writerBindTabStrip(strip,{selector,key,label='',sync=null,requireTarget=false}={}){
+ if(!strip?.dataset||strip.dataset[key]==='1')return;
+ strip.dataset[key]='1';
+ if(label){strip.setAttribute('role','tablist');strip.setAttribute('aria-label',label);sync?.(strip);}
+ if(sync)strip.addEventListener('click',()=>sync(strip));
+ strip.addEventListener('keydown',event=>{
+  if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
+  if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||event.keyCode===229)return;
+  const tabs=Array.from(strip.querySelectorAll(selector));
+  if(!tabs.length)return;
+  let current=tabs.indexOf(event.target.closest?.('button[role="tab"]'));
+  if(current<0){
+   if(requireTarget)return;
+   current=tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
+   if(current<0)current=0;
+  }
+  const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
+  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
+   (current+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+  sync?.(strip);
+  tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
+ });
+}
 function writerV137SyncSettingsTabs(strip){
  const tabs=Array.from(strip?.querySelectorAll?.('button[role="tab"]:not(:disabled)')||[]);
  const selected=tabs.find(tab=>tab.getAttribute('aria-selected')==='true')||tabs[0];
  for(const tab of tabs)tab.tabIndex=tab===selected?0:-1;
 }
 function writerV13BindSettingsTabs(nav,subnav){
- const bind=(strip,label)=>{
-  if(!strip||strip.dataset.basicV13Keyboard==='1')return;
-  strip.dataset.basicV13Keyboard='1';
-  strip.setAttribute('role','tablist');
-  strip.setAttribute('aria-label',label);
-  writerV137SyncSettingsTabs(strip);
-  strip.addEventListener('click',()=>writerV137SyncSettingsTabs(strip));
-  strip.addEventListener('keydown',event=>{
-   if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;
-   if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing||event.keyCode===229)return;
-   const tabs=Array.from(strip.querySelectorAll('button[role="tab"]:not(:disabled)'));
-   if(!tabs.length)return;
-   let current=tabs.indexOf(event.target.closest?.('button[role="tab"]'));
-   if(current<0)current=tabs.findIndex(tab=>tab.getAttribute('aria-selected')==='true');
-   if(current<0)current=0;
-   const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
-   const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
-    (current+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
-   event.preventDefault();
-   tabs[next].focus();
-   tabs[next].click();
-   writerV137SyncSettingsTabs(strip);
-   tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
-  });
- };
  const label=(pt,en)=>typeof writerUi==='function'?writerUi(pt,en):en;
- bind(nav,label('Categorias de configurações','Settings categories'));
- bind(subnav,label('Seções de configurações','Settings sections'));
+ const options=text=>({selector:'button[role="tab"]:not(:disabled)',key:'basicV13Keyboard',
+  label:text,sync:writerV137SyncSettingsTabs});
+ writerBindTabStrip(nav,options(label('Categorias de configurações','Settings categories')));
+ writerBindTabStrip(subnav,options(label('Seções de configurações','Settings sections')));
 }
 
 /** Protect card legibility when a 720p view is split with Obsidian sidebars. */
@@ -179,22 +185,8 @@ function writerV132ProtectStatusBar(plugin,item){
 
 /** Keep horizontal sidebar tabs usable without a pointer or a visible scrollbar. */
 function writerV136BindProjectTabs(strip){
- if(!strip?.dataset||strip.dataset.basicV136Keyboard==='1')return;
- strip.dataset.basicV136Keyboard='1';
- strip.addEventListener('keydown',event=>{
-  if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
-  const tabs=Array.from(strip.querySelectorAll('button[role="tab"]:not(:disabled):not([hidden])'));
-  if(!tabs.length)return;
-  const target=event.target.closest?.('button[role="tab"]');
-  const index=tabs.indexOf(target);
-  if(index<0)return;
-  const direction=strip.ownerDocument?.defaultView?.getComputedStyle?.(strip)?.direction==='rtl'?-1:1;
-  const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:
-   (index+(event.key==='ArrowRight'?direction:-direction)+tabs.length)%tabs.length;
-  event.preventDefault();
-  tabs[next].focus();tabs[next].click();
-  tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest'});
- });
+ writerBindTabStrip(strip,{selector:'button[role="tab"]:not(:disabled):not([hidden])',
+  key:'basicV136Keyboard',requireTarget:true});
 }
 function writerSidebarButtonIcon(button,icon,label,labelClass='writer-sidebar-action-label'){
  const glyph=button.createSpan({cls:'writer-v901-nav-icon',attr:{'aria-hidden':'true'}});

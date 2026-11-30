@@ -120,7 +120,7 @@ function writerV107GraphRender(plugin,container){
   });
   g.addEventListener('pointerup',event=>{
    if(!start)return;start=null;
-   if(moved){cfg.positions[item.source]={...position};void plugin.saveSettings();}
+   if(moved){cfg.positions[item.source]={...position};void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}
    else void plugin.app.workspace.getLeaf('tab').openFile(item.file);
   });
   g.addEventListener('keydown',event=>{if(event.key==='Enter')void plugin.app.workspace.getLeaf('tab').openFile(item.file);});

@@ -127,7 +127,7 @@ function writerV922OpenIconPicker(plugin,options){
    const i=library.favorites.indexOf(chosen);
    if(i>=0)library.favorites.splice(i,1);else library.favorites.unshift(chosen);
    plugin.settings.v922IconFavorites=[...library.favorites].slice(0,24);
-   void plugin.saveSettings();
+   void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
    setPin();if(tab==='favorites')draw();
   });
   setPreview();setPin();draw();
@@ -333,7 +333,7 @@ function writerV9RegisterExplorer(plugin){
    const next=file.path+path.slice(old.length);
    cfg.items[next]=cfg.items[path];delete cfg.items[path];
   }
-  if(affected.length)void plugin.saveSettings();
+  if(affected.length)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
   refresh();
  }));
  plugin.registerEvent(plugin.app.vault.on('delete',file=>{
@@ -341,7 +341,7 @@ function writerV9RegisterExplorer(plugin){
   const cfg=plugin.settings.v9Explorer;
   const keys=Object.keys(cfg.items).filter(path=>path===file.path||path.startsWith(file.path+'/'));
   for(const key of keys)delete cfg.items[key];
-  if(keys.length)void plugin.saveSettings();
+  if(keys.length)void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));
  }));
  const explorerObservers=new Map();
  const attachObservers=()=>{

@@ -4,7 +4,7 @@
 
 Basic's writing tools work without external plugins. Support for an installed plugin helps its available controls, panels and commands coexist with Basic. It does not install that plugin, replace its engine or copy its credentials. The [README support table](../../README.md#supported-plugins) describes supported external plugins.
 
-There is no dedicated **Integrations** settings page. Each external plugin keeps its full configuration in its own settings. The old **Connected plugins** sidebar and its launcher are removed. Use the named tools or their settings directly. **Synchronization: open center** opens a dedicated manual dialog. A saved shortcut to the former page now opens **Advanced editing**, where Basic's native mentions and AI writing actions remain configurable.
+There is no dedicated **Integrations** settings page. Each external plugin keeps its full configuration in its own settings. The old **Connected plugins** sidebar and its launcher are removed. Use the named tools or their settings directly. **Sync: open center** opens a dedicated manual dialog. A saved shortcut to the former page now opens **Advanced editing**, where Basic's native mentions and AI writing actions remain configurable.
 
 ## Native tools: no companion required
 

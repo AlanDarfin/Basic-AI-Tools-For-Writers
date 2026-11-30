@@ -634,7 +634,7 @@ Align Markdown text by wrapping a single line without code fences:
 
 Long aliases: ::left, ::center, ::right.
 
-## Inline text and heading alignment (10.4.1)
+## Inline text and heading alignment (10.4.9)
 
 Use a short suffix at the **end of the line**, keeping the real Markdown heading marker.
 

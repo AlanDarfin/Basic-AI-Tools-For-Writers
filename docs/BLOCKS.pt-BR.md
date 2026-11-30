@@ -765,7 +765,7 @@ análise é local, com limite de 200 mil caracteres por relatório.
 
 ### Imagens e Markdown nos eventos da Timeline
 
-Datas, títulos, grupos, eras e dependências aceitam Markdown inline e a formatação estendida ativada do Basic. Use `image-layout: inline` (padrão), `gradient` (degradê), `full` (sem recorte), `left`, `right`, `top` ou `bottom` no cabeçalho do bloco ou em cada evento. O modo lateral vira uma imagem acima da descrição em telas estreitas. `image-alt:` fornece descrição acessível. As imagens continuam sendo anexos locais do cofre.
+Datas, títulos, grupos, eras e dependências aceitam Markdown inline e a formatação estendida ativada do Basic. Use `image-layout: inline` (padrão), `gradient` (degradê), `full` (sem recorte), `left`, `right`, `top` ou `bottom` no cabeçalho do bloco ou em cada evento. A imagem lateral passa para cima da descrição em cartões estreitos. `image-alt:` fornece descrição acessível. As imagens continuam sendo anexos locais do cofre.
 
 ```timeline-labeled
 image-layout: gradient

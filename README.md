@@ -2,7 +2,7 @@
 
 **A writing workspace for Obsidian: plan, write, revise and organize your work in Markdown.**
 
-**Version:** 16.1.0 · **Requires:** Obsidian 1.11.4+ · **Platforms:** Desktop and Android · **License:** MIT
+**Version:** 16.1.1 · **Requires:** Obsidian 1.11.4+ · **Platforms:** Desktop and Android · **License:** MIT
 
 [Leia em português](docs/README.pt-BR.md) · [Get started](docs/GETTING_STARTED.en.md) · [Feature guide](docs/SUITES_AND_INTEGRATIONS.en.md)
 
@@ -11,6 +11,8 @@ Basic brings chapter writing, story planning, editing tools, a configurable home
 Task scans exclude checkboxes inside note properties, comments and code fences, and show how much of the vault was examined. Pending speech reads are cancelled when you stop, disable speech or change the note or provider. The homepage title and logo have more prominence while retaining their narrow-pane layout.
 
 **Drop caps and exports:** append `{dropcap}` (or `{capitular}`) to a paragraph to enlarge its first letter, optionally combined with `{j}`, `{l}`, `{c}` or `{r}` (e.g. `Once upon a time... {j} {dropcap}`). Default prose justification can be disabled under **Text and heading alignment**. Pandoc HTML and EPUB exports include matching Basic CSS; other export formats preserve content and structural markers but may need custom templates for the same appearance.
+
+**16.1.1:** improved settings-save reliability, local-day workflows, shared task parsing and safer AI transport errors. [Release notes](docs/releases/16.1.1.md).
 
 **16.1.0:** browse all settings from one directory, filter enabled or disabled features, and quickly resume the last available note. Quick capture supports custom vault folders and background saving. Timeline events render inline Markdown and adapt side images to narrow cards. [Release notes](docs/releases/16.1.0.md).
 

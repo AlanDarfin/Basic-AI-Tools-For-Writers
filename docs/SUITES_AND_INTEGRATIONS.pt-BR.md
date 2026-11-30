@@ -1,6 +1,6 @@
 # Guia de recursos e integrações
 
-**Basic 16.1.0** · Obsidian 1.11.4+ · [English](SUITES_AND_INTEGRATIONS.en.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [README](README.pt-BR.md)
+**Basic** · Obsidian 1.11.4+ · [English](SUITES_AND_INTEGRATIONS.en.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [README](README.pt-BR.md)
 
 Use este guia para localizar uma configuração e entender o recurso. Os nomes acompanham a interface atual. Identificadores internos e sintaxes Markdown aceitas continuam compatíveis com cofres existentes; guias antigos de release podem usar nomes anteriores.
 
@@ -10,7 +10,7 @@ Abra **Configurações → Basic**. As nove categorias abaixo reúnem todas as s
 
 **Geral → Recursos** controla quais recursos aparecem nos painéis, menus e ações do Basic. As configurações continuam disponíveis enquanto o recurso está oculto, e os dados salvos são preservados. Uma página também pode ter um interruptor próprio de funcionamento. As opções de compatibilidade que afetam o carregamento indicam quando reiniciar. Configurações de plugins instalados separadamente são independentes.
 
-Favorite até 12 seções para acesso rápido. Em **Geral → Perfis de escrita**, salve os grupos de preferências de escrita disponíveis e desfaça a última aplicação. Os perfis não são backups completos do cofre nem exportações de credenciais.
+Use **Todas as seções** para abrir o índice por categoria. Na busca, use as setas, Enter e Escape. Em **Geral → Recursos**, filtre recursos ativos ou inativos e veja as contagens atualizadas. Favorite até 12 seções para acesso rápido. Em **Geral → Perfis de escrita**, salve os grupos de preferências de escrita disponíveis e desfaça a última aplicação. Os perfis não são backups completos do cofre nem exportações de credenciais.
 
 ## Diretório de configurações
 
@@ -131,6 +131,8 @@ Favorite até 12 seções para acesso rápido. Em **Geral → Perfis de escrita*
 
 A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia.
 
+**Continuar escrevendo** retoma a última nota Markdown disponível; **Início: reabrir nota recente** pula a nota atual. Favoritos e recentes acompanham mudanças de pasta.
+
 No computador, os widgets podem ser movidos e redimensionados pelos controles; dimensões e visibilidade podem ser específicas de um espaço de trabalho. No celular, use as ações disponíveis sem alças de redimensionamento do computador. Cartões de livros aceitam capa local, sinopse, série e metadados de progresso.
 
 Espaços de trabalho reúnem notas por pastas, etiquetas e propriedades, com apresentação e layouts próprios. Uma pasta pode virar a raiz visual do explorador, e notas podem ser ocultas naquele espaço sem mudar os demais. Essas escolhas não movem arquivos nem alteram permissões do sistema. Retorne ao escopo do cofre inteiro para explorar todo o conteúdo.
@@ -179,7 +181,7 @@ O painel de tarefas filtra Todas, Hoje, Atrasadas, Próximos sete dias e Sem pra
 
 O resumo mostra notas examinadas/total. **Busca incompleta** explica notas fora do limite configurado, falhas de leitura ou arquivos com mais de 250 tarefas válidas; apenas as primeiras 250 tarefas de cada arquivo são incluídas. **Opções de busca** abre **Tarefas e captura** para conferir o limite existente. Os limites não são aumentados automaticamente. Se uma atualização falhar, um aviso identifica os resultados anteriores mantidos.
 
-As ações separadas de captura de nota e brainstorm criam novas notas Markdown quando solicitadas. Entradas do calendário, importação/exportação local de iCalendar e feeds opcionais têm controles próprios. Atualizar feeds pode acessar automaticamente as URLs configuradas quando você ativa o recurso.
+As ações separadas de captura de nota e brainstorm criam novas notas Markdown quando solicitadas, nas pastas configuradas em **Tarefas e captura**. É possível salvar sem abrir a nota criada e usar Ctrl+Enter ou ⌘+Enter. Nos rascunhos temporários, o mesmo atalho salva uma cópia; salvar novamente o mesmo texto reaproveita a nota e descartar exige confirmação. Entradas do calendário, importação/exportação local de iCalendar e feeds opcionais têm controles próprios. Atualizar feeds pode acessar automaticamente as URLs configuradas quando você ativa o recurso.
 
 Os estudos usam cartões em notas marcadas com `#flashcards`, no formato `Pergunta::Resposta`, cartões reversíveis `A:::B` e lacunas aceitas. O agendamento oferece as opções implementadas de SM-2 e FSRS-4.5. Importação/exportação TSV permite trocar arquivos de texto compatíveis com Anki; não é uma conexão em tempo real com a coleção do Anki. Rotinas de estudo incluem criação sob demanda de notas de aulas/diário, lembretes e blocos de horário.
 
@@ -201,7 +203,7 @@ Consulte os [exemplos de blocos](BLOCKS.pt-BR.md) para sintaxe e exemplos comple
 | `media-gallery`, `folder-overview` | Mídias locais e listagens dinâmicas de pastas. |
 | `columns`, `progressbar`, `widgets`, `meta-field` | Layouts, progresso, widgets e controles de propriedades. |
 | `insta-toc`, `longform-nav` | Sumários e navegação de capítulos. |
-| `timeline`, `timeline-labeled` | Cronologias narrativas com os layouts e opções disponíveis. |
+| `timeline`, `timeline-labeled` | Cronologias narrativas com Markdown em linha, extensões Basic habilitadas e imagens responsivas nos eventos. Consulte as [notas da 16.1.0](releases/16.1.0.md) e o [PR #178](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/178). |
 | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` | Blocos de planejamento e revisão com edição verificada do texto de origem. |
 | `basic-suite-db` | Visualizações de bancos Markdown locais. |
 

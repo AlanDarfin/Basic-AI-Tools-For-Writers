@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 16.1.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 16.1.1 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -11,6 +11,8 @@ O Basic reúne escrita de capítulos, planejamento de histórias, edição, uma 
 A busca de tarefas exclui checkboxes dentro de propriedades, comentários e blocos de código e mostra quanto do cofre foi examinado. Leituras de voz pendentes são canceladas ao parar, desligar a leitura ou mudar a nota ou o provedor. O título e a logo da página inicial ganham destaque, preservando o layout de painéis estreitos.
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
+
+**16.1.1:** maior estabilidade no salvamento de configurações, datas locais, scanner de tarefas unificado e erros de IA mais seguros. [Notas da versão](releases/16.1.1.md).
 
 **16.1.0:** abra qualquer seção pelo índice das configurações, filtre recursos ativos ou inativos e retome a última nota disponível. A captura rápida aceita pastas do cofre e pode salvar em segundo plano. Eventos da Timeline renderizam Markdown em linha e adaptam imagens laterais a cartões estreitos. [Notas da versão](releases/16.1.0.md).
 

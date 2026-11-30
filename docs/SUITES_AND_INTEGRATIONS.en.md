@@ -1,6 +1,6 @@
 # Feature and integration guide
 
-**Basic 16.1.0** · Obsidian 1.11.4+ · [Português](SUITES_AND_INTEGRATIONS.pt-BR.md) · [First steps](GETTING_STARTED.en.md) · [README](../README.md)
+**Basic** · Obsidian 1.11.4+ · [Português](SUITES_AND_INTEGRATIONS.pt-BR.md) · [First steps](GETTING_STARTED.en.md) · [README](../README.md)
 
 Use this guide to locate a setting and understand what its feature does. The names match the current interface. Implementation IDs and supported Markdown syntax remain compatible with existing vaults; older release guides can use earlier labels.
 
@@ -10,7 +10,7 @@ Open **Settings → Basic**. The nine categories below contain all current setti
 
 **General → Features** controls which features appear in Basic's panes, menus and actions. Their settings remain available while hidden, and their saved data is retained. A page can also contain its own functional enable switch. Compatibility options that affect feature loading state when a restart is required. Settings in separately installed plugins are independent.
 
-Favorite up to 12 sections for quick access. Use **General → Writing profiles** to save supported groups of writing preferences and undo the last profile application. Profiles are not full vault backups or credential exports.
+Use **All sections** to open the category directory. Navigate search results with the arrow keys, Enter and Escape. In **General → Features**, filter enabled or disabled features and see updated counts. Favorite up to 12 sections for quick access. Use **General → Writing profiles** to save supported groups of writing preferences and undo the last profile application. Profiles are not full vault backups or credential exports.
 
 ## Settings directory
 
@@ -131,6 +131,8 @@ Favorite up to 12 sections for quick access. Use **General → Writing profiles*
 
 The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab.
 
+**Continue writing** resumes the last available Markdown note; **Home: reopen recent note** skips the current note. Favorites and recent notes follow folder moves.
+
 On desktop, widgets can be moved and resized using their controls; saved frames and visibility can be scoped to a workspace. Mobile uses the available widget actions without desktop resize handles. Book cards can use a local cover, synopsis, series and progress metadata.
 
 Workspaces collect notes using folders, tags and properties. They can keep their own presentation and layouts. A folder can become the explorer's visual root, and notes can be hidden in that workspace without changing another workspace. These presentation choices do not relocate files or change filesystem permissions. Return to the entire-vault scope when you want to browse everything.
@@ -179,7 +181,7 @@ The task dashboard filters All, Today, Overdue, Next seven days and No due date.
 
 The summary shows examined/total notes. **Incomplete search** explains notes outside the configured limit, read failures or files with more than 250 valid task lines; only the first 250 tasks per file are included. **Search options** opens **Tasks & capture** to review the existing limit. Limits are not increased automatically. If refresh fails, a warning identifies the retained earlier results.
 
-Separate quick-note capture and brainstorming actions create new Markdown notes when requested. Calendar entries, local iCalendar import/export and optional feeds have their own controls. Feed refresh can contact configured URLs automatically when you enable it.
+Separate quick-note capture and brainstorming actions create new Markdown notes in folders configured under **Tasks & capture**. Save without opening the created note, or press Ctrl+Enter or ⌘+Enter. In temporary drafts, the same shortcut saves a vault copy; saving unchanged text reuses the created note, and discarding requires confirmation. Calendar entries, local iCalendar import/export and optional feeds have their own controls. Feed refresh can contact configured URLs automatically when you enable it.
 
 Study tools use tagged Markdown cards such as `#flashcards` with `Question::Answer`, reversible `A:::B` cards and supported clozes. Scheduling offers the implemented SM-2 and FSRS-4.5 choices. TSV import/export supports interchange with Anki-compatible text files; it is not a live connection to an Anki collection. Study routines include user-triggered class/daily notes, reminders and timetable blocks.
 
@@ -201,7 +203,7 @@ Use the [block examples](BLOCKS.en.md) for syntax and complete examples. Common 
 | `media-gallery`, `folder-overview` | Local media and dynamic folder listings. |
 | `columns`, `progressbar`, `widgets`, `meta-field` | Layouts, progress, widgets and property controls. |
 | `insta-toc`, `longform-nav` | Tables of contents and chapter navigation. |
-| `timeline`, `timeline-labeled` | Narrative timelines with supported layouts and options. |
+| `timeline`, `timeline-labeled` | Narrative timelines with inline Markdown, enabled Basic extensions and responsive event images. See the [16.1.0 release notes](releases/16.1.0.md) and [PR #178](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/178). |
 | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` | Planning and editorial blocks with guarded source edits. |
 | `basic-suite-db` | Local Markdown database views. |
 

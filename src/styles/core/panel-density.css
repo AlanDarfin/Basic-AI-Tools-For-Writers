@@ -26,6 +26,10 @@ body .writer-companion-center{
 body .view-content> :is(.writer-project-root.writer-project-root,.writer-tools-v3.writer-tools-v3){
  padding:var(--basic-panel-inset) var(--basic-panel-inset) calc(2 * var(--basic-panel-inset));
 }
+/* The desktop status bar overlays the bottom of the workspace. */
+body:not(.is-mobile) .workspace-leaf-content .view-content.writer-v92-session{
+ padding-block-end:max(var(--safe-area-inset-bottom,0px),calc(var(--basic-panel-inset) + max(48px,var(--status-bar-height,0px))));
+}
 body .view-content>.dictionary-view-content.writer-tool-root{
  --writer-tools-control-size:var(--basic-panel-control-size);
  padding:var(--basic-panel-inset) var(--basic-panel-inset) 0;

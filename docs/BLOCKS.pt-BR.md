@@ -533,7 +533,7 @@ title: Exposição inaugural
 ~~~
 ~~~~
 
-No formato original `timeline`, escreva `end: 2010` na linha logo após a terceira linha com `+`.
+No formato original `timeline`, use `+ 1990 | 2010` na primeira linha do evento, seguida pelas linhas de título e descrição. A propriedade separada `end: 2010` após a terceira linha com `+` continua funcionando.
 
 ~~~~markdown
 ~~~timeline

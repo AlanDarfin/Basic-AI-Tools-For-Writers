@@ -375,3 +375,30 @@ test('Inline timeline rendering connects native Markdown and Basic extensions',(
  assert.match(source,/writerExtendedReading\(node,config\)/);
  assert.match(source,/writerExtendedFencedDivs\(area,config\)/);
 });
+
+test('Legacy inline pipe ranges share branch rendering and preserve literal dates',()=>{
+ const input=[
+  '+ 1990 | 2010','+ Expedition','+ **Details**',
+  '+ 2000','+ Point','+ Body',
+  '+ 2012-01|2012-06-15','+ Half year','+ Body',
+  '+ 2014 | 2013','+ Backward','+ Body',
+  '+ 2015 | 2015','+ Same','+ Body',
+  '+ 2017 | 2017-02-29','+ Invalid','+ Body',
+  '+ Old kingdom | New kingdom','+ Literal','+ Body',
+  '+ 2020 | 2021 | 2022','+ Multiple','+ Body',
+  '+ 2023 | 2024','+ Explicit','+ Body','end: 2025'
+ ].join('\n');
+ const parsed=api.writerV95TimelineParse(input);
+ assert.deepEqual(Array.from(parsed.events,e=>[e.date,e.end]),[
+  ['1990','2010'],['2000',undefined],['2012-01','2012-06-15'],
+  ['2014',undefined],['2015',undefined],['2017',undefined],
+  ['Old kingdom | New kingdom',undefined],['2020 | 2021 | 2022',undefined],['2023','2025']
+ ]);
+ assert.equal(parsed.events[0].content,'**Details**');
+ assert.deepEqual(branchRows(parsed).slice(0,3),[
+  ['1990',[],[1],[],[]],
+  ['2000',[['Point',0]],[],[1],[]],
+  ['2010',[['Expedition',1]],[],[],[1]]
+ ]);
+ assert.equal(api.writerV95TimelineParse(input,'writer-timeline').events[0].end,'2010');
+});

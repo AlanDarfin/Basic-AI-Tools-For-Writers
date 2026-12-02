@@ -668,3 +668,96 @@
  }
  .writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.is-junction::after{background:Canvas;}
 }
+
+/* Shared-date cards and independent line/card variants. */
+.writer-v95-timeline.is-branched .writer-v95-timeline-date-cards{
+ display:flex;align-items:flex-start;gap:12px;min-inline-size:0;max-inline-size:100%;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-date-cards.has-multiple{
+ overflow-x:auto;overscroll-behavior-inline:contain;padding:2px 6px 10px 0;
+ scroll-snap-type:x proximity;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-date-cards.has-multiple:focus-visible{
+ outline:2px solid var(--interactive-accent);outline-offset:-2px;
+}
+.writer-v95-timeline.is-branched.is-narrative-timeline .writer-v95-timeline-date-cards.has-multiple > .writer-v95-timeline-event{
+ flex:0 0 clamp(220px,76cqi,320px);inline-size:clamp(220px,76cqi,320px);
+ max-inline-size:none;margin:0;scroll-snap-align:start;
+}
+.writer-v95-timeline.is-branched.is-narrative-timeline .writer-v95-timeline-date-cards:not(.has-multiple) > .writer-v95-timeline-event{
+ flex:1 1 100%;margin:0;
+}
+.writer-v95-timeline.is-narrative-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-slot.is-date-slot{
+ display:flex;align-items:center;padding-block:0;min-block-size:calc(2 * var(--writer-v95-branch-middle));
+}
+.writer-v95-timeline.is-branched.is-narrative-timeline .writer-v95-timeline-branch-date{
+ display:inline-flex;align-items:center;max-inline-size:100%;width:fit-content;
+ border:1px solid var(--background-modifier-border);border-radius:5px;
+ background:var(--background-primary);color:var(--text-normal);
+ padding:3px 8px;font-size:.86em;font-weight:700;font-variant-numeric:tabular-nums;
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-date::before{
+ content:"";position:absolute;inset-inline-end:100%;inline-size:8px;block-size:1px;background:var(--text-muted);
+}
+.writer-v95-timeline.is-narrative-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-slot.is-card-slot{
+ --writer-v95-card-gutter:var(--writer-v95-branch-gutter);
+ padding-inline-start:var(--writer-v95-card-gutter);
+}
+.writer-v95-timeline.is-narrative-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-grid{
+ --writer-v95-branch-max-indent:0px;
+}
+.writer-v95-timeline.is-branched.is-line-2 .writer-v95-timeline-branch-grid{--writer-v95-branch-node:8px;}
+.writer-v95-timeline.is-branched.is-line-3 .writer-v95-timeline-branch-grid{--writer-v95-branch-node:11px;}
+.writer-v95-timeline.is-branched.is-line-4 .writer-v95-timeline-branch-grid{--writer-v95-branch-node:9px;}
+.writer-v95-timeline.is-branched.is-line-5 .writer-v95-timeline-branch-grid{--writer-v95-branch-node:10px;}
+.writer-v95-timeline.is-branched.is-line-3 .writer-v95-timeline-branch-rail:is(.is-junction,.is-terminal)::after{
+ background:currentColor;border:2px solid var(--background-primary);
+}
+.writer-v95-timeline.is-branched.is-line-4 .writer-v95-timeline-branch-rail:is(.is-junction,.is-terminal)::after{border-radius:1px;}
+.writer-v95-timeline.is-narrative-timeline.is-line-2 .writer-v95-timeline-event > .writer-v95-timeline-marker{
+ border-radius:50%;background:var(--background-primary);
+}
+.writer-v95-timeline.is-narrative-timeline.is-line-3 .writer-v95-timeline-event > .writer-v95-timeline-marker{
+ border-radius:50%;background:var(--writer-v95-event-accent,var(--writer-v95-accent));
+}
+.writer-v95-timeline.is-narrative-timeline.is-line-4 .writer-v95-timeline-event > .writer-v95-timeline-marker{
+ border-radius:1px;background:var(--background-primary);
+}
+.writer-v95-timeline.is-narrative-timeline.is-line-5 .writer-v95-timeline-event > .writer-v95-timeline-marker{
+ border-radius:1px;transform:rotate(45deg);
+}
+/* Themes control surface/typography; variants control framing/header. */
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic) .writer-v95-timeline-event-body{
+ padding:var(--writer-v95-card-inset);min-inline-size:0;
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic) .writer-v95-timeline-head{
+ display:block;min-inline-size:0;padding:var(--writer-v95-card-inset);margin:0 0 8px;
+ color:var(--text-normal);background:transparent;border:0;border-radius:0;
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic).is-body-2 .writer-v95-timeline-head{
+ border-bottom:1px solid var(--background-modifier-border);
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic).is-body-3 .writer-v95-timeline-head{
+ background:var(--background-secondary);
+ background:color-mix(in srgb,var(--writer-v95-event-accent,var(--writer-v95-accent)) 15%,var(--background-primary));
+ border-radius:var(--radius-s);border-inline-start:3px solid var(--writer-v95-event-accent,var(--writer-v95-accent));
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic).is-body-4 .writer-v95-timeline-event-body{
+ border-inline-start:5px solid var(--writer-v95-event-accent,var(--writer-v95-accent));
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic).is-body-4 .writer-v95-timeline-head{
+ padding:0 0 4px;margin-block-end:6px;
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic) .writer-v95-timeline-event-body > :is(.writer-v95-timeline-content,.writer-v95-timeline-group,.writer-v101-timeline-era,.writer-v101-timeline-after,.writer-v95-timeline-link){
+ margin-inline:0;max-inline-size:100%;
+}
+.writer-v95-timeline.is-narrative-timeline:not(.is-theme-classic) .writer-v95-timeline-head :is(.writer-v95-timeline-title,.writer-v95-timeline-date,.writer-v95-timeline-branch-icon){
+ color:var(--text-normal);white-space:pre-line;overflow-wrap:anywhere;word-break:normal;
+}
+.writer-v95-timeline.is-narrative-timeline .writer-v95-timeline-event-body .writer-v95-timeline-content{
+ color:var(--text-normal);line-height:1.55;word-break:normal;overflow-wrap:anywhere;
+}
+.writer-v95-timeline.is-narrative-timeline.is-spaced-lines .writer-v95-timeline-event-body .writer-v95-timeline-content{line-height:1.8;}
+.writer-v95-timeline.is-narrative-timeline.is-theme-poster .writer-v95-timeline-head .writer-v95-timeline-title{font-size:1.15em;font-weight:800;}
+.writer-v95-timeline.is-narrative-timeline.is-theme-editorial .writer-v95-timeline-head .writer-v95-timeline-title{font-size:1.15em;font-weight:700;}
+.writer-v95-timeline.is-narrative-timeline.is-theme-compact .writer-v95-timeline-event-body .writer-v95-timeline-content{line-height:1.45;}

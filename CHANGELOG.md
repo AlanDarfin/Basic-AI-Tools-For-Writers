@@ -1,5 +1,13 @@
 # Changelog — Basic
 
+## 16.1.2 — Correções da Timeline legada
+
+- Preservação de datas, títulos e subtítulos multilinha, incluindo conteúdo após quebras HTML.
+- Normalização de intervalos legados com `|`, `a`, `até` e `to`, mantendo os extremos cronológicos separados dos detalhes.
+- Renderização e busca dos detalhes em cartões ramificados; regressões para layouts, ordenações e variantes `line`/`body`.
+
+[Notas completas em português e inglês](docs/releases/16.1.2.md)
+
 ## 16.1.1 — Estabilidade, unificação interna e Timeline
 
 - Ramificações na Timeline com suporte a intervalos legados `+ 1990 | 2010`, além dos campos `start` e `end`.

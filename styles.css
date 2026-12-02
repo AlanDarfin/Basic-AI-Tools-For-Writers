@@ -10265,6 +10265,220 @@ body.is-mobile .writer-home-bookmark-filters>:is(input,select){min-height:44px}
  }
 }
 
+/* In the branch view, slots own the rails and the existing themes own the cards. */
+.writer-v95-timeline.is-narrative-timeline.is-branched > .writer-v95-timeline-items{
+ display:block;
+ container-type:inline-size;
+ overflow-x:auto;
+ overflow-y:hidden;
+ overscroll-behavior-x:contain;
+ scroll-snap-type:none;
+ scrollbar-gutter:auto;
+ padding:0 0 7px;
+}
+.writer-v95-timeline.is-branched > .writer-v95-timeline-items:focus-visible{
+ outline:var(--basic-ui-focus,2px solid var(--interactive-accent));
+ outline-offset:-2px;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-grid{
+ --writer-v95-lane-step:clamp(14px,2.5vw,23px);
+ --writer-v95-lane-step:clamp(14px,3cqi,23px);
+ --writer-v95-branch-gutter:calc((var(--writer-v95-lane-count) + 1) * var(--writer-v95-lane-step) + 8px);
+ --writer-v95-branch-max-indent:calc(min(var(--writer-v95-lane-count),2) * var(--writer-v95-lane-step));
+ --writer-v95-branch-middle:calc(var(--writer-v95-axis-gutter)/2);
+ --writer-v95-branch-inline-start:13px;
+ --writer-v95-branch-node:8px;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-step{display:contents;}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-slot{
+ position:relative;
+ min-inline-size:0;
+ isolation:isolate;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-date{
+ position:relative;
+ display:block;
+ margin:0;
+ color:var(--basic-ui-muted,var(--text-muted));
+ font-size:var(--font-ui-small,.9em);
+ font-weight:600;
+ line-height:1.35;
+ white-space:pre-line;
+ overflow-wrap:anywhere;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-title{
+ display:flex;align-items:baseline;gap:6px;min-width:0;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-title > .writer-v95-timeline-title{
+ margin-block-end:0;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-icon{
+ display:inline-flex;flex:0 0 1em;align-self:center;
+ color:var(--writer-v95-event-accent,var(--writer-v95-accent));
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-icon svg{width:1em;height:1em;}
+.writer-v95-timeline.is-branched:is(.is-theme-poster,.is-body-3) .writer-v95-timeline-branch-icon{
+ color:inherit;
+}
+.writer-v95-timeline.is-branched.is-theme-compact .writer-v95-timeline-head{
+ grid-template-columns:minmax(0,1fr);
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-event,
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-event{
+ display:block;
+ width:100%;max-width:100%;min-width:0;
+ padding:0;flex:none;
+ scroll-snap-align:none;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-event::before{display:none;}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail,
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-link{
+ position:absolute;
+ color:var(--writer-v95-branch-accent,var(--writer-v95-accent));
+ pointer-events:none;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail{
+ --writer-v95-before:none;
+ --writer-v95-after:none;
+ --writer-v95-track:linear-gradient(currentColor,currentColor);
+ background:var(--writer-v95-before),var(--writer-v95-after);
+ background-repeat:no-repeat;
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.has-before{
+ --writer-v95-before:var(--writer-v95-track);
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.has-after{
+ --writer-v95-after:var(--writer-v95-track);
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.is-main,
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-link.is-main-link{
+ color:var(--basic-ui-muted,var(--text-muted));
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail:is(.is-junction,.is-terminal)::after{
+ content:"";
+ position:absolute;
+ z-index:1;
+ inline-size:var(--writer-v95-branch-node);
+ block-size:var(--writer-v95-branch-node);
+ border-radius:50%;
+ border:1px solid currentColor;
+ background:var(--basic-ui-bg,var(--background-primary));
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.is-terminal::after{background:currentColor;}
+.writer-v95-timeline.is-branched.is-line-5 .writer-v95-timeline-branch-rail::after{
+ border-radius:1px;transform:rotate(45deg);
+}
+.writer-v95-timeline.is-branched .writer-v95-timeline-branch-link{background:currentColor;}
+
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-grid{
+ min-inline-size:calc(var(--writer-v95-branch-gutter) + var(--writer-v95-branch-max-indent) + 156px);
+ padding-inline-end:7px;
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-slot{
+ padding-inline-start:var(--writer-v95-branch-gutter);
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-slot.is-date-slot{
+ min-block-size:calc(2 * var(--writer-v95-branch-middle));
+ padding-block:7px;
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-slot.is-card-slot{
+ --writer-v95-card-gutter:calc(var(--writer-v95-branch-gutter) + min(var(--writer-v95-lane),2) * var(--writer-v95-lane-step));
+ padding-inline-start:var(--writer-v95-card-gutter);
+ min-block-size:calc(var(--writer-v95-branch-middle) + 4px);
+ padding-block-end:var(--writer-v95-event-gap);
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-rail{
+ inset-block:0;
+ inset-inline-start:calc((var(--writer-v95-lane) + .5) * var(--writer-v95-lane-step) - var(--writer-v95-rail-size)/2);
+ inline-size:var(--writer-v95-rail-size);
+ background-position:top,bottom;
+ background-size:100% var(--writer-v95-branch-middle),100% calc(100% - var(--writer-v95-branch-middle));
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-rail::after{
+ inset-block-start:calc(var(--writer-v95-branch-middle) - var(--writer-v95-branch-node)/2);
+ inset-inline-start:calc((var(--writer-v95-rail-size) - var(--writer-v95-branch-node))/2);
+}
+.writer-v95-timeline.is-branched.is-line-4.is-layout-vertical .writer-v95-timeline-branch-rail{
+ --writer-v95-track:repeating-linear-gradient(currentColor 0 6px,transparent 6px 9px);
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .writer-v95-timeline-branch-link{
+ --writer-v95-branch-from:calc((var(--writer-v95-from-lane,0) + .5) * var(--writer-v95-lane-step));
+ --writer-v95-branch-to:calc((var(--writer-v95-to-lane,var(--writer-v95-lane-count)) + .5) * var(--writer-v95-lane-step));
+ inset-inline-start:min(var(--writer-v95-branch-from),var(--writer-v95-branch-to));
+ inline-size:calc(max(var(--writer-v95-branch-from),var(--writer-v95-branch-to)) - min(var(--writer-v95-branch-from),var(--writer-v95-branch-to)));
+ inset-block-start:calc(var(--writer-v95-branch-middle) - var(--writer-v95-rail-size)/2);
+ block-size:var(--writer-v95-rail-size);
+}
+.writer-v95-timeline.is-branched.is-layout-vertical .is-card-slot > .writer-v95-timeline-branch-link{
+ --writer-v95-branch-to:var(--writer-v95-card-gutter);
+}
+
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-grid{
+ --writer-v95-branch-column:clamp(190px,75vw,310px);
+ --writer-v95-branch-column:clamp(190px,82cqi,310px);
+ display:grid;
+ grid-template-columns:repeat(var(--writer-v95-step-count),var(--writer-v95-branch-column));
+ grid-template-rows:repeat(calc(var(--writer-v95-lane-count) + 1),max-content);
+ inline-size:max-content;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-slot{
+ grid-column:var(--writer-v95-step);
+ grid-row:calc(var(--writer-v95-lane) + 1);
+ min-block-size:calc(2 * var(--writer-v95-branch-middle));
+ padding:calc(var(--writer-v95-branch-middle) + 9px) 10px var(--writer-v95-event-gap) 0;
+ padding-inline-start:calc(var(--writer-v95-branch-inline-start) + 8px);
+ padding-inline-end:10px;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-date{margin-block-end:6px;}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-event + .writer-v95-timeline-event{
+ margin-block-start:8px;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-rail{
+ inset-inline:0;
+ inset-block-start:calc(var(--writer-v95-branch-middle) - var(--writer-v95-rail-size)/2);
+ block-size:var(--writer-v95-rail-size);
+ background-position:left,right;
+ background-size:var(--writer-v95-branch-inline-start) 100%,calc(100% - var(--writer-v95-branch-inline-start)) 100%;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-rail:dir(rtl){
+ background-position:right,left;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-rail::after{
+ inset-inline-start:calc(var(--writer-v95-branch-inline-start) - var(--writer-v95-branch-node)/2);
+ inset-block-start:calc((var(--writer-v95-rail-size) - var(--writer-v95-branch-node))/2);
+}
+.writer-v95-timeline.is-branched.is-line-4.is-layout-horizontal .writer-v95-timeline-branch-rail{
+ --writer-v95-track:repeating-linear-gradient(to right,currentColor 0 6px,transparent 6px 9px);
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-link{
+ inset-inline-start:calc(var(--writer-v95-branch-inline-start) - var(--writer-v95-rail-size)/2);
+ inline-size:var(--writer-v95-rail-size);
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-link.is-bridge-out{
+ inset-block:var(--writer-v95-branch-middle) 0;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-link.is-bridge-through{
+ inset-block:0;
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-link.is-crossing{
+ --writer-v95-crossing-start:calc(var(--writer-v95-branch-middle) - var(--writer-v95-branch-node)/2 - 2px);
+ --writer-v95-crossing-end:calc(var(--writer-v95-branch-middle) + var(--writer-v95-branch-node)/2 + 2px);
+ background:linear-gradient(to bottom,currentColor 0 var(--writer-v95-crossing-start),
+  transparent var(--writer-v95-crossing-start) var(--writer-v95-crossing-end),currentColor var(--writer-v95-crossing-end));
+}
+.writer-v95-timeline.is-branched.is-layout-horizontal .writer-v95-timeline-branch-link.is-bridge-in{
+ inset-block:0 calc(100% - var(--writer-v95-branch-middle));
+}
+@media(forced-colors:active){
+ .writer-v95-timeline.is-branched :is(.writer-v95-timeline-branch-rail,.writer-v95-timeline-branch-link),
+ .writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.is-main,
+ .writer-v95-timeline.is-branched .writer-v95-timeline-branch-link.is-main-link{
+  forced-color-adjust:none;
+  color:CanvasText;
+ }
+ .writer-v95-timeline.is-branched .writer-v95-timeline-branch-rail.is-junction::after{background:Canvas;}
+}
+
 /* Basic v13 — foundation overrides, one shared visual language.
  * Loaded AFTER historical CSS. Scope every rule to Basic-owned UI.
  * Theme variables remain the authority for light/dark and custom themes.

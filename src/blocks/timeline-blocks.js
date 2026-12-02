@@ -7,6 +7,7 @@ const WRITER_V95_TIMELINE_OPTIONS={
  line:3,body:2,accent:'',maxEvents:80,pageSize:30,spacedLines:false,hideTitles:false,imageLayout:'inline'
 };
 const WRITER_V95_TIMELINE_IMAGE_LAYOUTS=['inline','gradient','full','left','right','top','bottom'];
+const WRITER_V95_TIMELINE_ENDPOINT=/^\d{4}(?:-\d\d(?:-\d\d)?)?$/;
 function writerV95TimelineImageLayout(value,fallback=''){
  const mode=String(value||'').trim().toLowerCase();
  return WRITER_V95_TIMELINE_IMAGE_LAYOUTS.includes(mode)?mode:fallback;
@@ -83,6 +84,8 @@ function writerV95TimelineCleanEvent(raw){
   after:String(e.after||e.depends||'').trim().slice(0,120),
   era:String(e.era||'').trim().slice(0,80)
  };
+ const end=String(e.end||'').trim();
+ if(writerV95TimelineRange(result.date,end))result.end=end;
  return result.date||result.title||result.content||result.image?result:null;
 }
 function writerV95TimelineLegacy(lines){
@@ -91,15 +94,16 @@ function writerV95TimelineLegacy(lines){
   if(parts.length!==3)return;
   const item={date:parts[0],title:parts[1]};
   const body=[parts[2],...extra],remaining=[];let codeFence='';
-  for(const row of body){
+  for(const [index,row] of body.entries()){
    const previousFence=codeFence;
    codeFence=writerV95TimelineFence(row,codeFence);
    if(previousFence||codeFence){
     remaining.push(row);
     continue;
    }
-   const m=/^(image|image-layout|image-alt|icon|color|group|track|link|id|after|era):\s*(.+)\s*$/i.exec(row);
-   if(m){item[m[1].toLowerCase()]=m[2].trim();continue;}
+   const m=/^(end|image|image-layout|image-alt|icon|color|group|track|link|id|after|era):\s*(.+)\s*$/i.exec(row);
+   const field=m?.[1].toLowerCase(),value=m?.[2].trim();
+   if(field&&(field!=='end'||(index>0&&WRITER_V95_TIMELINE_ENDPOINT.test(value)))){item[field]=value;continue;}
    remaining.push(row);
   }
   item.content=remaining.join('\n');
@@ -131,7 +135,7 @@ function writerV95TimelineLegacy(lines){
 function writerV95TimelineLabeled(lines){
  const events=[];let current=null,content=false,fence='';
  const push=()=>{const clean=writerV95TimelineCleanEvent(current);if(clean)events.push(clean);current=null;content=false;fence='';};
- const keys={date:'date',time:'date',when:'date',title:'title',content:'content',description:'content',
+ const keys={date:'date',start:'date',time:'date',when:'date',end:'end',title:'title',content:'content',description:'content',
   image:'image',photo:'image','image-layout':'image-layout','image-alt':'image-alt',icon:'icon',color:'color',group:'group',track:'group',link:'link',id:'id',after:'after',depends:'after',era:'era'};
  for(let index=0;index<lines.length;index++){
   const line=lines[index];
@@ -146,13 +150,18 @@ function writerV95TimelineLabeled(lines){
   if(/^\s*---\s*$/.test(line)){
    let next=index+1;
    while(next<lines.length&&!lines[next].trim())next++;
-   if(!content||(/^---/.test(line)&&/^(?:date|time|when):/i.test(lines[next]||''))){
+   const nextLine=lines[next]||'';
+   const nextStart=/^start:\s*(.*?)\s*$/i.exec(nextLine);
+   if(!content||(/^---/.test(line)&&(/^(?:date|time|when):/i.test(nextLine)||
+    (nextStart&&WRITER_V95_TIMELINE_ENDPOINT.test(nextStart[1]))))){
     if(current)push();
     continue;
    }
   }
   const m=/^([a-z][a-z-]*):\s*(.*)$/i.exec(line);
-  const key=m?keys[m[1].toLowerCase()]:null;
+  const field=m?.[1].toLowerCase();
+  const isProse=content&&(field==='start'||field==='end')&&!WRITER_V95_TIMELINE_ENDPOINT.test(m[2].trim());
+  const key=field&&!isProse?keys[field]:null;
   if(key){
    if(key==='date'&&current&&(current.date||current.title||current.content))push();
    if(!current)current={};
@@ -185,6 +194,12 @@ function writerV95TimelineSortKey(date){
  // The Unix epoch is 719162 days after 0001-01-01.
  return 365*previousYear+leapDays-719162;
 }
+function writerV95TimelineRange(date,endDate){
+ if(!WRITER_V95_TIMELINE_ENDPOINT.test(date)||!WRITER_V95_TIMELINE_ENDPOINT.test(endDate))return null;
+ const start=writerV95TimelineSortKey(date);
+ const end=writerV95TimelineSortKey(endDate);
+ return start!==null&&end!==null&&end>start?{start,end}:null;
+}
 function writerV95TimelineParse(source,format='timeline'){
  const raw=String(source||'');
  if(raw.length>64000)return null;
@@ -209,7 +224,7 @@ function writerV95TimelineParse(source,format='timeline'){
   break;
  }
  const body=lines.slice(begin);
- const labeled=format==='timeline-labeled'||/^\s*(?:date|time|when):/i.test(body.find(x=>x.trim())||'');
+ const labeled=format==='timeline-labeled'||/^\s*(?:date|start|time|when):/i.test(body.find(x=>x.trim())||'');
  let events=labeled?writerV95TimelineLabeled(body):writerV95TimelineLegacy(body);
  if(cfg.sort==='dependencies')events=writerV101TimelineDependencies(events);
  else if(cfg.sort!=='source'){
@@ -234,6 +249,86 @@ function writerV101TimelineDependencies(events){
  };
  events.forEach((_,i)=>visit(i));
  return output;
+}
+function writerV95TimelineBranchLayout(events,sort='source'){
+ const entries=events.map(event=>({event,range:writerV95TimelineRange(event.date,event.end)}));
+ const ranges=entries.flatMap(entry=>entry.range?[entry.range]:[]).sort((a,b)=>a.start-b.start);
+ const laneEnds=[],groups=[];
+ for(const range of ranges){
+  const available=laneEnds.findIndex(end=>end<range.start);
+  const index=available<0?laneEnds.length:available;
+  range.lane=index+1;
+  laneEnds[index]=range.end;
+  // Overlapping ranges share one group of consecutive date rows.
+  const group=groups[groups.length-1];
+  if(group&&group.end>=range.start)group.end=Math.max(group.end,range.end);
+  else groups.push({start:range.start,end:range.end,rows:[]});
+ }
+ const descending=sort==='desc';
+ const chronological=sort==='asc'||descending;
+ const rows=[],rowsByDate=new Map();
+ function rowAt(date,key){
+  const group=key===null?null:groups.find(item=>item.start<=key&&key<=item.end);
+  const sharedDate=key!==null&&(chronological||group);
+  if(sharedDate&&rowsByDate.has(key))return rowsByDate.get(key);
+  const row={date,key,group,events:[],starts:[],ends:[]};
+  rows.push(row);
+  if(sharedDate)rowsByDate.set(key,row);
+  if(group)group.rows.push(row);
+  return row;
+ }
+ for(const {event,range} of entries){
+  if(!range){
+   rowAt(event.date,writerV95TimelineSortKey(event.date)).events.push({event,lane:0});
+   continue;
+  }
+  rowAt(event.date,range.start).starts.push(range.lane);
+  const terminal=rowAt(event.end,range.end);
+  terminal.ends.push(range.lane);
+  terminal.events.push({event,lane:range.lane});
+ }
+ let ordered;
+ if(chronological){
+  const dates=rows.filter(row=>row.key!==null).sort((a,b)=>descending?b.key-a.key:a.key-b.key);
+  let position=0;
+  ordered=rows.map(row=>row.key===null?row:dates[position++]);
+ }else{
+  const emitted=new Set();
+  ordered=[];
+  for(const row of rows){
+   if(!row.group)ordered.push(row);
+   else if(!emitted.has(row.group)){
+    emitted.add(row.group);
+    ordered.push(...row.group.rows.sort((a,b)=>a.key-b.key));
+   }
+  }
+ }
+ const active=new Set();
+ const laneOrder=(a,b)=>a-b;
+ return ordered.map(({date,events,starts,ends})=>{
+  const entering=descending?ends:starts;
+  const leaving=descending?starts:ends;
+  for(const lane of leaving)active.delete(lane);
+  const row={date,events:events.sort((a,b)=>a.lane-b.lane),starts:starts.sort(laneOrder),active:[...active].sort(laneOrder),ends:ends.sort(laneOrder)};
+  for(const lane of entering)active.add(lane);
+  return row;
+ });
+}
+function writerV95TimelineBranchPages(events,sort,pageSize){
+ const pages=[];
+ let page=[];
+ for(const row of writerV95TimelineBranchLayout(events,sort)){
+  const cards=row.events.map(({event})=>event);
+  if(!cards.length)continue;
+  // Keep the terminal card next to the other events on its date when they fit on a page.
+  if(page.length&&page.length+cards.length>pageSize){pages.push(page);page=[];}
+  for(const event of cards){
+   if(page.length===pageSize){pages.push(page);page=[];}
+   page.push(event);
+  }
+ }
+ if(page.length)pages.push(page);
+ return pages;
 }
 function writerV95TimelineLink(plugin,ctx,raw){
  const text=String(raw||'').trim().replace(/^!?\[\[/,'').replace(/\]\]$/,'').split('|')[0].split('#')[0];
@@ -262,6 +357,78 @@ function writerV95TimelineInline(plugin,ctx,parent,tag,cls,value,prefix=''){
   }
  })();
  return node;
+}
+function writerV95TimelineRenderBranches(list,rows,layout,descending,renderDate,renderEvent){
+ const grid=list.createDiv({cls:'writer-v95-timeline-branch-grid'});
+ const maxLane=Math.max(0,...rows.flatMap(row=>row.starts));
+ grid.style.setProperty('--writer-v95-lane-count',String(maxLane));
+ grid.style.setProperty('--writer-v95-step-count',String(rows.length));
+ const slot=(step,kind,lane)=>{
+  const element=step.createDiv({cls:'writer-v95-timeline-branch-slot '+kind,attr:{'data-lane':String(lane)}});
+  element.style.setProperty('--writer-v95-lane',String(lane));
+  return element;
+ };
+ const rail=(element,lane,before,after,...kinds)=>{
+  const segment=element.createSpan({cls:'writer-v95-timeline-branch-rail',attr:{'aria-hidden':'true'}});
+  segment.style.setProperty('--writer-v95-lane',String(lane));
+  if(before)segment.classList.add('has-before');
+  if(after)segment.classList.add('has-after');
+  segment.classList.add(...kinds.filter(Boolean));
+ };
+ const bridge=(element,kind='',from=0,to=null)=>{
+  const link=element.createSpan({cls:'writer-v95-timeline-branch-link'+(kind?' '+kind:''),attr:{'aria-hidden':'true'}});
+  link.style.setProperty('--writer-v95-from-lane',String(from));
+  if(to!==null)link.style.setProperty('--writer-v95-to-lane',String(to));
+ };
+ rows.forEach((row,index)=>{
+  const step=grid.createDiv({cls:'writer-v95-timeline-branch-step',attr:{role:'listitem','data-date':row.date}});
+  step.style.setProperty('--writer-v95-step',String(index+1));
+  const hasPrevious=index>0,hasNext=index<rows.length-1;
+  const before=new Set([...row.active,...(descending?row.starts:row.ends)]);
+  const after=new Set([...row.active,...(descending?row.ends:row.starts)]);
+  const starts=new Set(row.starts),ends=new Set(row.ends);
+  const furthest=Math.max(0,...row.starts);
+  if(layout==='horizontal'){
+   const main=slot(step,'is-date-slot',0);
+   rail(main,0,hasPrevious,hasNext,'is-main','is-junction');
+   if(furthest)bridge(main,'is-bridge-out');
+   renderDate(main,row.date);
+   for(const {event,lane} of row.events)if(lane===0)renderEvent(main,event,true);
+   for(let lane=1;lane<=maxLane;lane++){
+    const hasRail=before.has(lane)||after.has(lane);
+    if(!hasRail&&lane>furthest)continue;
+    const target=slot(step,ends.has(lane)?'is-card-slot':'',lane);
+    if(lane===furthest)bridge(target,'is-bridge-in');
+    else if(lane<furthest)bridge(target,hasRail&&!starts.has(lane)?'is-bridge-through is-crossing':'is-bridge-through');
+    if(hasRail)rail(target,lane,before.has(lane),after.has(lane),
+     starts.has(lane)?'is-junction':ends.has(lane)?'is-terminal':'');
+    for(const entry of row.events)if(entry.lane===lane)renderEvent(target,entry.event,true);
+   }
+   return;
+  }
+  const heading=slot(step,'is-date-slot',0);
+  rail(heading,0,hasPrevious,hasNext||row.events.length>0,'is-main','is-junction');
+  if(furthest)bridge(heading,'',0,furthest);
+  // The terminal dot belongs to the card, which can follow another event on the same date.
+  const live=new Set(descending?after:[...after,...ends]);
+  if(descending)for(const lane of ends)live.delete(lane);
+  for(const lane of new Set([...before,...live]))
+   rail(heading,lane,before.has(lane),live.has(lane),starts.has(lane)?'is-junction':'');
+  renderDate(heading,row.date);
+  row.events.forEach(({event,lane},cardIndex)=>{
+   const target=slot(step,'is-card-slot',lane);
+   const terminal=lane>0;
+   rail(target,0,true,hasNext||cardIndex<row.events.length-1,'is-main',lane===0?'is-terminal':'');
+   if(terminal&&descending)live.add(lane);
+   for(const track of live){
+    const endpoint=terminal&&track===lane;
+    rail(target,track,!endpoint||!descending,!endpoint||descending,endpoint?'is-terminal':'');
+   }
+   if(terminal&&!descending)live.delete(lane);
+   bridge(target,lane===0?'is-main-link':'',lane);
+   renderEvent(target,event,true);
+  });
+ });
 }
 function writerV95TimelineRender(plugin,source,element,ctx,format){
  const parsed=writerV95TimelineParse(source,format);
@@ -299,7 +466,8 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
    const horizontal=layout==='horizontal';
    root.classList.toggle('is-layout-horizontal',horizontal);
    root.classList.toggle('is-layout-vertical',!horizontal);
-   if(horizontal)list.setAttribute('tabindex','0');
+   if(root.classList.contains('is-branched'))draw();
+   else if(horizontal)list.setAttribute('tabindex','0');
    else list.removeAttribute('tabindex');
    setOrientation();
   });
@@ -354,20 +522,13 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
   });
  }
  const pager=root.createDiv({cls:'writer-v101-timeline-pager'});
- function draw(){
-  list.empty();pager.empty();
-  list.scrollLeft=0;
-  const filtered=parsed.events.filter(e=>(!group||e.group===group)&&
-   (!query||(e.date+' '+e.title+' '+e.content+' '+e.group).toLocaleLowerCase().includes(query)));
-  if(!filtered.length){list.createEl('p',{cls:'writer-v95-empty',text:writerUi('Nenhum evento encontrado.','No matching events.')});return;}
-  const maxPage=Math.max(0,Math.ceil(filtered.length/cfg.pageSize)-1);
-  page=Math.min(page,maxPage);
-  for(const event of filtered.slice(page*cfg.pageSize,page*cfg.pageSize+cfg.pageSize)){
-   const card=list.createDiv({cls:'writer-v95-timeline-event',attr:{role:'listitem'}});
+ function renderEvent(parent,event,branched=false){
+   const card=parent.createDiv({cls:'writer-v95-timeline-event',attr:branched?undefined:{role:'listitem'}});
    if(event.color)card.style.setProperty('--writer-v95-event-accent',event.color);
-   const marker=card.createDiv({cls:'writer-v95-timeline-marker',attr:{'aria-hidden':'true'}});
-   if(event.icon&&/^[a-z0-9-]{1,45}$/i.test(event.icon)){
-    try{if(require('obsidian').getIcon?.(event.icon))require('obsidian').setIcon(marker,event.icon);}catch(_){}
+   const icon=event.icon&&/^[a-z0-9-]{1,45}$/i.test(event.icon)&&require('obsidian').getIcon?.(event.icon);
+   if(!branched){
+    const marker=card.createDiv({cls:'writer-v95-timeline-marker',attr:{'aria-hidden':'true'}});
+    if(icon)require('obsidian').setIcon(marker,event.icon);
    }
    const info=card.createDiv({cls:'writer-v95-timeline-event-body'});
    const image=event.image&&writerV8ImagePath(plugin.app,event.image,ctx.sourcePath);
@@ -382,8 +543,17 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
     if(imageLayout==='top'||imageLayout==='gradient')addImage();
    }
    const head=info.createDiv({cls:'writer-v95-timeline-head'});
-   if(event.date)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.date);
-   if(event.title)writerV95TimelineInline(plugin,ctx,head,'strong','writer-v95-timeline-title',event.title);
+   if(event.end&&branched){
+    const range=head.createSpan({cls:'writer-v95-timeline-date',text:event.date+' → '+event.end});
+    range.setAttribute('aria-label',writerUi('De ','From ')+event.date+writerUi(' até ',' to ')+event.end);
+   }else if(event.date&&!branched)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.date);
+   let titleHost=head;
+   if(branched&&icon){
+    titleHost=head.createDiv({cls:'writer-v95-timeline-branch-title'});
+    const marker=titleHost.createSpan({cls:'writer-v95-timeline-branch-icon',attr:{'aria-hidden':'true'}});
+    require('obsidian').setIcon(marker,event.icon);
+   }
+   if(event.title)writerV95TimelineInline(plugin,ctx,titleHost,'strong','writer-v95-timeline-title',event.title);
    if(event.group)writerV95TimelineInline(plugin,ctx,info,'span','writer-v95-timeline-group',event.group);
    if(event.era)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-era',event.era);
    if(event.after)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-after',event.after,writerUi('Depois de: ','After: '));
@@ -402,7 +572,29 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
    if(image&&imageLayout==='bottom')addImage();
    if(file)info.createEl('button',{cls:'writer-v95-timeline-link',text:writerUi('Abrir nota','Open note'),attr:{type:'button'}})
     .addEventListener('click',()=>void plugin.app.workspace.getLeaf('tab').openFile(file));
-  }
+ }
+ function draw(){
+  list.empty();pager.empty();
+  list.scrollLeft=0;
+  const filtered=parsed.events.filter(e=>(!group||e.group===group)&&
+   (!query||[e.date,e.end,e.title,e.content,e.group].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)));
+  const pages=filtered.length>cfg.pageSize&&filtered.some(event=>event.end)?
+   writerV95TimelineBranchPages(filtered,cfg.sort,cfg.pageSize):null;
+  const maxPage=Math.max(0,(pages?.length??Math.ceil(filtered.length/cfg.pageSize))-1);
+  page=Math.min(page,maxPage);
+  const events=pages?pages[page]:filtered.slice(page*cfg.pageSize,page*cfg.pageSize+cfg.pageSize);
+  const branched=events.some(event=>event.end);
+  if(branched)root.classList.add('is-branched');
+  else if(root.classList.contains('is-branched'))root.classList.remove('is-branched');
+  if(branched||layout==='horizontal')list.setAttribute?.('tabindex','0');
+  else list.removeAttribute?.('tabindex');
+  if(!events.length){list.createEl('p',{cls:'writer-v95-empty',text:writerUi('Nenhum evento encontrado.','No matching events.')});return;}
+  if(branched){
+   const rows=writerV95TimelineBranchLayout(events,cfg.sort);
+   const renderDate=(parent,date)=>writerV95TimelineInline(plugin,ctx,parent,'span','writer-v95-timeline-branch-date',
+    date||writerUi('Sem data','No date'));
+   writerV95TimelineRenderBranches(list,rows,layout,cfg.sort==='desc',renderDate,renderEvent);
+  }else for(const event of events)renderEvent(list,event);
   if(maxPage>0){
    const previous=pager.createEl('button',{text:writerUi('Anterior','Previous'),attr:{type:'button'}});previous.disabled=page===0;
    previous.addEventListener('click',()=>{page--;draw();});

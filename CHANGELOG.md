@@ -1,5 +1,15 @@
 # Changelog — Basic
 
+## 16.1.1 — Estabilidade, unificação interna e Timeline
+
+- Ramificações na Timeline com suporte a intervalos legados `+ 1990 | 2010`, além dos campos `start` e `end`.
+
+- Tratamento de falhas no salvamento de configurações e proteção de credenciais em erros de IA.
+- Navegação por teclado unificada, datas locais e calendário com BOM; scanner único de tarefas.
+- Auditoria CSS otimizada, cinco arquivos de regressão integrados e guias bilíngues atualizados.
+
+[Notas completas em português e inglês](docs/releases/16.1.1.md)
+
 ## 16.1.0 — Configurações e atalhos de escrita
 
 - Índice das configurações por categoria e busca navegável pelo teclado.

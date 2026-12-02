@@ -501,11 +501,50 @@ Mais um momento na mesma linha do tempo.
 ~~~
 ~~~~
 
-Opções: `layout` (`vertical` ou `horizontal`), `theme` (`classic`, `cards`, `minimal`, `compact`, `editorial`, `poster`, `glass`, `terminal`), `density` (`normal`, `compact`, `comfortable`), `sort` (`source`, `asc`, `desc`), `controls` (`true` ou `false`), `color` (hexadecimal de seis dígitos), `line` (2–5), `body` (2–4). Cada evento pode usar `date`, `title`, `content`, `group`, `image`, `color`, `icon`, `link`. Fotos e notas de destino precisam existir **dentro do cofre**. A barra oferece busca, filtro de trilhas, mudança de orientação e rolagem horizontal. A timeline do projeto Longform continua independente.
+Opções: `layout` (`vertical` ou `horizontal`), `theme` (`classic`, `cards`, `minimal`, `compact`, `editorial`, `poster`, `glass`, `terminal`), `density` (`normal`, `compact`, `comfortable`), `sort` (`source`, `asc`, `desc`, `dependencies`), `controls` (`true` ou `false`), `color` (hexadecimal de seis dígitos), `line` (2–5), `body` (2–4). Cada evento pode usar `date`, `end`, `title`, `content`, `group`, `image`, `color`, `icon`, `link`. Fotos e notas de destino precisam existir **dentro do cofre**. A barra oferece busca, filtro de trilhas, mudança de orientação e rolagem horizontal. A timeline do projeto Longform continua independente.
 
 Estilos originais de linha: `line: 2` usa um anel vazado, `line: 3` um ponto sólido, `line: 4` linha tracejada com marcador circular, e `line: 5` um losango. Cartões: `body: 2` é um painel, `body: 3` uma bandeira colorida e `body: 4` uma faixa lateral. São compatíveis `spaced-lines`, `hide-titles` e todas as 11 cores `active-color-*`. Use o seletor da timeline para testar os estilos; altere o bloco Markdown para salvar a escolha. Minimal é texto sem cartões e com mais respiro; Compact é uma lista densa com data e título lado a lado.
 
-Descrições aceitam código delimitado ou indentado. Para separar eventos no formato com rótulos, coloque `---` antes do próximo campo `date`, `time` ou `when`. Uma divisória seguida de mais texto fica na descrição. Para rolar uma timeline horizontal pelo teclado, coloque o foco nela e use as setas.
+Descrições aceitam código delimitado ou indentado. Para separar eventos no formato com rótulos, coloque `---` antes do próximo campo `date`, `start`, `time` ou `when`. Uma divisória seguida de mais texto fica na descrição. Para rolar uma timeline horizontal pelo teclado, coloque o foco nela e use as setas.
+
+### Eventos com início e fim
+
+Em `timeline-labeled`, adicione `end` a um evento com a data de início em `date` ou `start`. A ramificação parte da data inicial no eixo principal e segue em uma linha paralela. O cartão do evento aparece no fim da ramificação, enquanto eventos de uma só data ficam no eixo principal. Intervalos sobrepostos ocupam faixas distintas. As duas datas aceitam `AAAA`, `AAAA-MM` ou `AAAA-MM-DD`. A data final precisa ser posterior à inicial. Se o intervalo for inválido, o Basic exibe o evento na data inicial.
+
+~~~~markdown
+~~~timeline-labeled
+date: 1990
+title: O arquivo fecha para obras
+
+---
+start: 1990
+end: 2010
+title: Restauração do arquivo concluída
+content:
+O arquivo reabre depois de vinte anos de restauração.
+
+---
+date: 2000
+title: Um novo acervo chega ao arquivo
+
+---
+date: 2010
+title: Exposição inaugural
+~~~
+~~~~
+
+No formato original `timeline`, use `+ 1990 | 2010` na primeira linha do evento, seguida pelas linhas de título e descrição. A propriedade separada `end: 2010` após a terceira linha com `+` continua funcionando.
+
+~~~~markdown
+~~~timeline
++ 1990
++ Restauração do arquivo concluída
++ O arquivo reabre depois de vinte anos de restauração.
+end: 2010
+~~~
+~~~~
+
+Com `sort: source` ou `sort: dependencies`, o Basic agrupa ramificações sobrepostas e os eventos datados ao longo delas em ordem cronológica. Os demais eventos seguem a ordem selecionada. A busca encontra eventos pela data de início ou de fim. Cada ramificação exibida fica inteira na mesma página, e os cartões da mesma data ficam juntos quando cabem em uma página.
 
 ## Se um bloco não funcionar
 

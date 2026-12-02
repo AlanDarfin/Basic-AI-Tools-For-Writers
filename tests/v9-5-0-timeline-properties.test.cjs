@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('src/blocks/timeline-blocks.js','utf8');
-const api=vm.runInNewContext(source+'\n({writerV95TimelineParse,writerV95TimelineSortKey})',{console});
+const api=vm.runInNewContext(source+'\n({writerV95TimelineParse,writerV95TimelineSortKey,writerV95TimelineBranchLayout,writerV95TimelineBranchPages})',{console});
 
 test('George-debug legacy + triplets, bracket classes and event photo metadata',()=>{
  const input=[
@@ -143,37 +143,72 @@ test('timeline headings normalize legacy HTML breaks and preserve safe Markdown'
  assert.match(css,/writer-v95-timeline-title\{\s*white-space:pre-line/);
  assert.match(css,/is-heading-only/);
 });
-test('Timeline render uses text nodes and removes empty bottom area for heading-only events',()=>{
+function renderFixture(input){
  const rendered=vm.runInNewContext(source+'\n({writerV95TimelineRender})',{
   console,writerUi:pt=>pt,writerV8ImagePath:()=>'',TFile:class TFile{}
  });
  function create(cls='',attrs={}){
-  const node={children:[],cssClass:cls,attrs,style:{setProperty(){}},classNames:new Set(cls.split(/\s+/).filter(Boolean))};
+  const properties={};
+  const node={children:[],cssClass:cls,attrs,properties,style:{setProperty(name,value){properties[name]=value;}},
+   classNames:new Set(cls.split(/\s+/).filter(Boolean))};
   node.empty=()=>{node.children.length=0;};
   node.classList={
    add(...names){for(const name of names)node.classNames.add(name);},
    contains:name=>node.classNames.has(name)
   };
+  node.setAttribute=(name,value)=>{node.attrs[name]=value;};
+  node.removeAttribute=name=>{delete node.attrs[name];};
   node.createDiv=options=>{const child=create(options?.cls||'',options?.attr);node.children.push(child);return child;};
   node.createEl=(tag,options={})=>{
-   const child=create(options.cls||'');child.tag=tag;child.text=options.text||'';
+   const child=create(options.cls||'',options.attr);child.tag=tag;child.text=options.text||'';
    node.children.push(child);return child;
   };
   node.createSpan=options=>node.createEl('span',options);
   return node;
  }
  const mount=create();
- rendered.writerV95TimelineRender({app:{vault:{}}},[
+ rendered.writerV95TimelineRender({app:{vault:{}}},input.join('\n'),mount,{},'timeline-labeled');
+ return mount.children[0];
+}
+test('Timeline render uses text nodes and removes empty bottom area for heading-only events',()=>{
+ const root=renderFixture([
   'controls: false','layout: horizontal','date: 1700 a 1800',"title: Seekin' My Secrets </br>",
   'image: [[Missing.png]]','link: [[Missing note]]'
- ].join('\n'),mount,{},'timeline-labeled');
- const root=mount.children[0];
+ ]);
  const list=root.children.find(node=>node.cssClass==='writer-v95-timeline-items');
  assert.equal(list.attrs.tabindex,'0');
  const body=list.children[0].children.find(node=>node.cssClass==='writer-v95-timeline-event-body');
  assert.ok(body.classNames.has('is-heading-only'));
  const title=body.children[0].children.find(node=>node.cssClass==='writer-v95-timeline-title');
  assert.equal(title.text,"Seekin' My Secrets");
+});
+test('Both branch renderers keep one terminal card, a shared date and an uninterrupted rail',()=>{
+ const all=(node,name)=>node.children.flatMap(child=>[
+  ...(child.classNames.has(name)?[child]:[]),...all(child,name)
+ ]);
+ for(const layout of ['vertical','horizontal'])for(const sort of ['asc','desc']){
+  const root=renderFixture(['controls: false','layout: '+layout,'sort: '+sort,
+   'date: 1990','title: Start point','start: 1990','end: 2010','title: Long event',
+   'date: 2000','title: Middle point','date: 2010','title: End point']);
+  assert.ok(root.classNames.has('is-branched'));
+  const [list]=all(root,'writer-v95-timeline-items');
+  assert.equal(list.attrs.tabindex,'0');
+  const rows=new Map(all(list,'writer-v95-timeline-branch-step').map(row=>[row.attrs['data-date'],row]));
+  const labels=date=>all(rows.get(date),'writer-v95-timeline-title').map(title=>title.text);
+  assert.deepEqual(labels('1990'),['Start point']);
+  assert.deepEqual(labels('2000'),['Middle point']);
+  assert.deepEqual(labels('2010'),['End point','Long event']);
+  assert.equal(all(list,'writer-v95-timeline-date').at(0).text,'1990 → 2010');
+  assert.ok(all(rows.get('1990'),'writer-v95-timeline-branch-link').length);
+  const middle=all(rows.get('2000'),'writer-v95-timeline-branch-rail')
+   .filter(rail=>rail.properties['--writer-v95-lane']==='1');
+  assert.ok(middle.length&&middle.every(rail=>rail.classNames.has('has-before')&&rail.classNames.has('has-after')));
+  const end=all(rows.get('2010'),'writer-v95-timeline-branch-rail')
+   .find(rail=>rail.properties['--writer-v95-lane']==='1'&&rail.classNames.has('is-terminal'));
+  assert.ok(end);
+  assert.equal(end.classNames.has('has-before'),sort==='asc');
+  assert.equal(end.classNames.has('has-after'),sort==='desc');
+ }
 });
 
 test('Narrative ranges sort by start year, unknown eras keep their slots',()=>{
@@ -183,6 +218,100 @@ test('Narrative ranges sort by start year, unknown eras keep their slots',()=>{
  assert.equal(api.writerV95TimelineSortKey('2026-06'),api.writerV95TimelineSortKey('2026-06-01'));
  assert.equal(api.writerV95TimelineSortKey('2026-02-29'),null);
  assert.equal(api.writerV95TimelineSortKey('2024-02-29')+1,api.writerV95TimelineSortKey('2024-03-01'));
+});
+test('Timeline branches accept both input formats and require a later calendar endpoint',()=>{
+ const input=[
+  'start: 2030','end: 2030-06','title: Half year','content: Details',
+  '---','date: 2032-02','end: 2032-02-29','title: Leap day',
+  'date: 2033','end: 2033-01-01','title: Same day',
+  'date: 2034','end: 2033','title: Backward',
+  'date: 2035','end: 2035-02-29','title: Invalid day',
+  'date: 2036','end: next year','title: Text end',
+  'date: Old kingdom','end: 2037','title: Text start',
+  'date: 2038','title: Literal end','content: ~~~yaml','end: 2040','~~~'
+ ].join('\n');
+ const events=api.writerV95TimelineParse(input,'writer-timeline').events;
+ assert.deepEqual(Array.from(events,event=>event.end),['2030-06','2032-02-29',undefined,undefined,undefined,undefined,undefined,undefined]);
+ assert.equal(events[0].date,'2030');
+ assert.equal(events[0].content,'Details');
+ assert.match(events[7].content,/end: 2040/);
+ const legacy=api.writerV95TimelineParse('+ 2040\n+ First\n+ Original description\nend: 2042\n+ 2041\n+ Second\n+ Body').events;
+ assert.equal(legacy[0].end,'2042');
+ assert.equal(legacy[0].content,'Original description');
+ assert.equal(legacy[1].end,undefined);
+});
+function branchRows(parsed,sort=parsed.config.sort){
+ return Array.from(api.writerV95TimelineBranchLayout(parsed.events,sort),row=>[
+  row.date,Array.from(row.events,({event,lane})=>[event.title,lane]),
+  Array.from(row.starts),Array.from(row.active),Array.from(row.ends)
+ ]);
+}
+test('Timeline branches share date anchors and keep overlapping intervals on separate lanes',()=>{
+ const parsed=api.writerV95TimelineParse([
+  'sort: asc','date: 2040','end: 2043-01','title: First interval',
+  'date: 2041','end: 2042','title: Second interval',
+  'date: 2042','title: Point',
+  'date: 2042-01-01','end: 2044','title: Third interval',
+  'date: 2043-01-01','title: Another point',
+  'date: 2045','end: 2046','title: Later interval'
+ ].join('\n'),'timeline-labeled');
+ assert.deepEqual(branchRows(parsed),[
+  ['2040',[],[1],[],[]],
+  ['2041',[],[2],[1],[]],
+  ['2042',[['Point',0],['Second interval',2]],[3],[1],[2]],
+  ['2043-01',[['Another point',0],['First interval',1]],[],[3],[1]],
+  ['2044',[['Third interval',3]],[],[],[3]],
+  ['2045',[],[1],[],[]],
+  ['2046',[['Later interval',1]],[],[],[1]]
+ ]);
+ assert.deepEqual(branchRows(parsed,'desc'),branchRows(parsed).reverse());
+ assert.equal(parsed.events[0].date,'2040');
+ assert.equal(parsed.events[0].end,'2043-01');
+});
+test('Terminal cards travel with the point event on the same date across pages',()=>{
+ const events=[{date:'1990',end:'2010',title:'Long event'},
+  ...Array.from({length:9},(_,index)=>({date:String(1991+index),title:'Older event'})),
+  {date:'2010',title:'New event'}];
+ const pages=api.writerV95TimelineBranchPages(events,'asc',10);
+ assert.deepEqual(Array.from(pages,page=>Array.from(page,event=>event.title)),[
+  Array(9).fill('Older event'),['New event','Long event']
+ ]);
+ const rows=api.writerV95TimelineBranchLayout(pages[1],'asc');
+ assert.deepEqual(Array.from(rows,row=>row.date),['1990','2010']);
+});
+test('New interval keywords in existing prose still render as text',()=>{
+ const legacy=api.writerV95TimelineParse('+ 1990\n+ One\n+ End: 2000\nEnd: a new beginning').events[0];
+ assert.equal(legacy.end,undefined);
+ assert.equal(legacy.content,'End: 2000\nEnd: a new beginning');
+ const labeled=api.writerV95TimelineParse(
+  'date: 1990\ntitle: One\ncontent: Scene\n---\nStart: before sunrise\nEnd: after sunset','timeline-labeled');
+ assert.equal(labeled.events.length,1);
+ assert.equal(labeled.events[0].content,'Scene\n---\nStart: before sunrise\nEnd: after sunset');
+});
+test('Source and dependency branches keep independent rows in their supplied order',()=>{
+ const input=[
+  'date: 2090','title: Outside first','after: earlier',
+  'date: Legend','title: Undated',
+  'date: 2042','title: Point in interval',
+  'date: 2040','end: 2043','title: Interval',
+  'date: 2010','id: earlier','title: Outside last',
+  'date: 2090','title: Repeated outside'
+ ].join('\n');
+ const expected=['2090','Legend','2040','2042','2043','2010','2090'];
+ const parsed=api.writerV95TimelineParse(input,'timeline-labeled');
+ assert.deepEqual(branchRows(parsed).map(([date])=>date),expected);
+ const dependencies=api.writerV95TimelineParse('sort: dependencies\n'+input,'timeline-labeled');
+ assert.deepEqual(branchRows(dependencies).map(([date])=>date),['2010','2090','Legend','2040','2042','2043','2090']);
+});
+test('Chronological order keeps active branches visible across undated rows',()=>{
+ const parsed=api.writerV95TimelineParse([
+  'date: 2000','end: 2005','title: Interval','date: Mystery','title: Undated',
+  'date: 2002','title: In between'
+ ].join('\n'),'timeline-labeled');
+ for(const sort of ['asc','desc']){
+  const rows=branchRows(parsed,sort);
+  assert.deepEqual(rows.find(([date])=>date==='Mystery'),['Mystery',[['Undated',0]],[],[1],[]]);
+ }
 });
 test('Narrative descriptions retain nested lists, fences and long prose',()=>{
  const fence='\x60'.repeat(3);
@@ -245,4 +374,31 @@ test('Inline timeline rendering connects native Markdown and Basic extensions',(
  assert.match(source,/await writerV8Markdown\(plugin,ctx,node,/);
  assert.match(source,/writerExtendedReading\(node,config\)/);
  assert.match(source,/writerExtendedFencedDivs\(area,config\)/);
+});
+
+test('Legacy inline pipe ranges share branch rendering and preserve literal dates',()=>{
+ const input=[
+  '+ 1990 | 2010','+ Expedition','+ **Details**',
+  '+ 2000','+ Point','+ Body',
+  '+ 2012-01|2012-06-15','+ Half year','+ Body',
+  '+ 2014 | 2013','+ Backward','+ Body',
+  '+ 2015 | 2015','+ Same','+ Body',
+  '+ 2017 | 2017-02-29','+ Invalid','+ Body',
+  '+ Old kingdom | New kingdom','+ Literal','+ Body',
+  '+ 2020 | 2021 | 2022','+ Multiple','+ Body',
+  '+ 2023 | 2024','+ Explicit','+ Body','end: 2025'
+ ].join('\n');
+ const parsed=api.writerV95TimelineParse(input);
+ assert.deepEqual(Array.from(parsed.events,e=>[e.date,e.end]),[
+  ['1990','2010'],['2000',undefined],['2012-01','2012-06-15'],
+  ['2014',undefined],['2015',undefined],['2017',undefined],
+  ['Old kingdom | New kingdom',undefined],['2020 | 2021 | 2022',undefined],['2023','2025']
+ ]);
+ assert.equal(parsed.events[0].content,'**Details**');
+ assert.deepEqual(branchRows(parsed).slice(0,3),[
+  ['1990',[],[1],[],[]],
+  ['2000',[['Point',0]],[],[1],[]],
+  ['2010',[['Expedition',1]],[],[],[1]]
+ ]);
+ assert.equal(api.writerV95TimelineParse(input,'writer-timeline').events[0].end,'2010');
 });

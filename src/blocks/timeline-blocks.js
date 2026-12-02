@@ -72,6 +72,8 @@ function writerV95TimelineCleanEvent(raw){
  const result={
   date:writerV95TimelineNormalizeBreaks(e.date||e.time||'').trim().slice(0,120),
   title:writerV95TimelineNormalizeBreaks(e.title||'').trim().slice(0,200),
+  dateDetail:writerV95TimelineNormalizeBreaks(e.dateDetail||'').trim(),
+  titleDetail:writerV95TimelineNormalizeBreaks(e.titleDetail||'').trim(),
   content:content.trim()?content:'',
   image:String(e.image||'').trim().slice(0,400),
   imageLayout:writerV95TimelineImageLayout(e['image-layout']),
@@ -84,16 +86,17 @@ function writerV95TimelineCleanEvent(raw){
   after:String(e.after||e.depends||'').trim().slice(0,120),
   era:String(e.era||'').trim().slice(0,80)
  };
- const end=String(e.end||'').trim();
+ const end=writerV95TimelineNormalizeBreaks(e.end||'').trim();
  if(writerV95TimelineRange(result.date,end))result.end=end;
  return result.date||result.title||result.content||result.image?result:null;
 }
 function writerV95TimelineLegacy(lines){
- const events=[];let parts=[],extra=[],fence='';
+ const events=[];let parts=[],headings=[[],[]],extra=[],fence='';
  const push=()=>{
   if(parts.length!==3)return;
-  const item={date:parts[0],title:parts[1]};
-  const endpoints=parts[0].split('|').map(value=>value.trim());
+  const item={date:parts[0],title:parts[1],dateDetail:headings[0].join('\n'),titleDetail:headings[1].join('\n')};
+  // Keep heading continuations separate from the chronological endpoints.
+  const endpoints=writerV95TimelineNormalizeBreaks(parts[0]).trim().split(/\s*\|\s*|\s+(?:a|até|to)\s+/i).map(value=>value.trim());
   if(endpoints.length===2&&endpoints.every(value=>WRITER_V95_TIMELINE_ENDPOINT.test(value))){
    item.date=endpoints[0];
    item.end=endpoints[1];
@@ -108,7 +111,8 @@ function writerV95TimelineLegacy(lines){
    }
    const m=/^(end|image|image-layout|image-alt|icon|color|group|track|link|id|after|era):\s*(.+)\s*$/i.exec(row);
    const field=m?.[1].toLowerCase(),value=m?.[2].trim();
-   if(field&&(field!=='end'||(index>0&&WRITER_V95_TIMELINE_ENDPOINT.test(value)))){item[field]=value;continue;}
+   const endValue=field==='end'?writerV95TimelineNormalizeBreaks(value).trim():'';
+   if(field&&(field!=='end'||(index>0&&WRITER_V95_TIMELINE_ENDPOINT.test(endValue)))){item[field]=field==='end'?endValue:value;continue;}
    remaining.push(row);
   }
   item.content=remaining.join('\n');
@@ -127,12 +131,13 @@ function writerV95TimelineLegacy(lines){
   }
   const mark=/^\+[ \t]+(.*)$/.exec(line);
   if(mark){
-   if(parts.length===3){push();parts=[];extra=[];}
+   if(parts.length===3){push();parts=[];headings=[[],[]];extra=[];}
    parts.push(mark[1].trim());
    if(parts.length===3)fence=writerV95TimelineFence(parts[2],fence);
    continue;
   }
   if(parts.length===3)extra.push(line);
+  else if(parts.length)headings[parts.length-1].push(line);
  }
  push();
  return events.slice(0,250);
@@ -552,13 +557,15 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
     const range=head.createSpan({cls:'writer-v95-timeline-date',text:event.date+' → '+event.end});
     range.setAttribute('aria-label',writerUi('De ','From ')+event.date+writerUi(' até ',' to ')+event.end);
    }else if(event.date&&!branched)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.date);
-   let titleHost=head;
+   if(event.dateDetail)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.dateDetail);
+    let titleHost=head;
    if(branched&&icon){
     titleHost=head.createDiv({cls:'writer-v95-timeline-branch-title'});
     const marker=titleHost.createSpan({cls:'writer-v95-timeline-branch-icon',attr:{'aria-hidden':'true'}});
     require('obsidian').setIcon(marker,event.icon);
    }
    if(event.title)writerV95TimelineInline(plugin,ctx,titleHost,'strong','writer-v95-timeline-title',event.title);
+    if(event.titleDetail&&!cfg.hideTitles)writerV95TimelineInline(plugin,ctx,head,'span','writer-v95-timeline-date',event.titleDetail);
    if(event.group)writerV95TimelineInline(plugin,ctx,info,'span','writer-v95-timeline-group',event.group);
    if(event.era)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-era',event.era);
    if(event.after)writerV95TimelineInline(plugin,ctx,info,'span','writer-v101-timeline-after',event.after,writerUi('Depois de: ','After: '));
@@ -582,7 +589,7 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
   list.empty();pager.empty();
   list.scrollLeft=0;
   const filtered=parsed.events.filter(e=>(!group||e.group===group)&&
-   (!query||[e.date,e.end,e.title,e.content,e.group].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)));
+   (!query||[e.date,e.end,e.dateDetail,e.title,e.titleDetail,e.content,e.group].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)));
   const pages=filtered.length>cfg.pageSize&&filtered.some(event=>event.end)?
    writerV95TimelineBranchPages(filtered,cfg.sort,cfg.pageSize):null;
   const maxPage=Math.max(0,(pages?.length??Math.ceil(filtered.length/cfg.pageSize))-1);

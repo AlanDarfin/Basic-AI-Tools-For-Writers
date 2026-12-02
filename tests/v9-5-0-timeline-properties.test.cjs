@@ -127,7 +127,8 @@ test('timeline headings normalize legacy HTML breaks and preserve safe Markdown'
  ].join('\n');
  const events=api.writerV95TimelineParse(input).events;
  assert.equal(events.length,2);
- assert.equal(events[0].date,'1700 a 1800');
+ assert.equal(events[0].date,'1700');
+ assert.equal(events[0].end,'1800');
  assert.equal(events[0].title,"Seekin' My Secrets");
  assert.equal(events[0].content,'A detail with malformed  \nbreak');
  assert.equal(events[1].date,'1900\n1901');
@@ -143,7 +144,7 @@ test('timeline headings normalize legacy HTML breaks and preserve safe Markdown'
  assert.match(css,/writer-v95-timeline-title\{\s*white-space:pre-line/);
  assert.match(css,/is-heading-only/);
 });
-function renderFixture(input){
+function renderFixture(input,format='timeline-labeled'){
  const rendered=vm.runInNewContext(source+'\n({writerV95TimelineRender})',{
   console,writerUi:pt=>pt,writerV8ImagePath:()=>'',TFile:class TFile{}
  });
@@ -167,7 +168,7 @@ function renderFixture(input){
   return node;
  }
  const mount=create();
- rendered.writerV95TimelineRender({app:{vault:{}}},input.join('\n'),mount,{},'timeline-labeled');
+ rendered.writerV95TimelineRender({app:{vault:{}}},input.join('\n'),mount,{},format);
  return mount.children[0];
 }
 test('Timeline render uses text nodes and removes empty bottom area for heading-only events',()=>{
@@ -401,4 +402,47 @@ test('Legacy inline pipe ranges share branch rendering and preserve literal date
   ['2010',[['Expedition',1]],[],[],[1]]
  ]);
  assert.equal(api.writerV95TimelineParse(input,'writer-timeline').events[0].end,'2010');
+});
+
+test('Legacy Fireverse headings survive HTML breaks and chronological branch layout',()=>{
+ const input=[
+  '+ 1850 | 1890 </br>','Em: Vale De Ninguém',
+  '+ Cowboy Discart </br>','O Ciclo Indomável',
+  '+ Texto </br>','— _Bala na cara!_','',
+  '+ 1870 | 1900 <br/>','Outro lugar','+ Outra história','Subtítulo','+ Descrição','',
+  '+ 1890 a 1900 <br>','Em: Barvesk',"+ Clockin' 'n' Time </br>",'Quando Bater Meia-Noite','+ Texto'
+ ].join('\n');
+ for(const layout of ['vertical','horizontal'])for(const sort of ['asc','desc','source'])
+  for(let line=2;line<=5;line++)for(let body=2;body<=4;body++){
+   const parsed=api.writerV95TimelineParse('layout: '+layout+'\nsort: '+sort+'\nline: '+line+'\nbody: '+body+'\n'+input);
+   const event=parsed.events.find(e=>e.title==='Cowboy Discart');
+   assert.equal(event.date,'1850');assert.equal(event.end,'1890');
+   assert.equal(event.dateDetail,'Em: Vale De Ninguém');
+   assert.equal(event.titleDetail,'O Ciclo Indomável');
+   assert.match(event.content,/_Bala na cara!_/);
+   const rows=branchRows(parsed);
+   assert.equal(rows.flatMap(row=>row[1]).length,3);
+   assert.ok(rows.find(row=>row[0]==='1890')[1].some(([title,lane])=>title==='Cowboy Discart'&&lane>0));
+   assert.equal(rows.find(row=>row[0]==='1870')[3].length,1);
+   assert.equal(parsed.events.find(e=>e.title.startsWith('Clockin')).end,'1900');
+  }
+ const extra=api.writerV95TimelineParse('+ 1900\nLugar\n+ Evento\nSubtítulo\n+ Texto\nend: 1910 </br>').events[0];
+ assert.equal(extra.end,'1910');assert.equal(extra.dateDetail,'Lugar');assert.equal(extra.titleDetail,'Subtítulo');
+});
+test('Legacy branch cards render heading details without changing shared dates',()=>{
+ const all=(node,name)=>node.children.flatMap(child=>[
+  ...(child.classNames.has(name)?[child]:[]),...all(child,name)
+ ]);
+ for(const layout of ['vertical','horizontal'])for(const sort of ['asc','desc']){
+  const root=renderFixture(['controls: false','layout: '+layout,'sort: '+sort,
+   '+ 1850 | 1890 </br>','Em: Vale De Ninguém','+ Cowboy Discart </br>','O Ciclo Indomável','+ ',
+   '+ 1870','Em: Outro lugar','+ Point','Outro subtítulo','+ '],'timeline');
+  assert.ok(root.classNames.has('is-branched'));
+  const rows=all(root,'writer-v95-timeline-branch-step');
+  assert.deepEqual(rows.map(row=>row.attrs['data-date']),sort==='asc'?['1850','1870','1890']:['1890','1870','1850']);
+  const terminal=rows.find(row=>row.attrs['data-date']==='1890');
+  assert.deepEqual(all(terminal,'writer-v95-timeline-date').map(node=>node.text),['1850 → 1890','Em: Vale De Ninguém','O Ciclo Indomável']);
+  const point=rows.find(row=>row.attrs['data-date']==='1870');
+  assert.deepEqual(all(point,'writer-v95-timeline-date').map(node=>node.text),['Em: Outro lugar','Outro subtítulo']);
+ }
 });

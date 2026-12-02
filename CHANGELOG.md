@@ -1,6 +1,8 @@
 # Changelog — Basic
 
-## 16.1.1 — Estabilidade e unificação interna
+## 16.1.1 — Estabilidade, unificação interna e Timeline
+
+- Ramificações na Timeline com suporte a intervalos legados `+ 1990 | 2010`, além dos campos `start` e `end`.
 
 - Tratamento de falhas no salvamento de configurações e proteção de credenciais em erros de IA.
 - Navegação por teclado unificada, datas locais e calendário com BOM; scanner único de tarefas.

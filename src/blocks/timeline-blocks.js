@@ -93,6 +93,11 @@ function writerV95TimelineLegacy(lines){
  const push=()=>{
   if(parts.length!==3)return;
   const item={date:parts[0],title:parts[1]};
+  const endpoints=parts[0].split('|').map(value=>value.trim());
+  if(endpoints.length===2&&endpoints.every(value=>WRITER_V95_TIMELINE_ENDPOINT.test(value))){
+   item.date=endpoints[0];
+   item.end=endpoints[1];
+  }
   const body=[parts[2],...extra],remaining=[];let codeFence='';
   for(const [index,row] of body.entries()){
    const previousFence=codeFence;

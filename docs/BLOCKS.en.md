@@ -522,7 +522,7 @@ title: Opening exhibition
 ~~~
 ~~~~
 
-In the original `timeline` format, put `end: 2010` on the line immediately after the third `+` line.
+In the original `timeline` format, use `+ 1990 | 2010` on the first line of an event, followed by the usual title and description lines. The separate `end: 2010` property after the third `+` line remains supported.
 
 ~~~~markdown
 ~~~timeline

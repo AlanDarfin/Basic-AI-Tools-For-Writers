@@ -490,11 +490,50 @@ A second moment on the same interactive timeline.
 ~~~
 ~~~~
 
-Options: `layout` (`vertical` or `horizontal`), `theme` (`classic`, `cards`, `minimal`, `compact`, `editorial`, `poster`, `glass`, `terminal`), `density` (`normal`, `compact`, `comfortable`), `sort` (`source`, `asc`, `desc`), `controls` (`true` or `false`), `color` (six-digit hexadecimal), `line` (2–5), `body` (2–4). Event fields: `date`, `title`, `content`, `group`, `image`, `color`, `icon`, `link`. Images and linked notes resolve **only from your vault**. Search, group filtering, orientation switching, horizontal scrolling and keyboard-friendly controls are available without rewriting the note. The plugin's Longform project timeline remains independent.
+Options: `layout` (`vertical` or `horizontal`), `theme` (`classic`, `cards`, `minimal`, `compact`, `editorial`, `poster`, `glass`, `terminal`), `density` (`normal`, `compact`, `comfortable`), `sort` (`source`, `asc`, `desc`, `dependencies`), `controls` (`true` or `false`), `color` (six-digit hexadecimal), `line` (2–5), `body` (2–4). Event fields: `date`, `end`, `title`, `content`, `group`, `image`, `color`, `icon`, `link`. Images and linked notes resolve **only from your vault**. Search, group filtering, orientation switching, horizontal scrolling and keyboard-friendly controls are available without rewriting the note. The plugin's Longform project timeline remains independent.
 
 Original line styles: `line: 2` uses a hollow ring, `line: 3` a solid dot, `line: 4` a dashed rail and target-shaped marker, and `line: 5` a diamond. Original card styles: `body: 2` is a panel, `body: 3` a colorful arrow banner, and `body: 4` a side accent strip. The original `spaced-lines`, `hide-titles`, and all 11 `active-color-*` presets are supported. The timeline toolbar lets you try themes, lines and cards; edit the Markdown block to save a choice. Minimal has unboxed prose and airy dividers, while Compact has dense rows with dates and titles aligned side by side.
 
-Descriptions support fenced and indented code. To separate labeled events, put `---` before the next `date`, `time`, or `when` field. A divider followed by more prose stays in the description. To scroll a horizontal timeline with the keyboard, focus it and use the arrow keys.
+Descriptions support fenced and indented code. To separate labeled events, put `---` before the next `date`, `start`, `time` or `when` field. A divider followed by more prose stays in the description. To scroll a horizontal timeline with the keyboard, focus it and use the arrow keys.
+
+### Events with a start and an end
+
+In `timeline-labeled`, add `end` to an event with a start date in `date` or `start`. The branch begins at the start date on the main axis and runs in a parallel lane. The event card appears at the end of the branch, while single-date events stay on the main axis. Overlapping ranges occupy separate lanes. Both endpoints accept `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Use an end date strictly later than the start date. With an invalid range, Basic displays the event at its start date.
+
+~~~~markdown
+~~~timeline-labeled
+date: 1990
+title: The archive closes for renovation
+
+---
+start: 1990
+end: 2010
+title: Archive restoration completed
+content:
+The archive reopens after twenty years of restoration.
+
+---
+date: 2000
+title: A new collection arrives
+
+---
+date: 2010
+title: Opening exhibition
+~~~
+~~~~
+
+In the original `timeline` format, use `+ 1990 | 2010` on the first line of an event, followed by the usual title and description lines. The separate `end: 2010` property after the third `+` line remains supported.
+
+~~~~markdown
+~~~timeline
++ 1990
++ Archive restoration completed
++ The archive reopens after twenty years of restoration.
+end: 2010
+~~~
+~~~~
+
+With `sort: source` or `sort: dependencies`, Basic displays overlapping branches and the dated events along them together in chronological order, retaining the selected order elsewhere. You can search by start or end date. Each displayed branch stays on one page, and cards on the same date stay together when they fit on a page.
 
 ## Troubleshooting
 

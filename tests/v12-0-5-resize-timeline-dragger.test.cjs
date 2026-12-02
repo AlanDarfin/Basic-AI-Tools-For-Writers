@@ -85,3 +85,16 @@ test('classic timeline cards respect side image widths and stack at narrow card 
  assert.match(css,/container:basic-timeline-media \/ inline-size;/);
  assert.match(css,/@container basic-timeline-media \(max-width:380px\)\{[^{}]*\{\s*--writer-v95-image-width:calc\(100% - 24px\);\s*float:none;/);
 });
+
+test('branched Timeline styles keep connectors and cards inside the Timeline scroll host',()=>{
+ const branch=css.slice(css.indexOf('/* In the branch view,'));
+ assert.match(branch,/\.is-branched > \.writer-v95-timeline-items\{[^}]*overflow-x:auto/);
+ assert.match(branch,/\.is-layout-vertical \.writer-v95-timeline-branch-grid\{[^}]*min-inline-size:calc\(var\(--writer-v95-branch-gutter\) \+ var\(--writer-v95-branch-max-indent\)/);
+ assert.match(branch,/\.is-card-slot > \.writer-v95-timeline-branch-link\{[^}]*var\(--writer-v95-card-gutter\)/);
+ assert.match(branch,/\.is-layout-horizontal \.writer-v95-timeline-branch-slot\{[^}]*grid-column:var\(--writer-v95-step\);[^}]*grid-row:calc\(var\(--writer-v95-lane\) \+ 1\)/);
+ assert.match(branch,/\.is-bridge-through\{[^}]*inset-block:0/);
+ assert.match(branch,/\.is-crossing\{[^}]*linear-gradient\(to bottom,[^}]*transparent/);
+ const {collectRules}=require('../scripts/css-v13-audit.js');
+ for(const {selector} of collectRules(branch))
+  for(const scoped of selector.split(/,(?![^()]*\))/))assert.match(scoped,/^\s*\.writer-v95-timeline\.is-(?:narrative-timeline\.is-)?branched\b/);
+});

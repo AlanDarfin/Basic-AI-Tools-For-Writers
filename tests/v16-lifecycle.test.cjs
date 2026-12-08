@@ -486,3 +486,30 @@ test('fire-and-forget settings writes always attach a rejection handler',()=>{
  }
  assert.ok(checked>=25,'expected the known fire-and-forget settings writes to be guarded');
 });
+
+test('startup profiler records phase and cumulative durations without negative values',()=>{
+ const source=fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8');
+ const start=source.indexOf('function writerV16StartupProfiler');
+ const end=source.indexOf('\nmodule.exports=class AlansOfflineDictionary',start);
+ assert.ok(start>=0&&end>start,'startup profiler helper is present');
+ const helper=source.slice(start,end);
+ const profiler=vm.runInNewContext(helper+';writerV16StartupProfiler',{performance:{now:()=>0},Date});
+ let tick=10;
+ const plugin={};
+ const mark=profiler(plugin,()=>tick);
+ assert.equal(plugin._writerStartupProfile.version,1);
+ tick=13.256;mark('settings-read');
+ tick=18.999;mark('onload-complete');
+ assert.deepEqual(JSON.parse(JSON.stringify(plugin._writerStartupProfile.marks)),[
+  {phase:'settings-read',durationMs:3.26,totalMs:3.26},
+  {phase:'onload-complete',durationMs:5.74,totalMs:9}
+ ]);
+ assert.equal(plugin._writerStartupProfile.totalMs,9);
+});
+test('generated runtime and source template both expose startup phase diagnostics',()=>{
+ for(const file of ['main.js','scripts/templates/legacy-runtime-suffix.js.in']){
+  const source=fs.readFileSync(file,'utf8');
+  for(const phase of ['onload-start','settings-read','settings-normalized','editor-registrations','workspace-registrations','commands-registered','onload-complete'])assert.ok(source.includes("startupMark('"+phase+"')"),file+' missing '+phase);
+  assert.match(source,/id:'show-startup-profile'/);
+ }
+});

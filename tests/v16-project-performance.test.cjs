@@ -251,3 +251,36 @@ test('automatic grammar editor listener avoids active-file lookups when review i
  plugin.settings.reviewEngine='local';plugin.settings.autoGrammar.enabled=false;handlers['editor-change']({},{});assert.equal(activeFileReads,0);
  instance.stop();
 });
+
+
+test('first autocomplete suggestions do not wait for the full-vault index',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const c=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},
+  writerMaskMarkdown:value=>String(value),
+  writerUi:(_pt,en)=>en,
+  setTimeout,clearTimeout,console
+ });
+ vm.runInContext(source,c);
+ let releaseRead,reads=0;
+ const file={path:'Current.md',basename:'Current',extension:'md',stat:{mtime:1,size:10}};
+ const editor={getValue:()=> 'alpha beta',getLine:()=> 'alp',posToOffset:()=>0};
+ const plugin={
+  settings:{complements:{enabled:true,vault:true,currentFile:true,dictionaries:false,internalLinks:false,
+   frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:8,indexLimit:12000,fileLimit:120000}},
+  app:{vault:{
+   getMarkdownFiles:()=>[file],
+   cachedRead:()=>{reads++;return new Promise(resolve=>{releaseRead=resolve;});}
+  }}
+ };
+ const index=new c.WriterComplements(plugin);
+ const pending=index.getSuggestions({query:'alp',editor,file});
+ const result=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve(null),60))]);
+ assert.equal(reads,1,'the background index should start immediately');
+ releaseRead('alpha beta');
+ await index.building;
+ assert.ok(Array.isArray(result),'the first suggestion request must resolve before the vault read');
+ assert.ok(result.some(item=>item.word==='alpha'),'current-note suggestions must remain available');
+ assert.equal(index.ready,true);
+});

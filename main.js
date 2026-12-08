@@ -8379,14 +8379,20 @@ function writerV6TimestampReading(root,cfg){
   node.replaceWith(fragment);
  }
 }
-function writerV6ReadingTextStatus(plugin,element){
+function writerV6ReadingTextStatus(plugin,element,cache){
  const cfg=plugin.settings.v6.readingTime,file=plugin.app.workspace.getActiveFile?.();
  if(!writerV6Allowed(plugin,'readingTime')||(typeof writerV6ProjectToolAllowed==='function'&&!writerV6ProjectToolAllowed(plugin,'readingTime',file?.path))||!cfg.status||!file||file.extension!=='md'){
   element.textContent='';element.title='';element.removeAttribute('aria-label');element.style.display='none';return;
  }
  const view=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
  const source=view?.editor?.getValue?.()||'';
- const result=writerV6ReadingEstimate(source,cfg);
+ const configKey=[cfg.wpm,cfg.skipCode,cfg.skipFrontmatter].join('|');
+ let result;
+ if(cache?.path===file.path&&cache.source===source&&cache.configKey===configKey)result=cache.result;
+ else{
+  result=writerV6ReadingEstimate(source,cfg);
+  if(cache){cache.path=file.path;cache.source=source;cache.configKey=configKey;cache.result=result;}
+ }
  element.style.display='';
  element.textContent=result.minutes+' '+writerUi('min leitura','min read');
  const duration=result.minutes+' '+(result.minutes===1?writerUi('minuto de leitura','minute of reading'):writerUi('minutos de leitura','minutes of reading'));
@@ -8395,14 +8401,16 @@ function writerV6ReadingTextStatus(plugin,element){
  element.setAttribute('aria-label',element.title);
 }
 class WriterV6Reading{
- constructor(plugin){this.plugin=plugin;this.updateTimer=null;}
+ constructor(plugin){this.plugin=plugin;this.updateTimer=null;this.cache={};}
  register(){
   const p=this.plugin;
   const status=p.addStatusBarItem?.();
   if(status){
    status.addClass('writer-v6-reading-status');
    status.setAttribute('role','group');
-   const update=()=>{clearTimeout(this.updateTimer);this.updateTimer=setTimeout(()=>writerV6ReadingTextStatus(p,status),250);};
+   // Reading time does not need to re-parse a long manuscript after every brief pause.
+   // Debounce more generously on mobile/desktop and reuse the last count for unchanged text.
+   const update=()=>{clearTimeout(this.updateTimer);this.updateTimer=setTimeout(()=>writerV6ReadingTextStatus(p,status,this.cache),650);};
    p.registerEvent(p.app.workspace.on('active-leaf-change',update));
    p.registerEvent(p.app.vault.on('modify',file=>{if(file?.path===p.app.workspace.getActiveFile?.()?.path)update();}));
    p.registerEvent(p.app.workspace.on('editor-change',update));

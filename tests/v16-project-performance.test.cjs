@@ -243,7 +243,7 @@ test('automatic grammar editor listener avoids active-file lookups when review i
  const start=source.indexOf('class WriterAutoGrammar');assert.ok(start>=0);
  let enabled=false,activeFileReads=0;const handlers={};
  const c=vm.createContext({writerModuleOn:(_plugin,id)=>id==='review'&&enabled,writerUi:(_pt,en)=>en,VIEW:'basic-ai-view',clearTimeout:()=>{},setTimeout:()=>1,Date,console});
- vm.runInContext(source.slice(start),c);
+ vm.runInContext(source.slice(start)+'\nthis.WriterAutoGrammar=WriterAutoGrammar;',c);
  const plugin={settings:{autoGrammar:{enabled:true},reviewEngine:'local'},app:{workspace:{on:(event,fn)=>({event,fn}),getActiveFile:()=>{activeFileReads++;return {extension:'md',path:'Book.md'};}}},registerEvent:ref=>{handlers[ref.event]=ref.fn;},register:()=>{}};
  const instance=new c.WriterAutoGrammar(plugin);instance.register();
  handlers['editor-change']({},{});assert.equal(activeFileReads,0);

@@ -236,3 +236,18 @@ test('reading-time status caches unchanged manuscripts and invalidates on text o
  plugin.settings.v6.readingTime.status=false;c.writerV6ReadingTextStatus(plugin,element,cache);
  assert.equal(counts,3);assert.equal(element.style.display,'none');
 });
+
+
+test('automatic grammar editor listener avoids active-file lookups when review is unavailable',()=>{
+ const source=fs.readFileSync('src/writing/auto-grammar.js','utf8');
+ const start=source.indexOf('class WriterAutoGrammar');assert.ok(start>=0);
+ let enabled=false,activeFileReads=0;const handlers={};
+ const c=vm.createContext({writerModuleOn:(_plugin,id)=>id==='review'&&enabled,writerUi:(_pt,en)=>en,VIEW:'basic-ai-view',clearTimeout:()=>{},setTimeout:()=>1,Date,console});
+ vm.runInContext(source.slice(start),c);
+ const plugin={settings:{autoGrammar:{enabled:true},reviewEngine:'local'},app:{workspace:{on:(event,fn)=>({event,fn}),getActiveFile:()=>{activeFileReads++;return {extension:'md',path:'Book.md'};}}},registerEvent:ref=>{handlers[ref.event]=ref.fn;},register:()=>{}};
+ const instance=new c.WriterAutoGrammar(plugin);instance.register();
+ handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ enabled=true;plugin.settings.reviewEngine='external';handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ plugin.settings.reviewEngine='local';plugin.settings.autoGrammar.enabled=false;handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ instance.stop();
+});

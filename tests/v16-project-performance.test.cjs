@@ -172,3 +172,47 @@ test('Project cover menu keeps a missing selection and does not re-scan paths',(
  vm.runInContext(s.slice(start,end),c);
  assert.equal(reads,2);assert.deepEqual(options,[['A.png','A.png'],['B.png','B.png'],['Missing.png','Missing file: Missing.png']]);
 });
+
+
+test('ProjectsView reuses its Longform index until vault metadata changes',()=>{
+ const source=fs.readFileSync('projects.js','utf8');
+ const start=source.indexOf('function writerProjectIndexes');
+ const end=source.indexOf('class ProjectsView',start);
+ assert.ok(start>=0&&end>start);
+ const c=vm.createContext({longformIndex:file=>file.longform?{file,title:file.basename}:null});
+ vm.runInContext(source.slice(start,end),c);
+ const files=[{path:'Book.md',basename:'Book',longform:true},{path:'Loose.md',basename:'Loose',longform:false}];
+ let scans=0;
+ const view={app:{vault:{getMarkdownFiles:()=>{scans++;return files;}}}};
+ const first=c.writerProjectIndexes(view);
+ assert.equal(first.length,1);assert.equal(scans,1);
+ assert.strictEqual(c.writerProjectIndexes(view),first);
+ assert.equal(scans,1);
+ files.push({path:'Second.md',basename:'Second',longform:true});
+ view._writerProjectIndexCache=null;
+ const refreshed=c.writerProjectIndexes(view);
+ assert.equal(refreshed.length,2);assert.equal(scans,2);
+ assert.match(source,/invalidateIndexes\(\)\{this\._writerProjectIndexCache=null;\}/);
+ assert.match(source,/cached\.paths\.has\(file\.path\)\|\|longformIndex\(file,this\.app\)/);
+});
+
+test('large autocomplete vault scans yield to the event loop between batches',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ let yields=0;
+ const c=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{enabled:true,vault:true,dictionaries:false,indexLimit:12000,fileLimit:120000}},
+  writerMaskMarkdown:value=>String(value),writerUi:(_pt,en)=>en,
+  setTimeout:(fn,delay)=>{if(delay===0)yields++;return setTimeout(fn,delay);},
+  clearTimeout,console
+ });
+ vm.runInContext(source,c);
+ const files=Array.from({length:41},(_,i)=>({path:i+'.md',extension:'md'}));
+ const plugin={settings:{complements:{enabled:true,vault:true,dictionaries:false,indexLimit:12000,fileLimit:120000,excludedFolders:'',caseSensitive:false}},
+  app:{vault:{getMarkdownFiles:()=>files,cachedRead:async()=> 'alpha beta gamma'}}};
+ const index=new c.WriterComplements(plugin);
+ await index.rebuild();
+ assert.equal(index.ready,true);
+ assert.equal(index.indexStats.indexed,41);
+ assert.equal(yields,2);
+});

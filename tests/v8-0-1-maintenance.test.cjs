@@ -28,7 +28,7 @@ test('personal dictionary accepts Unicode proper nouns and suppresses repeated f
 test('all eligible Markdown files receive a fair share of the vocabulary budget',async()=>{
  class EditorSuggest{constructor(app){this.app=app;}}
  const {WriterComplements}=vm.runInNewContext(complements+'\n({WriterComplements})',{
-  EditorSuggest,writerMaskMarkdown:x=>x,writerUi:x=>x,writerModuleOn:()=>true,TFile:class{},console
+  EditorSuggest,writerMaskMarkdown:x=>x,writerUi:x=>x,writerModuleOn:()=>true,TFile:class{},setTimeout,clearTimeout,console
  });
  const files=Array.from({length:180},(_,i)=>({path:'Book/Chapter'+i+'.md',basename:'Chapter'+i,extension:'md',stat:{mtime:1,size:400}}));
  const note='palavra '.repeat(40)+'texto '.repeat(40)+'sinônimo '.repeat(40);

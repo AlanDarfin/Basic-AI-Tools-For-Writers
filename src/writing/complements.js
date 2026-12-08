@@ -115,7 +115,8 @@ class WriterComplements extends EditorSuggest{
       const subset=new Map([...terms].slice(0,perFileQuota));
       next.set(file.path,subset);
      }catch(e){failed++;console.warn('[Basic AI] autocomplete index:',file.path,e.message);}
-     if(i%20===19)await Promise.resolve();
+     // Yield to the WebView event loop so large vaults do not monopolize input and paint.
+     if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
     }
    }
    if(generation!==this.generation)return;

@@ -216,3 +216,23 @@ test('large autocomplete vault scans yield to the event loop between batches',as
  assert.equal(index.indexStats.indexed,41);
  assert.equal(yields,2);
 });
+
+
+test('reading-time status caches unchanged manuscripts and invalidates on text or settings changes',()=>{
+ const source=fs.readFileSync('src/editor/reading.js','utf8');
+ const start=source.indexOf('function writerV6ReadingTextStatus');
+ const end=source.indexOf('class WriterV6Reading',start);
+ assert.ok(start>=0&&end>start);
+ let counts=0,reads=0;
+ const c=vm.createContext({writerV6Allowed:()=>true,writerUi:(_pt,en)=>en,MarkdownView:class{},writerV6ReadingEstimate:(text,cfg)=>{counts++;return {words:text.length,minutes:Math.ceil(text.length/(cfg.wpm||1))};}});
+ vm.runInContext(source.slice(start,end),c);
+ const file={path:'Book.md',extension:'md'};let text='A manuscript';
+ const plugin={settings:{v6:{readingTime:{status:true,wpm:200,skipCode:true,skipFrontmatter:true}}},app:{workspace:{getActiveFile:()=>file,getActiveViewOfType:()=>({editor:{getValue:()=>{reads++;return text;}}})}}};
+ const element={style:{},setAttribute(){},removeAttribute(){}};const cache={};
+ c.writerV6ReadingTextStatus(plugin,element,cache);c.writerV6ReadingTextStatus(plugin,element,cache);
+ assert.equal(counts,1);assert.equal(reads,2);
+ text='A longer manuscript';c.writerV6ReadingTextStatus(plugin,element,cache);assert.equal(counts,2);
+ plugin.settings.v6.readingTime.wpm=300;c.writerV6ReadingTextStatus(plugin,element,cache);assert.equal(counts,3);
+ plugin.settings.v6.readingTime.status=false;c.writerV6ReadingTextStatus(plugin,element,cache);
+ assert.equal(counts,3);assert.equal(element.style.display,'none');
+});

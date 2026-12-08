@@ -284,3 +284,27 @@ test('first autocomplete suggestions do not wait for the full-vault index',async
  assert.ok(result.some(item=>item.word==='alpha'),'current-note suggestions must remain available');
  assert.equal(index.ready,true);
 });
+
+
+test('homepage recent files selects a bounded newest set without sorting the vault',()=>{
+ const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=source.indexOf('function writerV8HomeTopFiles(');
+ const end=source.indexOf('function writerV8HomeStats',start);
+ assert.ok(start>=0&&end>start);
+ const c=vm.createContext({TFile:class{constructor(path){this.path=path;this.extension='md';}}});
+ vm.runInContext(source.slice(start,end),c);
+ let mtimeReads=0,enumerations=0;
+ const files=Array.from({length:10000},(_,i)=>{
+  const file={path:'Note-'+i+'.md'};
+  Object.defineProperty(file,'stat',{get(){return {get mtime(){mtimeReads++;return i;}};}});
+  return file;
+ });
+ const pinned=new c.TFile('Pinned.md');
+ const plugin={settings:{v8Finish:{homeRecent:['Pinned.md','missing.md']}},app:{vault:{getAbstractFileByPath:path=>path==='Pinned.md'?pinned:null}}};
+ const result=c.writerV8HomeTopFiles(plugin,12,()=>{enumerations++;return files;});
+ assert.equal(enumerations,1);
+ assert.equal(result.length,12);
+ assert.equal(result[0].path,'Pinned.md');
+ assert.deepEqual(Array.from(result.slice(1),file=>file.path),Array.from({length:11},(_,i)=>'Note-'+(9999-i)+'.md'));
+ assert.equal(mtimeReads,10000,'each candidate timestamp should be read once');
+});

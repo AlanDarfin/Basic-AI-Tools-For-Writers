@@ -1375,8 +1375,22 @@ class DictionarySettings extends PluginSettingTab{
   this.plugin.settingsTabV4Hint=false;
  }
 }
+function writerV16StartupProfiler(plugin,clock){
+ const now=typeof clock==='function'?clock:()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+ const started=now();let previous=started;
+ const profile={version:1,marks:[],totalMs:0};
+ plugin._writerStartupProfile=profile;
+ return phase=>{
+  const current=now(),duration=Math.max(0,current-previous),total=Math.max(0,current-started);
+  profile.marks.push({phase,durationMs:Math.round(duration*100)/100,totalMs:Math.round(total*100)/100});
+  profile.totalMs=Math.round(total*100)/100;previous=current;
+  return profile;
+ };
+}
 module.exports=class AlansOfflineDictionary extends Plugin{
   async onload(){
+    const startupMark=writerV16StartupProfiler(this);
+    startupMark('onload-start');
     this.reviewMarks=[];
     this.registerEditorExtension(reviewMarkField);
     const plugin=this;
@@ -1452,6 +1466,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       }
     }));
     const stored=await this.loadData();
+    startupMark('settings-read');
     const firstInstall=stored==null;
     const saved=stored||{};
     if(Number(saved.schemaVersion||0)<3){
@@ -1511,6 +1526,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV102AlignMerge(this.settings);
     writerWorkspaceMerge(this.settings);
     writerAutoGrammarSettings(this.settings);
+    startupMark('settings-normalized');
     this.autoGrammar=new WriterAutoGrammar(this);
     this.autoGrammar.register();
     this.writerSnapshots=new WriterSnapshots(this);
@@ -1552,6 +1568,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.writerV6Linter=new WriterV6Linter(this);this.writerV6Linter.register();
     this.writerWorkspaceProfiles=new WriterWorkspaceProfiles(this);this.writerWorkspaceProfiles.register();
     writerV4Register(this);
+    startupMark('editor-registrations');
     this.registerEditorSuggest(this.writerComplements);
     this.registerEditorExtension(this.writerVariants.editorExtension());
     this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
@@ -1596,6 +1613,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV101RegisterCalendarExchange(this);
     writerV102ImagesRegister(this);
     writerV102AlignRegister(this);
+    startupMark('workspace-registrations');
     // Restore panes only after a hot reload explicitly detached them. Obsidian
     // cannot keep plugin ItemViews alive once unregisterView is called.
     if(typeof this.app.workspace.onLayoutReady==='function')
@@ -1682,6 +1700,14 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEvent(this.app.vault.on('modify',f=>{if(f.path===this.dictionaryPath())this.invalidate();}));
     for(const event of ['create','rename','delete'])this.registerEvent(this.app.vault.on(event,()=>this.invalidate()));
     writerQuickStartRegister(this,firstInstall);
+    this.addCommand({id:'show-startup-profile',name:msg('Mostrar perfil de inicialização do Basic','Show Basic startup profile'),callback:()=>{
+      const profile=this._writerStartupProfile;
+      if(!profile?.marks?.length)return new Notice(msg('Perfil de inicialização indisponível.','Startup profile unavailable.'));
+      console.info('[Basic] Startup profile',profile);
+      new Notice(msg('Perfil enviado ao console de desenvolvedor.','Startup profile logged to developer console.')+' ('+profile.totalMs+' ms)');
+    }});
+    startupMark('commands-registered');
+    startupMark('onload-complete');
   }
   async openReview(mode,file){
     const view=await this.openCoreTab('review');

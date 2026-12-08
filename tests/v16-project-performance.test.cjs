@@ -206,7 +206,7 @@ test('large autocomplete vault scans yield to the event loop between batches',as
   setTimeout:(fn,delay)=>{if(delay===0)yields++;return setTimeout(fn,delay);},
   clearTimeout,console
  });
- vm.runInContext(source,c);
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',c);
  const files=Array.from({length:41},(_,i)=>({path:i+'.md',extension:'md'}));
  const plugin={settings:{complements:{enabled:true,vault:true,dictionaries:false,indexLimit:12000,fileLimit:120000,excludedFolders:'',caseSensitive:false}},
   app:{vault:{getMarkdownFiles:()=>files,cachedRead:async()=> 'alpha beta gamma'}}};
@@ -262,7 +262,7 @@ test('first autocomplete suggestions do not wait for the full-vault index',async
   writerUi:(_pt,en)=>en,
   setTimeout,clearTimeout,console
  });
- vm.runInContext(source,c);
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',c);
  let releaseRead,reads=0;
  const file={path:'Current.md',basename:'Current',extension:'md',stat:{mtime:1,size:10}};
  const editor={getValue:()=> 'alpha beta',getLine:()=> 'alp',posToOffset:()=>0};

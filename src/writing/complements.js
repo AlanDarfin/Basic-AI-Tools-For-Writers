@@ -156,7 +156,9 @@ class WriterComplements extends EditorSuggest{
  async getSuggestions(context){
   if(!this.options.enabled)return [];
   const rebuild=()=>this.rebuild().catch(error=>console.warn('[Basic AI] autocomplete index:',error));
-  if(!this.ready)await rebuild();else if(this.dirty)void rebuild();
+  // Never make the first editor suggestion wait for a full-vault scan.
+  // Current-note candidates remain available while the vault index builds in the background.
+  if(!this.ready||this.dirty)void rebuild();
   const query=String(context.query||''),key=this.options.caseSensitive?query:query.toLocaleLowerCase(),candidates=new Map();
   const add=(word,insert,score,source)=>{
    if(!word||word===query||word.length>128)return;

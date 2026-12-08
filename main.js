@@ -44651,6 +44651,10 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEditorExtension(ViewPlugin.fromClass(class{
       constructor(view){
         this.view=view;this.timer=null;this.hoverKey='';
+        // Touch-first WebViews do not have hover. Avoid installing mouse-move
+        // listeners on every editor there; taps and keyboard navigation remain.
+        this.supportsHover=typeof window==='undefined'||!window.matchMedia||
+         window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         // Read exact decoration offsets instead of guessing where the caret is.
         // Hovering an underline must work even if the caret is somewhere else.
         this.markAt=event=>{
@@ -44696,18 +44700,22 @@ module.exports=class AlansOfflineDictionary extends Plugin{
          if(Number.isInteger(position))this.schedule({position,caret:true},90);
         };
         this.onPointerLeave=()=>{this.hoverKey='';clearTimeout(this.timer);this.timer=null;};
-        view.dom.addEventListener('pointermove',this.onPointerMove,{passive:true});
+        if(this.supportsHover){
+         view.dom.addEventListener('pointermove',this.onPointerMove,{passive:true});
+         view.dom.addEventListener('pointerleave',this.onPointerLeave);
+        }
         view.dom.addEventListener('pointerup',this.onPointerUp);
         view.dom.addEventListener('keyup',this.onKeyUp);
-        view.dom.addEventListener('pointerleave',this.onPointerLeave);
         view.dom.addEventListener('touchend',this.onTouchEnd,{passive:true});
       }
       destroy(){
        clearTimeout(this.timer);
-       this.view.dom.removeEventListener('pointermove',this.onPointerMove);
+       if(this.supportsHover){
+        this.view.dom.removeEventListener('pointermove',this.onPointerMove);
+        this.view.dom.removeEventListener('pointerleave',this.onPointerLeave);
+       }
        this.view.dom.removeEventListener('pointerup',this.onPointerUp);
        this.view.dom.removeEventListener('keyup',this.onKeyUp);
-       this.view.dom.removeEventListener('pointerleave',this.onPointerLeave);
        this.view.dom.removeEventListener('touchend',this.onTouchEnd);
       }
     }));

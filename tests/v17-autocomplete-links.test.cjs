@@ -24,6 +24,8 @@ test('internal-link autocomplete only visits matching prefix candidates after it
   app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}
  };
  const index=new context.WriterComplements(plugin);
+ // Isolate the link-prefix path from the separate initial vault vocabulary build.
+ index.ready=true;index.dirty=false;
  const first=await index.getSuggestions({query:'alpha'});
  assert.deepEqual(Array.from(first,x=>x.word),['Alpha Draft','Alpha Final']);
  assert.equal(enumerations,1);

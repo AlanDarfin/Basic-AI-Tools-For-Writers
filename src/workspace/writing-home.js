@@ -107,6 +107,21 @@ function writerV8HomeTopFiles(plugin,count=12,getFiles=()=>plugin.app.vault.getM
  for(const entry of newest){paths.push(entry.file);used.add(entry.file.path);}
  return paths.slice(0,count);
 }
+function writerV16HomeTodayFiles(files,midnight,limit=24){
+ const newest=[],max=Math.max(0,Math.floor(Number(limit)||0));
+ if(!max)return newest;
+ const start=midnight instanceof Date?midnight.getTime():Number(midnight)||0;
+ for(const file of files||[]){
+  if(!file)continue;
+  const mtime=file.stat?.mtime||0;
+  if(mtime<start)continue;
+  const entry={file,mtime};
+  const index=newest.findIndex(item=>mtime>item.mtime);
+  if(index<0){if(newest.length<max)newest.push(entry);}
+  else{newest.splice(index,0,entry);if(newest.length>max)newest.pop();}
+ }
+ return newest.map(item=>item.file);
+}
 function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[]){
  const since=Date.now()-7*86400000;
  return {notes:files.length,recent:files.filter(f=>(f.stat?.mtime||0)>=since).length,
@@ -1103,9 +1118,7 @@ class WriterV8HomeView extends ItemView{
  renderToday(parent,markdownFiles=this.app.vault.getMarkdownFiles?.()||[]){
   const box=this.card(parent,'today','Editadas hoje','Edited today'),midnight=new Date();
   midnight.setHours(0,0,0,0);
-  const files=markdownFiles
-   .filter(file=>(file.stat?.mtime||0)>=midnight.getTime())
-   .sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0)).slice(0,24);
+  const files=writerV16HomeTodayFiles(markdownFiles,midnight,24);
   this.renderNoteRows(box,files,'today');
  }
  renderNoteRows(box,files,kind){

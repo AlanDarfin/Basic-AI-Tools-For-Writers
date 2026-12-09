@@ -93,12 +93,62 @@ test('AI context menu groups all actions after later subscribers add them and pr
  assert.equal(api.writerV1044AiKey('Sinônimos'),'synonyms');
  assert.equal(api.writerV1044AiKey('Adicionar link'),'');
 });
-test('Homepage focuses search on desktop and replaces its own leaf',()=>{
- const code=source('src/workspace/writing-home.js');
- assert.match(code,/this\.homeSearchInput=input/);
- assert.match(code,/if\(!writerV8HomeIsMobile\(this\.plugin\)\)/);
- assert.match(code,/activeLeaf===this\.leaf/);
- assert.match(code,/this\.homeSearchInput\.focus\(\{preventScroll:true\}\)/);
- assert.match(code,/const leaf=this\.leaf\|\|this\.app\.workspace\.activeLeaf/);
- assert.doesNotMatch(code,/getLeaf\?\.\('tab'\)/);
+function homeFixture({mobile=false,active=true}={}){
+ const timeouts=new Map(),intervals=new Map(),focus=[],opened=[];
+ let next=0;
+ const leaf={openFile:file=>opened.push(file)};
+ const workspace={activeLeaf:active?leaf:{openFile:()=>assert.fail('Should not open in another leaf')},
+  getLeaf:()=>assert.fail('Should not create another leaf')};
+ class TFile {}
+ const {WriterV8HomeView}=expose('src/workspace/writing-home.js',['WriterV8HomeView'],{
+  ItemView:class{constructor(leaf){this.leaf=leaf;this.app={workspace};}},TFile,
+  writerV8HomeIsMobile:()=>mobile,
+  setTimeout(fn){const id=++next;timeouts.set(id,fn);return id;},
+  clearTimeout:id=>timeouts.delete(id),
+  setInterval(fn){const id=++next;intervals.set(id,fn);return id;},
+  clearInterval:id=>intervals.delete(id)
+ });
+ const view=new WriterV8HomeView(leaf,{});
+ view.render=()=>{view.homeSearchInput={isConnected:true,focus:options=>focus.push(['vault',options.preventScroll])};};
+ view.disposeSurfingBar=()=>{};
+ return {view,leaf,workspace,focus,opened,timeouts,intervals,TFile};
+}
+test('Homepage focuses the connected Surfing field or falls back to vault search on desktop',async()=>{
+ const {view,focus,timeouts,intervals}=homeFixture();
+ await view.onOpen();
+ const pending=[...timeouts.values()][0];
+ view.homeSurfingInput={isConnected:false,focus:()=>assert.fail('Detached omnibox should not receive focus')};
+ pending();
+ assert.deepEqual(focus,[['vault',true]]);
+ await view.onClose();
+ assert.equal(timeouts.size,0);
+ assert.equal(intervals.size,0);
+ await view.onOpen();
+ view.homeSurfingInput={isConnected:true,focus:opts=>focus.push(['web',opts.preventScroll])};
+ [...timeouts.values()][0]();
+ assert.deepEqual(focus,[['vault',true],['web',true]]);
+ await view.onClose();
+});
+test('Homepage never steals focus on mobile, after a tab switch, or after closing',async()=>{
+ const mobile=homeFixture({mobile:true});
+ await mobile.view.onOpen();
+ assert.equal(mobile.timeouts.size,0);
+ await mobile.view.onClose();
+ const desktop=homeFixture();
+ await desktop.view.onOpen();
+ const pending=[...desktop.timeouts.values()][0];
+ desktop.workspace.activeLeaf={};
+ pending();
+ assert.deepEqual(desktop.focus,[]);
+ await desktop.view.onClose();
+ desktop.workspace.activeLeaf=desktop.leaf;
+ pending();
+ assert.deepEqual(desktop.focus,[]);
+});
+test('Homepage opens notes in its own leaf, never in a new or unrelated tab',()=>{
+ const {view,opened,TFile}=homeFixture({active:false});
+ const file=new TFile();
+ view.openFile({});
+ view.openFile(file);
+ assert.deepEqual(opened,[file]);
 });

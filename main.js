@@ -2582,7 +2582,7 @@ class WriterVariants{
     md.editor.setCursor(md.editor.offsetToPos(p));
     plugin.writerVariants.open();
    };view.dom.addEventListener('pointerup',this.onPointerUp);}
-   update(update){if(update.docChanged||update.viewportChanged)this.decorations=this.build();}
+   update(update){if(update.docChanged)this.decorations=this.build();}
    build(){
     if(!plugin.settings?.variants?.enabled||plugin.settings.variants.decorate===false)return Decoration.none;
     const text=this.view.state.doc.toString(),variants=writerParseVariants(text).slice(0,500);
@@ -21903,10 +21903,14 @@ function writerV92RenderProgress(plugin,source,el,ctx){
   const cfg={...options};
   if(key)cfg.value=writerV92StoredValue(values,key,options.value);
   const data=writerV92ProgressData(cfg);
-  name.setText(String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id])));
-  bar.setAttribute('aria-valuenow',String(data.percent));
-  bar.setAttribute('aria-label',name.textContent);
-  fill.style.width=data.percent+'%';
+  const title=String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id]));
+  if(name.textContent!==title)name.setText(title);
+  const percent=String(data.percent);
+  if(bar.getAttribute?.('aria-valuenow')!==percent)bar.setAttribute('aria-valuenow',percent);
+  const ariaLabel=name.textContent;
+  if(bar.getAttribute?.('aria-label')!==ariaLabel)bar.setAttribute('aria-label',ariaLabel);
+  const width=percent+'%';
+  if(fill.style.width!==width)fill.style.width=width;
  };
  if(isManual&&options.button==='true'&&key){
   for(const [label,delta] of [['−',-1],['+',1]]){
@@ -39787,6 +39791,13 @@ class WriterV134DraftRecovery{
      }):[...this.persisted.values()].filter(entry=>!removed.has(persistedIdentities.get(entry.path)));
      if(!enabled)for(const entry of entries)identities.set(entry.path,persistedIdentities.get(entry.path));
      const raw=this.serialize(entries);
+     // Repeated scheduling can leave revision ahead while output is already
+     // exactly persisted. Avoid rewriting two full recovery documents.
+     if(raw===this.lastGood&&!removed.size&&enabled){
+      this.savedRevision=revision;
+      if(this.revision===revision){this.notify('saved');return;}
+      continue;
+     }
      this.notify(enabled?'pending':'disabled');
      await this.mkdir();
      if(this.lastGood!==null){

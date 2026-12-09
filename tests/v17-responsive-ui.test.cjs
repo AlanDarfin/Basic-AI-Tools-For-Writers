@@ -175,7 +175,6 @@ test('clock and countdown skip setText calls when rendered content is unchanged'
  assert.equal(countdown.calls(),1,'unchanged remaining interval produces no DOM writes');
 });
 
-
 test('homepage today widget selects a bounded newest set without sorting the whole day',()=>{
  const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
  const start=source.indexOf('function writerV16HomeTodayFiles(');
@@ -194,4 +193,64 @@ test('homepage today widget selects a bounded newest set without sorting the who
  assert.equal(result.length,24);
  assert.deepEqual(Array.from(result,file=>file.path),Array.from({length:24},(_,i)=>'Note-'+(4999-i*2)+'.md'));
  assert.equal(mtimeReads,5000,'each candidate timestamp should be read exactly once');
+});
+
+test('progress redraw skips identical DOM attribute and style writes',()=>{
+ let sync=null,textWrites=0,attributeWrites=0,styleWrites=0,assignedWidth='';
+ const name={textContent:'',setText(value){textWrites++;this.textContent=String(value);}};
+ const bar={attrs:{role:'progressbar','aria-valuemin':'0','aria-valuemax':'100'},
+  getAttribute(key){return this.attrs[key]||null;},setAttribute(key,value){attributeWrites++;this.attrs[key]=String(value);}};
+ const fill={style:{get width(){return assignedWidth;},set width(value){styleWrites++;assignedWidth=value;}}};
+ bar.createDiv=()=>fill;
+ const controls={createEl(){return {addEventListener(){}};}};
+ const host={dataset:{},createEl(){return name;},createDiv(options={}){if(options.cls==='writer-v92-progress-track')return bar;if(options.cls==='writer-v92-progress-controls')return controls;return {createEl(){}};},addEventListener(type,callback){if(type==='writer-widget-sync')sync=callback;}};
+ const context=vm.createContext({console,String,Number,Math,Array,Map,Set,writerUi:(pt,en)=>en,
+  writerV92BlockOptions:()=>({id:'p',kind:'value',name:'Progress'}),
+  writerV92StoredValue:()=>0,writerV92ProgressData:()=>({percent:50,value:5,min:0,max:10}),
+  writerV92Clamp:x=>x,writerV92UpdateWidgetValue:()=>{}});
+ vm.runInContext(slice('src/blocks/interactive-widgets.js','function writerV92RenderProgress','function writerV92RenderColumns'),context);
+ context.writerV92RenderProgress({settings:{}},'', {createDiv:()=>host},{});
+ const baselineText=textWrites,baselineAttributes=attributeWrites,baselineStyle=styleWrites;
+ sync();sync();
+ assert.equal(textWrites,baselineText,'unchanged title produces no text writes');
+ assert.equal(attributeWrites,baselineAttributes,'unchanged ARIA values produce no attribute writes');
+ assert.equal(styleWrites,baselineStyle,'unchanged width produces no style writes');
+});
+
+test('writing variants rebuild on document changes but not viewport scrolling',()=>{
+ let parseCalls=0,ViewClass=null;
+ const context=vm.createContext({console,Array,String,Number,Set,Map,Date,Math,
+  writerUi:(_pt,en)=>en,
+  writerParseVariants:()=>{parseCalls++;return [];},
+  ViewPlugin:{fromClass:cls=>{ViewClass=cls;return cls;}},
+  Decoration:{none:[],mark:()=>({range:()=>({})}),set:()=>[]}});
+ const api=vm.runInContext(read('src/writing/variants.js')+'\n({WriterVariants})',context);
+ const plugin={settings:{variants:{enabled:true,decorate:true}}};
+ const make=new api.WriterVariants(plugin); // instance only used to reach editorExtension
+ make.editorExtension();
+ assert.ok(ViewClass);
+ const view={state:{doc:{toString:()=>''}},dom:{addEventListener(){},removeEventListener(){}}};
+ const instance=new ViewClass(view);
+ const baseline=parseCalls;
+ instance.update({viewportChanged:true,docChanged:false});
+ assert.equal(parseCalls,baseline,'scrolling does not rescan the full document');
+ instance.update({viewportChanged:false,docChanged:true});
+ assert.equal(parseCalls,baseline+1,'document edits rescan once');
+});
+
+test('draft recovery skips dual rewrites when serialized output is unchanged',async()=>{
+ const writes=[];
+ const adapter={exists:async()=>false,read:async()=>'',mkdir:async()=>{},write:async(path,value)=>{writes.push([path,value]);}};
+ const plugin={settings:{v11Studio:{recoveryEnabled:true}},manifest:{id:'test',dir:'plugins/test'},
+  _writerV11Drafts:new Map(),app:{vault:{configDir:'.obsidian',adapter}}};
+ const context=vm.createContext({console,JSON,Date,Map,Set,Array,String,Number,Math,Promise,Error,WeakMap,
+  writerUi:(_pt,en)=>en,setTimeout:()=>1,clearTimeout:()=>{}});
+ const api=vm.runInContext(read('src/persistence/draft-recovery.js')+'\n({WriterV134DraftRecovery})',context);
+ const recovery=new api.WriterV134DraftRecovery(plugin);
+ await recovery.ready;
+ recovery.capture('Book/A.md','a','b');await recovery.flush();
+ const baseline=writes.length;
+ assert.ok(baseline>=1,'initial changed output is persisted');
+ recovery.capture('Book/B.md','x','x');await recovery.flush();
+ assert.equal(writes.length,baseline,'revision advances but unchanged serialization performs zero writes');
 });

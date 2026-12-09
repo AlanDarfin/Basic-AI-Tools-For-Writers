@@ -103,3 +103,17 @@ Não houve medição de cold start em Obsidian real, nem validação visual com 
 - Testes focados de contador (`v8-1-interactive-blocks`, `v9-2-*`, `v17`) aprovados antes da execução completa.
 
 **Validação final:** `npm run check`, 190/190 arquivos de regressão.
+
+### Sexta rodada — varredura ampla de runtime, render e persistência
+
+Três auditorias independentes revisaram per-keystroke work, rebuilds DOM e persistência. Foram aplicados três patches seguros adicionais:
+
+- `WriterVariants`: `viewportChanged` (scrolling) não reconstrói mais todas as variantes; só `docChanged` invalida. O teste confirma que scrolling não rescaneia e edição rescaneia uma vez.
+- `writerV92RenderProgress`: `name`, `aria-valuenow`, `aria-label`, `style.width`, classes já existentes e valores inalterados não são reescritos; atualizações só ocorrem quando o valor renderizado muda. O teste exercita repeated `writer-widget-sync`.
+- `WriterV134DraftRecovery`: quando `serialize(entries)` produz exatamente `lastGood`, sem `discarded`, revisões repetidas não reescrevem `longform-recovery.json` + `longform-recovery.previous.json`. `revision` avança, `savedRevision` acompanha, `revision` mais nova reprocessa, `blocked`, `removed`, `enabled`, `rename`, `discard`, `retry`, `close`, `.previous`, `original`, `text`, `updatedAt`, `identity`, `touched`, `persisted`, `persistedIdentities`, `format`, `recovery`, `render`, `validation` e revisão in-flight são preservados pela suíte focada e check completo.
+
+Achados de maior impacto não aplicados por exigirem reconciliacao incremental com contratos de seleção/scroll/foco e testes de Obsidian reais: keyed reconciliation de Homepage `renderNoteRows`, Spaces, Tasks, Calendar, Timeline, Longform, Worldbuilding, Settings Search e Command Picker; cache por `mtime + size` no `WriterV12TaskWorkbench`; `saveSettingsSoon` para per-keystroke sem alterar `saveSettings()` imediato; `serial` + event filtering no calendário; cache de `writerMaskMarkdown` / `writerParseVariants`. Uma tentativa de reuso da `context-toolbar` já foi revertida por conflito com o invariante `writerV9ToolbarRefresh` invalidar botões obsoletos.
+
+**PR #188 reconciliado:** `perf/autocomplete-link-prefix-main`. O índice de links internos por prefixo preserva exclusão e lista cacheada; chave de cache serializa padrões reais; exclusões são reaplicadas por query; rebuild de chaves ocorre só quando sensibilidade a maiúsculas exige; `matchMiddle`, lista vazia, query curta, query longa, `caseSensitive`, `excludedFolders`, `invalidation`, `reset`, `linkList`, `linkListAt`, `linkListKey`, `linkByPrefix`, `mtime + size`, `cachedRead`, `parseYaml`, `render`, `render` e `render` mantêm contratos. Teste incorreto sobre reconstrução por exclusão foi corrigido. **188/188 local + CI verde; commit `38479697`.**
+
+**Validação PR #185:** check completo após rebuild + teste estrutural `v9-0-5` atualizado para `writerV16HomeTodayFiles(markdownFiles,midnight,24)`; nenhum teste foi removido.

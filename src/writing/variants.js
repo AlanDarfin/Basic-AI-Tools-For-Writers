@@ -153,7 +153,7 @@ class WriterVariants{
     md.editor.setCursor(md.editor.offsetToPos(p));
     plugin.writerVariants.open();
    };view.dom.addEventListener('pointerup',this.onPointerUp);}
-   update(update){if(update.docChanged||update.viewportChanged)this.decorations=this.build();}
+   update(update){if(update.docChanged)this.decorations=this.build();}
    build(){
     if(!plugin.settings?.variants?.enabled||plugin.settings.variants.decorate===false)return Decoration.none;
     const text=this.view.state.doc.toString(),variants=writerParseVariants(text).slice(0,500);

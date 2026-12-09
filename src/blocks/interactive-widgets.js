@@ -73,10 +73,14 @@ function writerV92RenderProgress(plugin,source,el,ctx){
   const cfg={...options};
   if(key)cfg.value=writerV92StoredValue(values,key,options.value);
   const data=writerV92ProgressData(cfg);
-  name.setText(String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id])));
-  bar.setAttribute('aria-valuenow',String(data.percent));
-  bar.setAttribute('aria-label',name.textContent);
-  fill.style.width=data.percent+'%';
+  const title=String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id]));
+  if(name.textContent!==title)name.setText(title);
+  const percent=String(data.percent);
+  if(bar.getAttribute?.('aria-valuenow')!==percent)bar.setAttribute('aria-valuenow',percent);
+  const ariaLabel=name.textContent;
+  if(bar.getAttribute?.('aria-label')!==ariaLabel)bar.setAttribute('aria-label',ariaLabel);
+  const width=percent+'%';
+  if(fill.style.width!==width)fill.style.width=width;
  };
  if(isManual&&options.button==='true'&&key){
   for(const [label,delta] of [['−',-1],['+',1]]){

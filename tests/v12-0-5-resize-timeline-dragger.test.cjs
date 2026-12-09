@@ -96,10 +96,10 @@ test('branched Timeline styles keep connectors and cards inside the Timeline scr
  assert.match(branch,/\.is-crossing\{[^}]*linear-gradient\(to bottom,[^}]*transparent/);
  const {collectRules}=require('../scripts/css-v13-audit.js');
  for(const {selector} of collectRules(branch))
-  for(const scoped of selector.split(/,(?![^()]*\\))/)){
+  for(const scoped of selector.split(/,(?![^()]*\))/)){
    // Shared narrative line variants are also declared after the branch section.
    // Only selectors targeting branch rails/cards must require the branch scope.
    if(/writer-v95-timeline-(?:branch-|date-cards)/.test(scoped))
-    assert.match(scoped,/^\\s*\\.writer-v95-timeline\\.is-(?:narrative-timeline\\.is-)?branched\\b/);
+    assert.match(scoped,/^\s*\.writer-v95-timeline\.is-(?:narrative-timeline\.is-)?branched\b/);
   }
 });

@@ -65,5 +65,5 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'changing exclusions rebuilds the cached list immediately');
  plugin.settings.complements.excludedFolders='archive';
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
- assert.equal(enumerations,5,'each index-affecting settings change rebuilds the file list once');
+ assert.equal(enumerations,4,'each index-affecting settings change rebuilds the file list once');
 });

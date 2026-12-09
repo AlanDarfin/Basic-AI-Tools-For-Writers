@@ -118,6 +118,8 @@ function writerV92RenderWidget(plugin,source,el,ctx){
   const format=options.format==='12hr'?'en-US':'pt-BR';
   const text=date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'});
   if(clockNode){
+   const current=clockNode.textContent!=null?clockNode.textContent:clockNode.text;
+   if(current===text)return;
    if(typeof clockNode.setText==='function')clockNode.setText(text);else clockNode.textContent=text;
    return;
   }
@@ -134,12 +136,13 @@ function writerV92RenderWidget(plugin,source,el,ctx){
  }else if(kind==='countdown'){
   const target=new Date(options.date||'');
   const label=host.createEl('strong');
+  const put=text=>{if(label.textContent!==text)label.setText(text);};
   const draw=()=>{
    const diff=target.getTime()-Date.now();
-   if(!Number.isFinite(diff)){label.setText(writerUi('Data inválida','Invalid date'));return;}
-   if(diff<=0){label.setText(options.completedlabel||writerUi('Concluído','Completed'));return;}
+   if(!Number.isFinite(diff)){put(writerUi('Data inválida','Invalid date'));return;}
+   if(diff<=0){put(options.completedlabel||writerUi('Concluído','Completed'));return;}
    const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60;
-   label.setText(days+'d '+hours+'h '+mins+'m');
+   put(days+'d '+hours+'h '+mins+'m');
   };
   draw();const timer=setInterval(draw,30000);
   const Child=require('obsidian').MarkdownRenderChild;

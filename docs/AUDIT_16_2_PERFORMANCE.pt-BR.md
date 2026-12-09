@@ -87,3 +87,11 @@ Não houve medição de cold start em Obsidian real, nem validação visual com 
 - `CONTRIBUTING.md` documenta o comportamento. Fecha o item 1 da lista "cheapest, highest-value" da auditoria interna V16: `npm test` num checkout sem `node_modules` passa sem `npm run build` prévio, porque o `pretest` instala `vendor/visual-kit` quando necessário.
 
 **Validação:** `npm test` num checkout sem `vendor/visual-kit/node_modules`, verificado explicitamente.
+
+### Quarta rodada — atualizações de widgets sem mutação inútil
+
+- O widget `clock` reutiliza seu elemento `<time>` (rodada anterior) e agora não chama `setText()` quando o conteúdo renderizado não mudou. Com `hideseconds=true`, a maioria dos tiques de 1 s deixa o DOM intacto; no modo com segundos, só escreve quando o texto realmente muda.
+- O widget `countdown`, que atualiza a cada 30 s, não chama `setText()` enquanto o mesmo intervalo (`Xd Yh Zm`) permanece; em vez disso, só escreve quando o conteúdo muda. Textos `Concluído`, `Data inválida` e `Concluído` personalizado já só são escritos nas transições relevantes, sem rebuild.
+- Tentativa revertida: reutilizar a barra `context-toolbar` sem reconstruir contrariou o contrato testado `writerV9ToolbarRefresh invalida botões obsoletos`; nada dessa tentativa entrou no commit.
+
+**Validação:** `npm run build` + `npm run check`, 190/190 arquivos de regressão.

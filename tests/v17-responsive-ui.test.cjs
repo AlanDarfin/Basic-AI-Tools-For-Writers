@@ -56,11 +56,12 @@ test('clock widget updates its existing time element instead of rebuilding the s
  let tick=null,cleared=0;
  let empties=0;
  const nodes=[];
+ let setTextCalls=0;
  const host={
   dataset:{},
   empty(){empties++;nodes.length=0;},
-  createEl(tag,{text}){
-   const node={tag,text,setText(value){this.text=value;},textContent:value=>{}};
+  createEl(tag,{text}={}){
+   const node={tag,textContent:String(text||''),setText(value){setTextCalls++;this.textContent=String(value);}};
    nodes.push(node);return node;
   }
  };
@@ -78,7 +79,7 @@ test('clock widget updates its existing time element instead of rebuilding the s
  context.writerV92RenderWidget({settings:{}},'type: clock',el,ctx);
  assert.equal(nodes.length,1);
  const original=nodes[0];
- const initial=original.text;
+ const initial=original.textContent;
  tick();
  assert.equal(nodes.length,1,'still one <time> node after a tick');
  assert.equal(nodes[0],original,'the same node is reused');

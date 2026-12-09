@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const search=fs.readFileSync('src/workspace/workspace-ux.js','utf8');
+const search=fs.readFileSync('src/core/ui-foundation.js','utf8')+'\n'+fs.readFileSync('src/workspace/workspace-ux.js','utf8');
 const css=fs.readFileSync('src/styles/features/v10-2-workflow.css','utf8');
 const data=[
  ['underline','underline','Sublinhado','Underline'],
@@ -63,9 +63,9 @@ test('mobile query renders three groups, six destinations, no black buttons',()=
  input.value='Su';result.update();
  const feedback=cls(root,'writer-v1050-results')[0];
  assert.equal(feedback.hidden,false);
- assert.equal(cls(feedback,'writer-v1050-result-group').length,3);
- assert.equal(cls(feedback,'writer-v1050-result-target').length,6);
- assert.match(cls(feedback,'writer-v1050-result-count')[0].textContent,/Configurações: 3 · locais: 6/);
+ assert.equal(cls(feedback,'writer-v1050-result-group').length,4);
+ assert.equal(cls(feedback,'writer-v1050-result-target').length,7);
+ assert.match(cls(feedback,'writer-v1050-result-count')[0].textContent,/Configurações: 4 · locais: 7/);
  assert.equal(allNodes(feedback).filter(n=>n.tag==='button').length,0);
  const first=cls(feedback,'writer-v1050-result-group')[0];
  assert.equal(cls(first,'writer-v1050-result-title')[0].textContent,'Sublinhado');
@@ -96,12 +96,15 @@ test('empty query hides results and keeps settings untouched',()=>{
 test('results have self-contained layouts, independent of legacy button and panel selectors',()=>{
  const start=css.indexOf('/* 10.4.10: self-contained settings search results.');
  assert.ok(start>=0);
- const styles=css.slice(start);
+ const end=css.indexOf('/* Local note discovery, safe trash management',start);
+ assert.ok(end>start);
+ const styles=css.slice(start,end);
  assert.match(styles,/\.writer-v1050-settings-search \.writer-v1050-result-group/);
  assert.match(styles,/display:flex;flex-direction:column/);
  assert.match(styles,/\.writer-v1050-result-target:focus-visible/);
  assert.match(styles,/\.writer-v1050-results\[hidden\]\{display:none/);
- assert.doesNotMatch(styles,/\.dictionary-settings-panel|button\.writer-v1048/);
+ const body=styles.slice(styles.indexOf('*/')+2);
+ assert.doesNotMatch(body,/\.dictionary-settings-panel|button\.writer-v1048/);
  assert.doesNotMatch(search,/createEl\('button',\{cls:'writer-v1048-search-result'/);
  assert.doesNotMatch(styles,/:has\s*\(|!important\b/);
  assert.doesNotMatch(css,/\/\* A search result is a full-width list row/);

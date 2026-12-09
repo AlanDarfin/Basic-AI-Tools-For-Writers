@@ -145,6 +145,13 @@ function lfMigrateProjectPaths(settings,oldPath,newPath){
  return changed;
 }
 function lfUnescape(s){return String(s||'').replace(/\\n/g,'\n').replace(/\\t/g,'\t');}
+function writerProjectIndexes(view){
+ const cached=view._writerProjectIndexCache;
+ if(cached)return cached.items;
+ const items=view.app.vault.getMarkdownFiles().map(file=>longformIndex(file,view.app)).filter(Boolean);
+ view._writerProjectIndexCache={items,paths:new Set(items.map(project=>project.file.path))};
+ return items;
+}
 class ProjectsView extends ItemView{
  constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;}
  getViewType(){return PROJECT_VIEW;}
@@ -170,9 +177,10 @@ class ProjectsView extends ItemView{
     tabs.scrollLeft+=event.deltaY;event.preventDefault();
    }
   },{passive:false});
-  this.registerEvent(this.app.vault.on('create',()=>this.queueRender()));
-  this.registerEvent(this.app.vault.on('delete',()=>this.queueRender()));
+  this.registerEvent(this.app.vault.on('create',()=>{this.invalidateIndexes();this.queueRender();}));
+  this.registerEvent(this.app.vault.on('delete',()=>{this.invalidateIndexes();this.queueRender();}));
   this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
+   this.invalidateIndexes();
    if(oldPath&&file?.path){
     const saved=this.plugin.settings.lastLongformProject;
     const next=writerProjectRenamedPath(saved,oldPath,file.path);
@@ -189,6 +197,8 @@ class ProjectsView extends ItemView{
    this.queueRender();
   }));
   this.registerEvent(this.app.metadataCache.on('changed',file=>{
+   const cached=this._writerProjectIndexCache;
+   if(cached&&file instanceof TFile&&(cached.paths.has(file.path)||longformIndex(file,this.app)))this.invalidateIndexes();
    const notes=this.currentProject&&this.notesRoot(this.currentProject)+'/';
    const changedScene=this.currentProject&&['scenes','board','structure','analytics'].includes(this.activeTab)
     &&this.activeScenes(this.currentProject).some(scene=>this.resolveScene(this.currentProject,scene.title)?.path===file?.path);
@@ -204,7 +214,8 @@ class ProjectsView extends ItemView{
  }
  queueRender(){if(this.writerProjectClosed)return;clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>this.render(),220);}
  async onClose(){this.writerProjectClosed=true;this.renderToken++;this.writerSettingsObserver?.disconnect();clearTimeout(this.refreshTimer);clearTimeout(this.sessionSaveTimer);if(this.sessionClock!=null)clearInterval(this.sessionClock);this.clearScenePickup();this.clearSessionJobs();await this.plugin.saveSettings();}
- indexes(){return this.app.vault.getMarkdownFiles().map(f=>longformIndex(f,this.app)).filter(Boolean);}
+ invalidateIndexes(){this._writerProjectIndexCache=null;}
+ indexes(){return writerProjectIndexes(this);}
  async render(){
   const root=this.root;
   if(!root||this.writerProjectClosed)return;

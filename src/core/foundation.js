@@ -20,6 +20,25 @@ function writerV6ProtectedRanges(source){
  return ranges;
 }
 function writerV6Overlaps(ranges,from,to){return ranges.some(([a,b])=>from<b&&to>a);}
+/* Resolve a CodeMirror view to its Markdown path at most once per editor.
+   Live Preview decorations and automatic navigation ask for this on every
+   transaction; the leaf list is stable between layout/file-change events. */
+function writerMarkdownViewInfo(app,view){
+ if(!view)return {path:'',file:null};
+ const cache=app?._writerMarkdownViewPaths||(app._writerMarkdownViewPaths=new WeakMap());
+ const cached=cache.get(view);
+ if(cached)return cached;
+ let info={path:'',file:null};
+ for(const leaf of app?.workspace?.getLeavesOfType?.('markdown')||[])
+  if(leaf.view?.editor?.cm===view){info={path:leaf.view?.file?.path||'',file:leaf.view?.file||null};break;}
+ cache.set(view,info);
+ return info;
+}
+function writerMarkdownViewPath(app,view){return writerMarkdownViewInfo(app,view).path;}
+function writerMarkdownViewFile(app,view){return writerMarkdownViewInfo(app,view).file;}
+function writerMarkdownViewPathsReset(app){
+ if(app&&app._writerMarkdownViewPaths)app._writerMarkdownViewPaths=new WeakMap();
+}
 function writerV6SafeTextNodes(root){
  if(!root?.ownerDocument?.createTreeWalker)return [];
  const walker=root.ownerDocument.createTreeWalker(root,4),nodes=[];

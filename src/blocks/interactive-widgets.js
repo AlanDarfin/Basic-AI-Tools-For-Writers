@@ -73,10 +73,14 @@ function writerV92RenderProgress(plugin,source,el,ctx){
   const cfg={...options};
   if(key)cfg.value=writerV92StoredValue(values,key,options.value);
   const data=writerV92ProgressData(cfg);
-  name.setText(String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id])));
-  bar.setAttribute('aria-valuenow',String(data.percent));
-  bar.setAttribute('aria-label',name.textContent);
-  fill.style.width=data.percent+'%';
+  const title=String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id]));
+  if(name.textContent!==title)name.setText(title);
+  const percent=String(data.percent);
+  if(bar.getAttribute?.('aria-valuenow')!==percent)bar.setAttribute('aria-valuenow',percent);
+  const ariaLabel=name.textContent;
+  if(bar.getAttribute?.('aria-label')!==ariaLabel)bar.setAttribute('aria-label',ariaLabel);
+  const width=percent+'%';
+  if(fill.style.width!==width)fill.style.width=width;
  };
  if(isManual&&options.button==='true'&&key){
   for(const [label,delta] of [['−',-1],['+',1]]){
@@ -110,11 +114,20 @@ function writerV92RenderColumns(plugin,source,el,ctx){
 function writerV92RenderWidget(plugin,source,el,ctx){
  const options=writerV92BlockOptions(source),kind=options.type||'clock';
  const host=el.createDiv({cls:'writer-v92-widget'});
+ // Keep the same <time> element: rebuilding the subtree once per second
+ // invalidates layout and drops focus/selection inside rendered widgets.
+ let clockNode=null;
  const drawClock=()=>{
-  host.empty();
   const date=new Date();
   const format=options.format==='12hr'?'en-US':'pt-BR';
-  host.createEl('time',{text:date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'})});
+  const text=date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'});
+  if(clockNode){
+   const current=clockNode.textContent!=null?clockNode.textContent:clockNode.text;
+   if(current===text)return;
+   if(typeof clockNode.setText==='function')clockNode.setText(text);else clockNode.textContent=text;
+   return;
+  }
+  clockNode=host.createEl('time',{text});
  };
  if(kind==='clock'){
   drawClock();const timer=setInterval(drawClock,1000);
@@ -127,12 +140,13 @@ function writerV92RenderWidget(plugin,source,el,ctx){
  }else if(kind==='countdown'){
   const target=new Date(options.date||'');
   const label=host.createEl('strong');
+  const put=text=>{if(label.textContent!==text)label.setText(text);};
   const draw=()=>{
    const diff=target.getTime()-Date.now();
-   if(!Number.isFinite(diff)){label.setText(writerUi('Data inválida','Invalid date'));return;}
-   if(diff<=0){label.setText(options.completedlabel||writerUi('Concluído','Completed'));return;}
+   if(!Number.isFinite(diff)){put(writerUi('Data inválida','Invalid date'));return;}
+   if(diff<=0){put(options.completedlabel||writerUi('Concluído','Completed'));return;}
    const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60;
-   label.setText(days+'d '+hours+'h '+mins+'m');
+   put(days+'d '+hours+'h '+mins+'m');
   };
   draw();const timer=setInterval(draw,30000);
   const Child=require('obsidian').MarkdownRenderChild;
@@ -145,7 +159,7 @@ function writerV92RenderWidget(plugin,source,el,ctx){
   const value=host.createEl('strong');
   const start=writerV92Clamp(options.startvalue,-1e8,1e8,0);
   const current=()=>writerV92Clamp(writerV92StoredValue(values,id,start),-1e8,1e8,start);
-  const draw=()=>value.setText(String(current()));
+  const draw=()=>{const next=String(current());if(value.textContent!==next)value.setText(next);};
   host.dataset.counterId=id;
   host.addEventListener('writer-widget-sync',draw);
   draw();

@@ -288,6 +288,8 @@ class WriterAutoGrammar{
  }
  register(){
   this.plugin.registerEvent(this.plugin.app.workspace.on('editor-change',(editor,info)=>{
+   // Avoid even resolving the active file for edits when automatic review cannot run.
+   if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false)return;
    const file=info?.file||this.plugin.app.workspace.getActiveFile?.();
    if(file?.extension!=='md')return;
    this.schedule(file);

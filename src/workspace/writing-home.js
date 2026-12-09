@@ -87,11 +87,40 @@ function writerV8HomeTopFiles(plugin,count=12,getFiles=()=>plugin.app.vault.getM
  const used=new Set();
  const paths=recent.map(path=>plugin.app.vault.getAbstractFileByPath(path))
   .filter(f=>{if(!(f instanceof TFile)||f.extension!=='md'||used.has(f.path))return false;used.add(f.path);return true;});
- if(paths.length>=count)return paths.slice(0,count);
- const seen=used;
- const last=getFiles().slice().sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0));
- for(const file of last){if(paths.length>=count)break;if(!seen.has(file.path)){paths.push(file);seen.add(file.path);}}
+ const remaining=Math.max(0,Math.floor(Number(count)||0)-paths.length);
+ if(!remaining)return paths.slice(0,count);
+ // Keep only the newest N files while scanning. Sorting the entire vault on
+ // every homepage render costs O(n log n) and allocates a second large array.
+ // Stable insertion preserves the previous sort order when timestamps tie.
+ const newest=[];
+ for(const file of getFiles()){
+  if(!file||used.has(file.path))continue;
+  const entry={file,mtime:file.stat?.mtime||0};
+  const index=newest.findIndex(item=>entry.mtime>item.mtime);
+  if(index<0){
+   if(newest.length<remaining)newest.push(entry);
+  }else{
+   newest.splice(index,0,entry);
+   if(newest.length>remaining)newest.pop();
+  }
+ }
+ for(const entry of newest){paths.push(entry.file);used.add(entry.file.path);}
  return paths.slice(0,count);
+}
+function writerV16HomeTodayFiles(files,midnight,limit=24){
+ const newest=[],max=Math.max(0,Math.floor(Number(limit)||0));
+ if(!max)return newest;
+ const start=midnight instanceof Date?midnight.getTime():Number(midnight)||0;
+ for(const file of files||[]){
+  if(!file)continue;
+  const mtime=file.stat?.mtime||0;
+  if(mtime<start)continue;
+  const entry={file,mtime};
+  const index=newest.findIndex(item=>mtime>item.mtime);
+  if(index<0){if(newest.length<max)newest.push(entry);}
+  else{newest.splice(index,0,entry);if(newest.length>max)newest.pop();}
+ }
+ return newest.map(item=>item.file);
 }
 function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[]){
  const since=Date.now()-7*86400000;
@@ -1089,9 +1118,7 @@ class WriterV8HomeView extends ItemView{
  renderToday(parent,markdownFiles=this.app.vault.getMarkdownFiles?.()||[]){
   const box=this.card(parent,'today','Editadas hoje','Edited today'),midnight=new Date();
   midnight.setHours(0,0,0,0);
-  const files=markdownFiles
-   .filter(file=>(file.stat?.mtime||0)>=midnight.getTime())
-   .sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0)).slice(0,24);
+  const files=writerV16HomeTodayFiles(markdownFiles,midnight,24);
   this.renderNoteRows(box,files,'today');
  }
  renderNoteRows(box,files,kind){

@@ -115,7 +115,8 @@ class WriterComplements extends EditorSuggest{
       const subset=new Map([...terms].slice(0,perFileQuota));
       next.set(file.path,subset);
      }catch(e){failed++;console.warn('[Basic AI] autocomplete index:',file.path,e.message);}
-     if(i%20===19)await Promise.resolve();
+     // Yield to the WebView event loop so large vaults do not monopolize input and paint.
+     if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
     }
    }
    if(generation!==this.generation)return;
@@ -155,7 +156,9 @@ class WriterComplements extends EditorSuggest{
  async getSuggestions(context){
   if(!this.options.enabled)return [];
   const rebuild=()=>this.rebuild().catch(error=>console.warn('[Basic AI] autocomplete index:',error));
-  if(!this.ready)await rebuild();else if(this.dirty)void rebuild();
+  // Never make the first editor suggestion wait for a full-vault scan.
+  // Current-note candidates remain available while the vault index builds in the background.
+  if(!this.ready||this.dirty)void rebuild();
   const query=String(context.query||''),key=this.options.caseSensitive?query:query.toLocaleLowerCase(),candidates=new Map();
   const add=(word,insert,score,source)=>{
    if(!word||word===query||word.length>128)return;

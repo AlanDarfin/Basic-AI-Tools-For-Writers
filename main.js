@@ -146,6 +146,13 @@ function lfMigrateProjectPaths(settings,oldPath,newPath){
  return changed;
 }
 function lfUnescape(s){return String(s||'').replace(/\\n/g,'\n').replace(/\\t/g,'\t');}
+function writerProjectIndexes(view){
+ const cached=view._writerProjectIndexCache;
+ if(cached)return cached.items;
+ const items=view.app.vault.getMarkdownFiles().map(file=>longformIndex(file,view.app)).filter(Boolean);
+ view._writerProjectIndexCache={items,paths:new Set(items.map(project=>project.file.path))};
+ return items;
+}
 class ProjectsView extends ItemView{
  constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;}
  getViewType(){return PROJECT_VIEW;}
@@ -171,9 +178,10 @@ class ProjectsView extends ItemView{
     tabs.scrollLeft+=event.deltaY;event.preventDefault();
    }
   },{passive:false});
-  this.registerEvent(this.app.vault.on('create',()=>this.queueRender()));
-  this.registerEvent(this.app.vault.on('delete',()=>this.queueRender()));
+  this.registerEvent(this.app.vault.on('create',()=>{this.invalidateIndexes();this.queueRender();}));
+  this.registerEvent(this.app.vault.on('delete',()=>{this.invalidateIndexes();this.queueRender();}));
   this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
+   this.invalidateIndexes();
    if(oldPath&&file?.path){
     const saved=this.plugin.settings.lastLongformProject;
     const next=writerProjectRenamedPath(saved,oldPath,file.path);
@@ -190,6 +198,8 @@ class ProjectsView extends ItemView{
    this.queueRender();
   }));
   this.registerEvent(this.app.metadataCache.on('changed',file=>{
+   const cached=this._writerProjectIndexCache;
+   if(cached&&file instanceof TFile&&(cached.paths.has(file.path)||longformIndex(file,this.app)))this.invalidateIndexes();
    const notes=this.currentProject&&this.notesRoot(this.currentProject)+'/';
    const changedScene=this.currentProject&&['scenes','board','structure','analytics'].includes(this.activeTab)
     &&this.activeScenes(this.currentProject).some(scene=>this.resolveScene(this.currentProject,scene.title)?.path===file?.path);
@@ -205,7 +215,8 @@ class ProjectsView extends ItemView{
  }
  queueRender(){if(this.writerProjectClosed)return;clearTimeout(this.refreshTimer);this.refreshTimer=setTimeout(()=>this.render(),220);}
  async onClose(){this.writerProjectClosed=true;this.renderToken++;this.writerSettingsObserver?.disconnect();clearTimeout(this.refreshTimer);clearTimeout(this.sessionSaveTimer);if(this.sessionClock!=null)clearInterval(this.sessionClock);this.clearScenePickup();this.clearSessionJobs();await this.plugin.saveSettings();}
- indexes(){return this.app.vault.getMarkdownFiles().map(f=>longformIndex(f,this.app)).filter(Boolean);}
+ invalidateIndexes(){this._writerProjectIndexCache=null;}
+ indexes(){return writerProjectIndexes(this);}
  async render(){
   const root=this.root;
   if(!root||this.writerProjectClosed)return;
@@ -2272,7 +2283,8 @@ class WriterComplements extends EditorSuggest{
       const subset=new Map([...terms].slice(0,perFileQuota));
       next.set(file.path,subset);
      }catch(e){failed++;console.warn('[Basic AI] autocomplete index:',file.path,e.message);}
-     if(i%20===19)await Promise.resolve();
+     // Yield to the WebView event loop so large vaults do not monopolize input and paint.
+     if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
     }
    }
    if(generation!==this.generation)return;
@@ -2312,7 +2324,9 @@ class WriterComplements extends EditorSuggest{
  async getSuggestions(context){
   if(!this.options.enabled)return [];
   const rebuild=()=>this.rebuild().catch(error=>console.warn('[Basic AI] autocomplete index:',error));
-  if(!this.ready)await rebuild();else if(this.dirty)void rebuild();
+  // Never make the first editor suggestion wait for a full-vault scan.
+  // Current-note candidates remain available while the vault index builds in the background.
+  if(!this.ready||this.dirty)void rebuild();
   const query=String(context.query||''),key=this.options.caseSensitive?query:query.toLocaleLowerCase(),candidates=new Map();
   const add=(word,insert,score,source)=>{
    if(!word||word===query||word.length>128)return;
@@ -2568,7 +2582,7 @@ class WriterVariants{
     md.editor.setCursor(md.editor.offsetToPos(p));
     plugin.writerVariants.open();
    };view.dom.addEventListener('pointerup',this.onPointerUp);}
-   update(update){if(update.docChanged||update.viewportChanged)this.decorations=this.build();}
+   update(update){if(update.docChanged)this.decorations=this.build();}
    build(){
     if(!plugin.settings?.variants?.enabled||plugin.settings.variants.decorate===false)return Decoration.none;
     const text=this.view.state.doc.toString(),variants=writerParseVariants(text).slice(0,500);
@@ -5336,6 +5350,8 @@ class WriterAutoGrammar{
  }
  register(){
   this.plugin.registerEvent(this.plugin.app.workspace.on('editor-change',(editor,info)=>{
+   // Avoid even resolving the active file for edits when automatic review cannot run.
+   if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false)return;
    const file=info?.file||this.plugin.app.workspace.getActiveFile?.();
    if(file?.extension!=='md')return;
    this.schedule(file);
@@ -8269,6 +8285,25 @@ function writerV6ProtectedRanges(source){
  return ranges;
 }
 function writerV6Overlaps(ranges,from,to){return ranges.some(([a,b])=>from<b&&to>a);}
+/* Resolve a CodeMirror view to its Markdown path at most once per editor.
+   Live Preview decorations and automatic navigation ask for this on every
+   transaction; the leaf list is stable between layout/file-change events. */
+function writerMarkdownViewInfo(app,view){
+ if(!view)return {path:'',file:null};
+ const cache=app?._writerMarkdownViewPaths||(app._writerMarkdownViewPaths=new WeakMap());
+ const cached=cache.get(view);
+ if(cached)return cached;
+ let info={path:'',file:null};
+ for(const leaf of app?.workspace?.getLeavesOfType?.('markdown')||[])
+  if(leaf.view?.editor?.cm===view){info={path:leaf.view?.file?.path||'',file:leaf.view?.file||null};break;}
+ cache.set(view,info);
+ return info;
+}
+function writerMarkdownViewPath(app,view){return writerMarkdownViewInfo(app,view).path;}
+function writerMarkdownViewFile(app,view){return writerMarkdownViewInfo(app,view).file;}
+function writerMarkdownViewPathsReset(app){
+ if(app&&app._writerMarkdownViewPaths)app._writerMarkdownViewPaths=new WeakMap();
+}
 function writerV6SafeTextNodes(root){
  if(!root?.ownerDocument?.createTreeWalker)return [];
  const walker=root.ownerDocument.createTreeWalker(root,4),nodes=[];
@@ -8367,14 +8402,20 @@ function writerV6TimestampReading(root,cfg){
   node.replaceWith(fragment);
  }
 }
-function writerV6ReadingTextStatus(plugin,element){
+function writerV6ReadingTextStatus(plugin,element,cache){
  const cfg=plugin.settings.v6.readingTime,file=plugin.app.workspace.getActiveFile?.();
  if(!writerV6Allowed(plugin,'readingTime')||(typeof writerV6ProjectToolAllowed==='function'&&!writerV6ProjectToolAllowed(plugin,'readingTime',file?.path))||!cfg.status||!file||file.extension!=='md'){
   element.textContent='';element.title='';element.removeAttribute('aria-label');element.style.display='none';return;
  }
  const view=plugin.app.workspace.getActiveViewOfType?.(MarkdownView);
  const source=view?.editor?.getValue?.()||'';
- const result=writerV6ReadingEstimate(source,cfg);
+ const configKey=[cfg.wpm,cfg.skipCode,cfg.skipFrontmatter].join('|');
+ let result;
+ if(cache?.path===file.path&&cache.source===source&&cache.configKey===configKey)result=cache.result;
+ else{
+  result=writerV6ReadingEstimate(source,cfg);
+  if(cache){cache.path=file.path;cache.source=source;cache.configKey=configKey;cache.result=result;}
+ }
  element.style.display='';
  element.textContent=result.minutes+' '+writerUi('min leitura','min read');
  const duration=result.minutes+' '+(result.minutes===1?writerUi('minuto de leitura','minute of reading'):writerUi('minutos de leitura','minutes of reading'));
@@ -8383,14 +8424,16 @@ function writerV6ReadingTextStatus(plugin,element){
  element.setAttribute('aria-label',element.title);
 }
 class WriterV6Reading{
- constructor(plugin){this.plugin=plugin;this.updateTimer=null;}
+ constructor(plugin){this.plugin=plugin;this.updateTimer=null;this.cache={};}
  register(){
   const p=this.plugin;
   const status=p.addStatusBarItem?.();
   if(status){
    status.addClass('writer-v6-reading-status');
    status.setAttribute('role','group');
-   const update=()=>{clearTimeout(this.updateTimer);this.updateTimer=setTimeout(()=>writerV6ReadingTextStatus(p,status),250);};
+   // Reading time does not need to re-parse a long manuscript after every brief pause.
+   // Debounce more generously on mobile/desktop and reuse the last count for unchanged text.
+   const update=()=>{clearTimeout(this.updateTimer);this.updateTimer=setTimeout(()=>writerV6ReadingTextStatus(p,status,this.cache),650);};
    p.registerEvent(p.app.workspace.on('active-leaf-change',update));
    p.registerEvent(p.app.vault.on('modify',file=>{if(file?.path===p.app.workspace.getActiveFile?.()?.path)update();}));
    p.registerEvent(p.app.workspace.on('editor-change',update));
@@ -9055,10 +9098,10 @@ function writerBookNavTargets(entries,currentPath){
  const cleaned=x=>x?.path&&x.path!==same?{path:x.path,title:x.title,indent:x.indent}:null;
  return {current:{path:node.path,title:node.title,indent:level},previousMain:cleaned(previousMain),nextMain:cleaned(nextMain),previousSub:cleaned(previousSub),nextSub:cleaned(nextSub)};
 }
-function writerBookNavFindProject(app,sourcePath,selectedIndex){
+function writerBookNavFindProject(app,sourcePath,selectedIndex,knownIndexes){
  const file=app.vault.getAbstractFileByPath(sourcePath);
  if(!(file instanceof TFile)||file.extension!=='md')return null;
- const indexes=app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
+ const indexes=knownIndexes||app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
  const matches=[];
  for(const index of indexes){
   const items=writerBookNavFlatten(index,app);
@@ -9068,12 +9111,13 @@ function writerBookNavFindProject(app,sourcePath,selectedIndex){
  return matches.find(x=>x.index.file.path===selectedIndex)||matches[0];
 }
 async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
- // Fast path for normal indexed YAML metadata.
- const direct=writerBookNavFindProject(app,sourcePath,selectedIndex);
- if(direct)return direct;
  const sourceFile=app.vault.getAbstractFileByPath(sourcePath);
  if(!(sourceFile instanceof TFile)||sourceFile.extension!=='md')return null;
+ // One vault enumeration serves both the metadata fast path and the YAML
+ // fallback; a stale index there used to trigger a second full-vault map.
  const indexes=app.vault.getMarkdownFiles().map(file=>longformIndex(file,app)).filter(Boolean);
+ const direct=writerBookNavFindProject(app,sourcePath,selectedIndex,indexes);
+ if(direct)return direct;
  indexes.sort((a,b)=>Number(b.file.path===selectedIndex)-Number(a.file.path===selectedIndex));
  for(const index of indexes){
   // Obsidian's metadata cache may contain the Longform header but omit or
@@ -9279,11 +9323,8 @@ class WriterBookNavigation{
   const {EditorView}=require('@codemirror/view');
   const effect=StateEffect.define(),setButtons=StateEffect.define();
   const instances=new Set(),timers=new Set();let closed=false;
-  const editorPath=view=>{
-   for(const leaf of plugin.app.workspace.getLeavesOfType('markdown')||[])
-    if(leaf.view?.editor?.cm===view)return leaf.view?.file?.path||'';
-   return '';
-  };
+  const editorPath=view=>typeof writerMarkdownViewPath==='function'?writerMarkdownViewPath(plugin.app,view):
+   (plugin.app.workspace.getLeavesOfType('markdown')||[]).find(leaf=>leaf.view?.editor?.cm===view)?.view?.file?.path||'';
   const navigationField=StateField.define({
    create:()=>null,
    update(value,tr){
@@ -9313,7 +9354,11 @@ class WriterBookNavigation{
   };
   const later=delay=>{
    if(closed)return;
-   const timer=setTimeout(()=>{timers.delete(timer);refreshEditors();},delay);timers.add(timer);
+   const timer=setTimeout(()=>{
+    timers.delete(timer);
+    if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
+    refreshEditors();
+   },delay);timers.add(timer);
   };
   const updatePreview=async()=>{
    const revision=owner.revision;
@@ -14177,11 +14222,40 @@ function writerV8HomeTopFiles(plugin,count=12,getFiles=()=>plugin.app.vault.getM
  const used=new Set();
  const paths=recent.map(path=>plugin.app.vault.getAbstractFileByPath(path))
   .filter(f=>{if(!(f instanceof TFile)||f.extension!=='md'||used.has(f.path))return false;used.add(f.path);return true;});
- if(paths.length>=count)return paths.slice(0,count);
- const seen=used;
- const last=getFiles().slice().sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0));
- for(const file of last){if(paths.length>=count)break;if(!seen.has(file.path)){paths.push(file);seen.add(file.path);}}
+ const remaining=Math.max(0,Math.floor(Number(count)||0)-paths.length);
+ if(!remaining)return paths.slice(0,count);
+ // Keep only the newest N files while scanning. Sorting the entire vault on
+ // every homepage render costs O(n log n) and allocates a second large array.
+ // Stable insertion preserves the previous sort order when timestamps tie.
+ const newest=[];
+ for(const file of getFiles()){
+  if(!file||used.has(file.path))continue;
+  const entry={file,mtime:file.stat?.mtime||0};
+  const index=newest.findIndex(item=>entry.mtime>item.mtime);
+  if(index<0){
+   if(newest.length<remaining)newest.push(entry);
+  }else{
+   newest.splice(index,0,entry);
+   if(newest.length>remaining)newest.pop();
+  }
+ }
+ for(const entry of newest){paths.push(entry.file);used.add(entry.file.path);}
  return paths.slice(0,count);
+}
+function writerV16HomeTodayFiles(files,midnight,limit=24){
+ const newest=[],max=Math.max(0,Math.floor(Number(limit)||0));
+ if(!max)return newest;
+ const start=midnight instanceof Date?midnight.getTime():Number(midnight)||0;
+ for(const file of files||[]){
+  if(!file)continue;
+  const mtime=file.stat?.mtime||0;
+  if(mtime<start)continue;
+  const entry={file,mtime};
+  const index=newest.findIndex(item=>mtime>item.mtime);
+  if(index<0){if(newest.length<max)newest.push(entry);}
+  else{newest.splice(index,0,entry);if(newest.length>max)newest.pop();}
+ }
+ return newest.map(item=>item.file);
 }
 function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[]){
  const since=Date.now()-7*86400000;
@@ -15179,9 +15253,7 @@ class WriterV8HomeView extends ItemView{
  renderToday(parent,markdownFiles=this.app.vault.getMarkdownFiles?.()||[]){
   const box=this.card(parent,'today','Editadas hoje','Edited today'),midnight=new Date();
   midnight.setHours(0,0,0,0);
-  const files=markdownFiles
-   .filter(file=>(file.stat?.mtime||0)>=midnight.getTime())
-   .sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0)).slice(0,24);
+  const files=writerV16HomeTodayFiles(markdownFiles,midnight,24);
   this.renderNoteRows(box,files,'today');
  }
  renderNoteRows(box,files,kind){
@@ -21831,10 +21903,14 @@ function writerV92RenderProgress(plugin,source,el,ctx){
   const cfg={...options};
   if(key)cfg.value=writerV92StoredValue(values,key,options.value);
   const data=writerV92ProgressData(cfg);
-  name.setText(String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id])));
-  bar.setAttribute('aria-valuenow',String(data.percent));
-  bar.setAttribute('aria-label',name.textContent);
-  fill.style.width=data.percent+'%';
+  const title=String(options.name||options.kind||writerUi('Progresso','Progress')).replace(/\{(min|max|value|percentage)\}/g,(_,id)=>String(id==='percentage'?data.percent+'%':data[id]));
+  if(name.textContent!==title)name.setText(title);
+  const percent=String(data.percent);
+  if(bar.getAttribute?.('aria-valuenow')!==percent)bar.setAttribute('aria-valuenow',percent);
+  const ariaLabel=name.textContent;
+  if(bar.getAttribute?.('aria-label')!==ariaLabel)bar.setAttribute('aria-label',ariaLabel);
+  const width=percent+'%';
+  if(fill.style.width!==width)fill.style.width=width;
  };
  if(isManual&&options.button==='true'&&key){
   for(const [label,delta] of [['−',-1],['+',1]]){
@@ -21868,11 +21944,20 @@ function writerV92RenderColumns(plugin,source,el,ctx){
 function writerV92RenderWidget(plugin,source,el,ctx){
  const options=writerV92BlockOptions(source),kind=options.type||'clock';
  const host=el.createDiv({cls:'writer-v92-widget'});
+ // Keep the same <time> element: rebuilding the subtree once per second
+ // invalidates layout and drops focus/selection inside rendered widgets.
+ let clockNode=null;
  const drawClock=()=>{
-  host.empty();
   const date=new Date();
   const format=options.format==='12hr'?'en-US':'pt-BR';
-  host.createEl('time',{text:date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'})});
+  const text=date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'});
+  if(clockNode){
+   const current=clockNode.textContent!=null?clockNode.textContent:clockNode.text;
+   if(current===text)return;
+   if(typeof clockNode.setText==='function')clockNode.setText(text);else clockNode.textContent=text;
+   return;
+  }
+  clockNode=host.createEl('time',{text});
  };
  if(kind==='clock'){
   drawClock();const timer=setInterval(drawClock,1000);
@@ -21885,12 +21970,13 @@ function writerV92RenderWidget(plugin,source,el,ctx){
  }else if(kind==='countdown'){
   const target=new Date(options.date||'');
   const label=host.createEl('strong');
+  const put=text=>{if(label.textContent!==text)label.setText(text);};
   const draw=()=>{
    const diff=target.getTime()-Date.now();
-   if(!Number.isFinite(diff)){label.setText(writerUi('Data inválida','Invalid date'));return;}
-   if(diff<=0){label.setText(options.completedlabel||writerUi('Concluído','Completed'));return;}
+   if(!Number.isFinite(diff)){put(writerUi('Data inválida','Invalid date'));return;}
+   if(diff<=0){put(options.completedlabel||writerUi('Concluído','Completed'));return;}
    const days=Math.floor(diff/86400000),hours=Math.floor(diff/3600000)%24,mins=Math.floor(diff/60000)%60;
-   label.setText(days+'d '+hours+'h '+mins+'m');
+   put(days+'d '+hours+'h '+mins+'m');
   };
   draw();const timer=setInterval(draw,30000);
   const Child=require('obsidian').MarkdownRenderChild;
@@ -21903,7 +21989,7 @@ function writerV92RenderWidget(plugin,source,el,ctx){
   const value=host.createEl('strong');
   const start=writerV92Clamp(options.startvalue,-1e8,1e8,0);
   const current=()=>writerV92Clamp(writerV92StoredValue(values,id,start),-1e8,1e8,start);
-  const draw=()=>value.setText(String(current()));
+  const draw=()=>{const next=String(current());if(value.textContent!==next)value.setText(next);};
   host.dataset.counterId=id;
   host.addEventListener('writer-widget-sync',draw);
   draw();
@@ -31146,14 +31232,17 @@ function writerV111NumberStructure(source,scheme='hierarchical'){
 function writerV111NumberLineSpecs(plugin,view){
  const cfg=writerV111NumberCfg(plugin.settings),base=writerV1011NumberCfg(plugin.settings);
  if(!cfg.livePreview||!base.enabled||!base.virtual||!view?.dom?.closest?.('.is-live-preview'))return [];
- const leaf=(plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view);
- const file=leaf?.view?.file;
+ // The view-to-file association only changes on layout/file events. Reuse the
+ // shared lookup instead of scanning every markdown leaf on each keystroke.
+ const file=typeof writerMarkdownViewFile==='function'?writerMarkdownViewFile(plugin.app,view):
+  (plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view)?.view?.file;
  if(!file||writerV1011NumberDisabled(plugin,file))return [];
  const items=writerV111NumberStructure(view.state.doc.toString(),base.scheme).headings;
  return items.filter(x=>x.line<view.state.doc.lines&&!x.stored)
   .map(x=>({line:x.line+1,number:x.number+'.'}));
 }
 function writerV111NumberRefresh(plugin){
+ if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
  const effect=plugin._writerV111NumberEffect;
  for(const leaf of plugin.app.workspace?.getLeavesOfType?.('markdown')||[]){
   try{if(effect)leaf.view?.editor?.cm?.dispatch?.({effects:effect.of(null)});}catch(e){}
@@ -39702,6 +39791,13 @@ class WriterV134DraftRecovery{
      }):[...this.persisted.values()].filter(entry=>!removed.has(persistedIdentities.get(entry.path)));
      if(!enabled)for(const entry of entries)identities.set(entry.path,persistedIdentities.get(entry.path));
      const raw=this.serialize(entries);
+     // Repeated scheduling can leave revision ahead while output is already
+     // exactly persisted. Avoid rewriting two full recovery documents.
+     if(raw===this.lastGood&&!removed.size&&enabled){
+      this.savedRevision=revision;
+      if(this.revision===revision){this.notify('saved');return;}
+      continue;
+     }
      this.notify(enabled?'pending':'disabled');
      await this.mkdir();
      if(this.lastGood!==null){
@@ -40918,11 +41014,17 @@ function writerLanguageToolPanel(view){
 }
 function writerLanguageToolRegister(plugin){
  if(typeof document==='undefined')return;
- const bodies=new Set();let previous='',pendingRefresh=false,stopped=false;
+ const bodies=new Set();let previous='',pendingRefresh=false,stopped=false,wasActive=false;
  const refresh=()=>{
   if(stopped)return;
-  const enabled=writerLanguageToolEnabled(plugin),state=writerLanguageToolState(plugin);
+  const enabled=writerLanguageToolEnabled(plugin)&&plugin.settings?.reviewEngine==='external';
   const body=document.body;if(body){body.classList.toggle('writer-grammar-external-compat',enabled);bodies.add(body);}
+  // Nothing can change in Basic's review pane unless the external engine is
+  // actually selected. Skip the command fingerprint and leaf scan while idle,
+  // but still run once when the bridge is turned off to cancel a busy review.
+  if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
+  wasActive=enabled;
+  const state=writerLanguageToolState(plugin);
   const fingerprint=JSON.stringify([state.installed,state.enabled,state.canCheck,state.canConfigure,state.version,state.automatic,state.commands]);
   if(fingerprint===previous&&!pendingRefresh)return;previous=fingerprint;pendingRefresh=false;
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[]){
@@ -41220,12 +41322,18 @@ function writerCompanionLayoutRegister(plugin){
 // v3 module: src/v13/companion-bridge.js
 /* Explicit adapters for audited companion plugins. Never install, sync or send on load. */
 const WRITER_COMPANION_VIEW='basic-connected-plugins';
+let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
 function writerCompanionCatalog(){
  const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
   typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
   typeof WRITER_COMPANION_SYNC!=='undefined'?WRITER_COMPANION_SYNC:[],
   typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
- return groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
+ // Compatibility checks run on a two-second timer and on every UI action.
+ // The audited catalog is static; rebuild only when a source array is replaced.
+ if(writerCompanionCatalogSources&&writerCompanionCatalogSources.length===groups.length&&
+  writerCompanionCatalogSources.every((source,index)=>source===groups[index]))return writerCompanionCatalogValue;
+ writerCompanionCatalogSources=groups;
+ return writerCompanionCatalogValue=groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
   revision:item.revision||item.source?.sha,version:item.version||item.source?.version,
   settingsTabId:item.settingsTabId||item.id,actions:(item.actions||item.commands||[]).map(action=>({...action,
    command:action.command||(action.id?.includes(':')?action.id:item.id+':'+action.id),requiresEditor:action.requiresEditor||action.editor||action.kind==='speech',requiresSelection:action.requiresSelection||action.id==='ahmed-toolkit:flowkit-tts-play-selection',effect:action.effect||action.kind||'panel'}))}));
@@ -44605,14 +44713,32 @@ class DictionarySettings extends PluginSettingTab{
   this.plugin.settingsTabV4Hint=false;
  }
 }
+function writerV16StartupProfiler(plugin,clock){
+ const now=typeof clock==='function'?clock:()=>typeof performance!=='undefined'&&typeof performance.now==='function'?performance.now():Date.now();
+ const started=now();let previous=started;
+ const profile={version:1,marks:[],totalMs:0};
+ plugin._writerStartupProfile=profile;
+ return phase=>{
+  const current=now(),duration=Math.max(0,current-previous),total=Math.max(0,current-started);
+  profile.marks.push({phase,durationMs:Math.round(duration*100)/100,totalMs:Math.round(total*100)/100});
+  profile.totalMs=Math.round(total*100)/100;previous=current;
+  return profile;
+ };
+}
 module.exports=class AlansOfflineDictionary extends Plugin{
   async onload(){
+    const startupMark=writerV16StartupProfiler(this);
+    startupMark('onload-start');
     this.reviewMarks=[];
     this.registerEditorExtension(reviewMarkField);
     const plugin=this;
     this.registerEditorExtension(ViewPlugin.fromClass(class{
       constructor(view){
         this.view=view;this.timer=null;this.hoverKey='';
+        // Touch-first WebViews do not have hover. Avoid installing mouse-move
+        // listeners on every editor there; taps and keyboard navigation remain.
+        this.supportsHover=typeof window==='undefined'||!window.matchMedia||
+         window.matchMedia('(hover: hover) and (pointer: fine)').matches;
         // Read exact decoration offsets instead of guessing where the caret is.
         // Hovering an underline must work even if the caret is somewhere else.
         this.markAt=event=>{
@@ -44658,22 +44784,27 @@ module.exports=class AlansOfflineDictionary extends Plugin{
          if(Number.isInteger(position))this.schedule({position,caret:true},90);
         };
         this.onPointerLeave=()=>{this.hoverKey='';clearTimeout(this.timer);this.timer=null;};
-        view.dom.addEventListener('pointermove',this.onPointerMove,{passive:true});
+        if(this.supportsHover){
+         view.dom.addEventListener('pointermove',this.onPointerMove,{passive:true});
+         view.dom.addEventListener('pointerleave',this.onPointerLeave);
+        }
         view.dom.addEventListener('pointerup',this.onPointerUp);
         view.dom.addEventListener('keyup',this.onKeyUp);
-        view.dom.addEventListener('pointerleave',this.onPointerLeave);
         view.dom.addEventListener('touchend',this.onTouchEnd,{passive:true});
       }
       destroy(){
        clearTimeout(this.timer);
-       this.view.dom.removeEventListener('pointermove',this.onPointerMove);
+       if(this.supportsHover){
+        this.view.dom.removeEventListener('pointermove',this.onPointerMove);
+        this.view.dom.removeEventListener('pointerleave',this.onPointerLeave);
+       }
        this.view.dom.removeEventListener('pointerup',this.onPointerUp);
        this.view.dom.removeEventListener('keyup',this.onKeyUp);
-       this.view.dom.removeEventListener('pointerleave',this.onPointerLeave);
        this.view.dom.removeEventListener('touchend',this.onTouchEnd);
       }
     }));
     const stored=await this.loadData();
+    startupMark('settings-read');
     const firstInstall=stored==null;
     const saved=stored||{};
     if(Number(saved.schemaVersion||0)<3){
@@ -44733,6 +44864,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV102AlignMerge(this.settings);
     writerWorkspaceMerge(this.settings);
     writerAutoGrammarSettings(this.settings);
+    startupMark('settings-normalized');
     this.autoGrammar=new WriterAutoGrammar(this);
     this.autoGrammar.register();
     this.writerSnapshots=new WriterSnapshots(this);
@@ -44774,6 +44906,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.writerV6Linter=new WriterV6Linter(this);this.writerV6Linter.register();
     this.writerWorkspaceProfiles=new WriterWorkspaceProfiles(this);this.writerWorkspaceProfiles.register();
     writerV4Register(this);
+    startupMark('editor-registrations');
     this.registerEditorSuggest(this.writerComplements);
     this.registerEditorExtension(this.writerVariants.editorExtension());
     this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
@@ -44818,6 +44951,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV101RegisterCalendarExchange(this);
     writerV102ImagesRegister(this);
     writerV102AlignRegister(this);
+    startupMark('workspace-registrations');
     // Restore panes only after a hot reload explicitly detached them. Obsidian
     // cannot keep plugin ItemViews alive once unregisterView is called.
     if(typeof this.app.workspace.onLayoutReady==='function')
@@ -44904,6 +45038,14 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEvent(this.app.vault.on('modify',f=>{if(f.path===this.dictionaryPath())this.invalidate();}));
     for(const event of ['create','rename','delete'])this.registerEvent(this.app.vault.on(event,()=>this.invalidate()));
     writerQuickStartRegister(this,firstInstall);
+    this.addCommand({id:'show-startup-profile',name:msg('Mostrar perfil de inicialização do Basic','Show Basic startup profile'),callback:()=>{
+      const profile=this._writerStartupProfile;
+      if(!profile?.marks?.length)return new Notice(msg('Perfil de inicialização indisponível.','Startup profile unavailable.'));
+      console.info('[Basic] Startup profile',profile);
+      new Notice(msg('Perfil enviado ao console de desenvolvedor.','Startup profile logged to developer console.')+' ('+profile.totalMs+' ms)');
+    }});
+    startupMark('commands-registered');
+    startupMark('onload-complete');
   }
   async openReview(mode,file){
     const view=await this.openCoreTab('review');

@@ -64,7 +64,7 @@ test('gallery exclusively filters local vault images and uses native resource pa
 test('recent and today lists contain compact rows with visible paths, filter and keyboard opening',()=>{
  for(const token of ['renderNoteRows','writer-v905-note-title','writer-v905-note-path','writer-v905-note-filter','writer-v905-note-row',
  'ArrowDown','ArrowUp','Enter','this.openFile(visible[selected])'])assert.ok(home.includes(token),token);
- assert.match(home,/\.filter\(file=>\(file\.stat\?\.mtime\|\|0\)>=midnight\.getTime\(\)\)/);
+ assert.match(home,/writerV16HomeTodayFiles\(markdownFiles,midnight,24\)/);
 });
 test('new widget catalog is opt-in, preserves previous dashboard layout and quote setting',()=>{
  const api=vm.runInNewContext(finish+'\nwriterV8FinishMerge',{writerV8HomeIconName:()=> 'book-open'});

@@ -172,3 +172,139 @@ test('Project cover menu keeps a missing selection and does not re-scan paths',(
  vm.runInContext(s.slice(start,end),c);
  assert.equal(reads,2);assert.deepEqual(options,[['A.png','A.png'],['B.png','B.png'],['Missing.png','Missing file: Missing.png']]);
 });
+
+
+test('ProjectsView reuses its Longform index until vault metadata changes',()=>{
+ const source=fs.readFileSync('projects.js','utf8');
+ const start=source.indexOf('function writerProjectIndexes');
+ const end=source.indexOf('class ProjectsView',start);
+ assert.ok(start>=0&&end>start);
+ const c=vm.createContext({longformIndex:file=>file.longform?{file,title:file.basename}:null});
+ vm.runInContext(source.slice(start,end),c);
+ const files=[{path:'Book.md',basename:'Book',longform:true},{path:'Loose.md',basename:'Loose',longform:false}];
+ let scans=0;
+ const view={app:{vault:{getMarkdownFiles:()=>{scans++;return files;}}}};
+ const first=c.writerProjectIndexes(view);
+ assert.equal(first.length,1);assert.equal(scans,1);
+ assert.strictEqual(c.writerProjectIndexes(view),first);
+ assert.equal(scans,1);
+ files.push({path:'Second.md',basename:'Second',longform:true});
+ view._writerProjectIndexCache=null;
+ const refreshed=c.writerProjectIndexes(view);
+ assert.equal(refreshed.length,2);assert.equal(scans,2);
+ assert.match(source,/invalidateIndexes\(\)\{this\._writerProjectIndexCache=null;\}/);
+ assert.match(source,/cached\.paths\.has\(file\.path\)\|\|longformIndex\(file,this\.app\)/);
+});
+
+test('large autocomplete vault scans yield to the event loop between batches',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ let yields=0;
+ const c=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{enabled:true,vault:true,dictionaries:false,indexLimit:12000,fileLimit:120000}},
+  writerMaskMarkdown:value=>String(value),writerUi:(_pt,en)=>en,
+  setTimeout:(fn,delay)=>{if(delay===0)yields++;return setTimeout(fn,delay);},
+  clearTimeout,console
+ });
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',c);
+ const files=Array.from({length:41},(_,i)=>({path:i+'.md',extension:'md'}));
+ const plugin={settings:{complements:{enabled:true,vault:true,dictionaries:false,indexLimit:12000,fileLimit:120000,excludedFolders:'',caseSensitive:false}},
+  app:{vault:{getMarkdownFiles:()=>files,cachedRead:async()=> 'alpha beta gamma'}}};
+ const index=new c.WriterComplements(plugin);
+ await index.rebuild();
+ assert.equal(index.ready,true);
+ assert.equal(index.indexStats.indexed,41);
+ assert.equal(yields,2);
+});
+
+
+test('reading-time status caches unchanged manuscripts and invalidates on text or settings changes',()=>{
+ const source=fs.readFileSync('src/editor/reading.js','utf8');
+ const start=source.indexOf('function writerV6ReadingTextStatus');
+ const end=source.indexOf('class WriterV6Reading',start);
+ assert.ok(start>=0&&end>start);
+ let counts=0,reads=0;
+ const c=vm.createContext({writerV6Allowed:()=>true,writerUi:(_pt,en)=>en,MarkdownView:class{},writerV6ReadingEstimate:(text,cfg)=>{counts++;return {words:text.length,minutes:Math.ceil(text.length/(cfg.wpm||1))};}});
+ vm.runInContext(source.slice(start,end),c);
+ const file={path:'Book.md',extension:'md'};let text='A manuscript';
+ const plugin={settings:{v6:{readingTime:{status:true,wpm:200,skipCode:true,skipFrontmatter:true}}},app:{workspace:{getActiveFile:()=>file,getActiveViewOfType:()=>({editor:{getValue:()=>{reads++;return text;}}})}}};
+ const element={style:{},setAttribute(){},removeAttribute(){}};const cache={};
+ c.writerV6ReadingTextStatus(plugin,element,cache);c.writerV6ReadingTextStatus(plugin,element,cache);
+ assert.equal(counts,1);assert.equal(reads,2);
+ text='A longer manuscript';c.writerV6ReadingTextStatus(plugin,element,cache);assert.equal(counts,2);
+ plugin.settings.v6.readingTime.wpm=300;c.writerV6ReadingTextStatus(plugin,element,cache);assert.equal(counts,3);
+ plugin.settings.v6.readingTime.status=false;c.writerV6ReadingTextStatus(plugin,element,cache);
+ assert.equal(counts,3);assert.equal(element.style.display,'none');
+});
+
+
+test('automatic grammar editor listener avoids active-file lookups when review is unavailable',()=>{
+ const source=fs.readFileSync('src/writing/auto-grammar.js','utf8');
+ const start=source.indexOf('class WriterAutoGrammar');assert.ok(start>=0);
+ let enabled=false,activeFileReads=0;const handlers={};
+ const c=vm.createContext({writerModuleOn:(_plugin,id)=>id==='review'&&enabled,writerUi:(_pt,en)=>en,VIEW:'basic-ai-view',clearTimeout:()=>{},setTimeout:()=>1,Date,console});
+ vm.runInContext(source.slice(start)+'\nthis.WriterAutoGrammar=WriterAutoGrammar;',c);
+ const plugin={settings:{autoGrammar:{enabled:true},reviewEngine:'local'},app:{workspace:{on:(event,fn)=>({event,fn}),getActiveFile:()=>{activeFileReads++;return {extension:'md',path:'Book.md'};}}},registerEvent:ref=>{handlers[ref.event]=ref.fn;},register:()=>{}};
+ const instance=new c.WriterAutoGrammar(plugin);instance.register();
+ handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ enabled=true;plugin.settings.reviewEngine='external';handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ plugin.settings.reviewEngine='local';plugin.settings.autoGrammar.enabled=false;handlers['editor-change']({},{});assert.equal(activeFileReads,0);
+ instance.stop();
+});
+
+
+test('first autocomplete suggestions do not wait for the full-vault index',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const c=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},
+  writerMaskMarkdown:value=>String(value),
+  writerUi:(_pt,en)=>en,
+  setTimeout,clearTimeout,console
+ });
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',c);
+ let releaseRead,reads=0;
+ const file={path:'Current.md',basename:'Current',extension:'md',stat:{mtime:1,size:10}};
+ const editor={getValue:()=> 'alpha beta',getLine:()=> 'alp',posToOffset:()=>0};
+ const plugin={
+  settings:{complements:{enabled:true,vault:true,currentFile:true,dictionaries:false,internalLinks:false,
+   frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:8,indexLimit:12000,fileLimit:120000}},
+  app:{vault:{
+   getMarkdownFiles:()=>[file],
+   cachedRead:()=>{reads++;return new Promise(resolve=>{releaseRead=resolve;});}
+  }}
+ };
+ const index=new c.WriterComplements(plugin);
+ const pending=index.getSuggestions({query:'alp',editor,file});
+ const result=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve(null),60))]);
+ assert.equal(reads,1,'the background index should start immediately');
+ releaseRead('alpha beta');
+ await index.building;
+ assert.ok(Array.isArray(result),'the first suggestion request must resolve before the vault read');
+ assert.ok(result.some(item=>item.word==='alpha'),'current-note suggestions must remain available');
+ assert.equal(index.ready,true);
+});
+
+
+test('homepage recent files selects a bounded newest set without sorting the vault',()=>{
+ const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=source.indexOf('function writerV8HomeTopFiles(');
+ const end=source.indexOf('function writerV8HomeStats',start);
+ assert.ok(start>=0&&end>start);
+ const c=vm.createContext({TFile:class{constructor(path){this.path=path;this.extension='md';}}});
+ vm.runInContext(source.slice(start,end),c);
+ let mtimeReads=0,enumerations=0;
+ const files=Array.from({length:10000},(_,i)=>{
+  const file={path:'Note-'+i+'.md'};
+  Object.defineProperty(file,'stat',{get(){return {get mtime(){mtimeReads++;return i;}};}});
+  return file;
+ });
+ const pinned=new c.TFile('Pinned.md');
+ const plugin={settings:{v8Finish:{homeRecent:['Pinned.md','missing.md']}},app:{vault:{getAbstractFileByPath:path=>path==='Pinned.md'?pinned:null}}};
+ const result=c.writerV8HomeTopFiles(plugin,12,()=>{enumerations++;return files;});
+ assert.equal(enumerations,1);
+ assert.equal(result.length,12);
+ assert.equal(result[0].path,'Pinned.md');
+ assert.deepEqual(Array.from(result.slice(1),file=>file.path),Array.from({length:11},(_,i)=>'Note-'+(9999-i)+'.md'));
+ assert.equal(mtimeReads,10000,'each candidate timestamp should be read once');
+});

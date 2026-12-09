@@ -11,12 +11,13 @@ function extractExtension(){
  assert.ok(start>=0&&end>start);
  return source.slice(start,end+'    }));'.length);
 }
-function fixture(){
+function fixture(supportsHover=true){
  const tasks=new Map(),removed=[],listeners=new Map();
  let tid=0,calls=[],Ctor;
  const plugin={maybeShowReviewPopup:(view,anchor)=>calls.push({view,anchor})};
  const ctx={
   plugin,ViewPlugin:{fromClass:cls=>cls},
+  window:{matchMedia:()=>({matches:supportsHover})},
   registerEditorExtension:cls=>{Ctor=cls;},
   setTimeout:fn=>{const id=++tid;tasks.set(id,fn);return id;},
   clearTimeout:id=>{tasks.delete(id);removed.push(id);}
@@ -157,4 +158,19 @@ test('hover selects the error independent of caret; caret selection is a fallbac
  assert.equal(closed,1,'Leaving the error with the text cursor closes it');
  host.maybeShowReviewPopup(view,{mark:{from:999,to:1000}});
  assert.equal(opened,2,'Stale decoration cannot trigger the wrong popup');
+});
+
+
+test('touch-first WebViews do not install mouse-hover listeners',()=>{
+ const x=fixture(false);
+ assert.equal(x.listeners.has('pointermove'),false);
+ assert.equal(x.listeners.has('pointerleave'),false);
+ assert.equal(x.listeners.has('pointerup'),true,'Tap fallback remains available');
+ assert.equal(x.listeners.has('touchend'),true,'Android touch-position fallback remains available');
+ assert.equal(x.listeners.has('keyup'),true,'Keyboard navigation remains available');
+ x.event('pointermove',x.mark(1,3),null,'mouse');
+ x.flush();
+ assert.equal(x.calls.length,0,'No hover work is scheduled on a coarse pointer');
+ x.instance.destroy();
+ assert.equal(x.listeners.size,0);
 });

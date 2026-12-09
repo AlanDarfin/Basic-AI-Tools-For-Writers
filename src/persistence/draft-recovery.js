@@ -246,6 +246,13 @@ class WriterV134DraftRecovery{
      }):[...this.persisted.values()].filter(entry=>!removed.has(persistedIdentities.get(entry.path)));
      if(!enabled)for(const entry of entries)identities.set(entry.path,persistedIdentities.get(entry.path));
      const raw=this.serialize(entries);
+     // Repeated scheduling can leave revision ahead while output is already
+     // exactly persisted. Avoid rewriting two full recovery documents.
+     if(raw===this.lastGood&&!removed.size&&enabled){
+      this.savedRevision=revision;
+      if(this.revision===revision){this.notify('saved');return;}
+      continue;
+     }
      this.notify(enabled?'pending':'disabled');
      await this.mkdir();
      if(this.lastGood!==null){

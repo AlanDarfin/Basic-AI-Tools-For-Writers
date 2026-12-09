@@ -191,7 +191,7 @@ class WriterComplements extends EditorSuggest{
   // Refresh link names periodically; new files appear within 10 seconds.
   if(this.options.internalLinks){
    const now=Date.now(),exclusions=this.excludedFolderRules();
-   const indexKey=[this.options.caseSensitive?'1':'0',exclusions.join('\u0000')].join('\u0000');
+   const indexKey=this.options.caseSensitive?'1':'0';
    const refresh=!this.linkList||now-this.linkListAt>10000||this.linkListKey!==indexKey;
    if(refresh){
     this.linkList=this.plugin.app.vault.getMarkdownFiles().filter(file=>!this.isExcluded(file,exclusions));
@@ -207,7 +207,10 @@ class WriterComplements extends EditorSuggest{
    }
    const source=writerUi('Link interno','Internal link');
    const files=this.options.matchMiddle||!key?this.linkList:this.linkByPrefix.get(key.slice(0,3))||[];
-   for(const file of files)add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
+   for(const file of files){
+    if(!refresh&&this.isExcluded(file,exclusions))continue;
+    add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
+   }
   }
   if(this.options.frontmatter&&context.file){
    const props=this.plugin.app.metadataCache.getFileCache(context.file)?.frontmatter||{};

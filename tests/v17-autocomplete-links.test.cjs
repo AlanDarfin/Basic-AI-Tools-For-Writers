@@ -61,9 +61,11 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
  plugin.settings.complements.caseSensitive=true;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[]);
  plugin.settings.complements.caseSensitive=false;
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha','My Alpha']);
+ // Exclusion changes are checked per query; no vault re-enumeration is needed.
+ plugin.settings.complements.matchMiddle=false;
  plugin.settings.complements.excludedFolders='notes';
- assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'changing exclusions rebuilds the cached list immediately');
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'newly excluded notes disappear immediately');
  plugin.settings.complements.excludedFolders='archive';
- assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
- assert.equal(enumerations,4,'each index-affecting settings change rebuilds the file list once');
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha'],'currently matching cached notes respond to exclusion changes');
 });

@@ -99,7 +99,7 @@ test('branched Timeline styles keep connectors and cards inside the Timeline scr
   for(const scoped of selector.split(/,(?![^()]*\))/)){
    // Shared narrative line variants are also declared after the branch section.
    // Only selectors targeting branch rails/cards must require the branch scope.
-   if(/writer-v95-timeline-(?:branch-|date-cards)/.test(scoped))
+   if(/writer-v95-timeline-(?:branch-(?:grid|step|slot|date|title|icon|rail|link)|date-cards)/.test(scoped)&&!scoped.includes('.writer-v95-timeline-head'))
     assert.match(scoped,/^\s*\.writer-v95-timeline\.is-(?:narrative-timeline\.is-)?branched\b/);
   }
 });

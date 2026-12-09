@@ -191,7 +191,7 @@ class WriterComplements extends EditorSuggest{
   // Refresh link names periodically; new files appear within 10 seconds.
   if(this.options.internalLinks){
    const now=Date.now(),exclusions=this.excludedFolderRules();
-   const indexKey=[this.options.caseSensitive?'1':'0',String(this.options.excludedFolders||'')].join('\u0000');
+   const indexKey=[this.options.caseSensitive?'1':'0',exclusions.join('\u0000')].join('\u0000');
    const refresh=!this.linkList||now-this.linkListAt>10000||this.linkListKey!==indexKey;
    if(refresh){
     this.linkList=this.plugin.app.vault.getMarkdownFiles().filter(file=>!this.isExcluded(file,exclusions));

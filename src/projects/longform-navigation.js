@@ -110,10 +110,10 @@ function writerBookNavTargets(entries,currentPath){
  const cleaned=x=>x?.path&&x.path!==same?{path:x.path,title:x.title,indent:x.indent}:null;
  return {current:{path:node.path,title:node.title,indent:level},previousMain:cleaned(previousMain),nextMain:cleaned(nextMain),previousSub:cleaned(previousSub),nextSub:cleaned(nextSub)};
 }
-function writerBookNavFindProject(app,sourcePath,selectedIndex){
+function writerBookNavFindProject(app,sourcePath,selectedIndex,knownIndexes){
  const file=app.vault.getAbstractFileByPath(sourcePath);
  if(!(file instanceof TFile)||file.extension!=='md')return null;
- const indexes=app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
+ const indexes=knownIndexes||app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
  const matches=[];
  for(const index of indexes){
   const items=writerBookNavFlatten(index,app);
@@ -123,12 +123,13 @@ function writerBookNavFindProject(app,sourcePath,selectedIndex){
  return matches.find(x=>x.index.file.path===selectedIndex)||matches[0];
 }
 async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
- // Fast path for normal indexed YAML metadata.
- const direct=writerBookNavFindProject(app,sourcePath,selectedIndex);
- if(direct)return direct;
  const sourceFile=app.vault.getAbstractFileByPath(sourcePath);
  if(!(sourceFile instanceof TFile)||sourceFile.extension!=='md')return null;
+ // One vault enumeration serves both the metadata fast path and the YAML
+ // fallback; a stale index there used to trigger a second full-vault map.
  const indexes=app.vault.getMarkdownFiles().map(file=>longformIndex(file,app)).filter(Boolean);
+ const direct=writerBookNavFindProject(app,sourcePath,selectedIndex,indexes);
+ if(direct)return direct;
  indexes.sort((a,b)=>Number(b.file.path===selectedIndex)-Number(a.file.path===selectedIndex));
  for(const index of indexes){
   // Obsidian's metadata cache may contain the Longform header but omit or
@@ -334,11 +335,8 @@ class WriterBookNavigation{
   const {EditorView}=require('@codemirror/view');
   const effect=StateEffect.define(),setButtons=StateEffect.define();
   const instances=new Set(),timers=new Set();let closed=false;
-  const editorPath=view=>{
-   for(const leaf of plugin.app.workspace.getLeavesOfType('markdown')||[])
-    if(leaf.view?.editor?.cm===view)return leaf.view?.file?.path||'';
-   return '';
-  };
+  const editorPath=view=>typeof writerMarkdownViewPath==='function'?writerMarkdownViewPath(plugin.app,view):
+   (plugin.app.workspace.getLeavesOfType('markdown')||[]).find(leaf=>leaf.view?.editor?.cm===view)?.view?.file?.path||'';
   const navigationField=StateField.define({
    create:()=>null,
    update(value,tr){
@@ -368,7 +366,11 @@ class WriterBookNavigation{
   };
   const later=delay=>{
    if(closed)return;
-   const timer=setTimeout(()=>{timers.delete(timer);refreshEditors();},delay);timers.add(timer);
+   const timer=setTimeout(()=>{
+    timers.delete(timer);
+    if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
+    refreshEditors();
+   },delay);timers.add(timer);
   };
   const updatePreview=async()=>{
    const revision=owner.revision;

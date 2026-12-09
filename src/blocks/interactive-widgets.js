@@ -110,11 +110,18 @@ function writerV92RenderColumns(plugin,source,el,ctx){
 function writerV92RenderWidget(plugin,source,el,ctx){
  const options=writerV92BlockOptions(source),kind=options.type||'clock';
  const host=el.createDiv({cls:'writer-v92-widget'});
+ // Keep the same <time> element: rebuilding the subtree once per second
+ // invalidates layout and drops focus/selection inside rendered widgets.
+ let clockNode=null;
  const drawClock=()=>{
-  host.empty();
   const date=new Date();
   const format=options.format==='12hr'?'en-US':'pt-BR';
-  host.createEl('time',{text:date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'})});
+  const text=date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'});
+  if(clockNode){
+   if(typeof clockNode.setText==='function')clockNode.setText(text);else clockNode.textContent=text;
+   return;
+  }
+  clockNode=host.createEl('time',{text});
  };
  if(kind==='clock'){
   drawClock();const timer=setInterval(drawClock,1000);

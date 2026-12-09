@@ -8285,6 +8285,25 @@ function writerV6ProtectedRanges(source){
  return ranges;
 }
 function writerV6Overlaps(ranges,from,to){return ranges.some(([a,b])=>from<b&&to>a);}
+/* Resolve a CodeMirror view to its Markdown path at most once per editor.
+   Live Preview decorations and automatic navigation ask for this on every
+   transaction; the leaf list is stable between layout/file-change events. */
+function writerMarkdownViewInfo(app,view){
+ if(!view)return {path:'',file:null};
+ const cache=app?._writerMarkdownViewPaths||(app._writerMarkdownViewPaths=new WeakMap());
+ const cached=cache.get(view);
+ if(cached)return cached;
+ let info={path:'',file:null};
+ for(const leaf of app?.workspace?.getLeavesOfType?.('markdown')||[])
+  if(leaf.view?.editor?.cm===view){info={path:leaf.view?.file?.path||'',file:leaf.view?.file||null};break;}
+ cache.set(view,info);
+ return info;
+}
+function writerMarkdownViewPath(app,view){return writerMarkdownViewInfo(app,view).path;}
+function writerMarkdownViewFile(app,view){return writerMarkdownViewInfo(app,view).file;}
+function writerMarkdownViewPathsReset(app){
+ if(app&&app._writerMarkdownViewPaths)app._writerMarkdownViewPaths=new WeakMap();
+}
 function writerV6SafeTextNodes(root){
  if(!root?.ownerDocument?.createTreeWalker)return [];
  const walker=root.ownerDocument.createTreeWalker(root,4),nodes=[];
@@ -9079,10 +9098,10 @@ function writerBookNavTargets(entries,currentPath){
  const cleaned=x=>x?.path&&x.path!==same?{path:x.path,title:x.title,indent:x.indent}:null;
  return {current:{path:node.path,title:node.title,indent:level},previousMain:cleaned(previousMain),nextMain:cleaned(nextMain),previousSub:cleaned(previousSub),nextSub:cleaned(nextSub)};
 }
-function writerBookNavFindProject(app,sourcePath,selectedIndex){
+function writerBookNavFindProject(app,sourcePath,selectedIndex,knownIndexes){
  const file=app.vault.getAbstractFileByPath(sourcePath);
  if(!(file instanceof TFile)||file.extension!=='md')return null;
- const indexes=app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
+ const indexes=knownIndexes||app.vault.getMarkdownFiles().map(x=>longformIndex(x,app)).filter(Boolean);
  const matches=[];
  for(const index of indexes){
   const items=writerBookNavFlatten(index,app);
@@ -9092,12 +9111,13 @@ function writerBookNavFindProject(app,sourcePath,selectedIndex){
  return matches.find(x=>x.index.file.path===selectedIndex)||matches[0];
 }
 async function writerBookNavFindProjectAsync(app,sourcePath,selectedIndex){
- // Fast path for normal indexed YAML metadata.
- const direct=writerBookNavFindProject(app,sourcePath,selectedIndex);
- if(direct)return direct;
  const sourceFile=app.vault.getAbstractFileByPath(sourcePath);
  if(!(sourceFile instanceof TFile)||sourceFile.extension!=='md')return null;
+ // One vault enumeration serves both the metadata fast path and the YAML
+ // fallback; a stale index there used to trigger a second full-vault map.
  const indexes=app.vault.getMarkdownFiles().map(file=>longformIndex(file,app)).filter(Boolean);
+ const direct=writerBookNavFindProject(app,sourcePath,selectedIndex,indexes);
+ if(direct)return direct;
  indexes.sort((a,b)=>Number(b.file.path===selectedIndex)-Number(a.file.path===selectedIndex));
  for(const index of indexes){
   // Obsidian's metadata cache may contain the Longform header but omit or
@@ -9303,11 +9323,8 @@ class WriterBookNavigation{
   const {EditorView}=require('@codemirror/view');
   const effect=StateEffect.define(),setButtons=StateEffect.define();
   const instances=new Set(),timers=new Set();let closed=false;
-  const editorPath=view=>{
-   for(const leaf of plugin.app.workspace.getLeavesOfType('markdown')||[])
-    if(leaf.view?.editor?.cm===view)return leaf.view?.file?.path||'';
-   return '';
-  };
+  const editorPath=view=>typeof writerMarkdownViewPath==='function'?writerMarkdownViewPath(plugin.app,view):
+   (plugin.app.workspace.getLeavesOfType('markdown')||[]).find(leaf=>leaf.view?.editor?.cm===view)?.view?.file?.path||'';
   const navigationField=StateField.define({
    create:()=>null,
    update(value,tr){
@@ -9337,7 +9354,11 @@ class WriterBookNavigation{
   };
   const later=delay=>{
    if(closed)return;
-   const timer=setTimeout(()=>{timers.delete(timer);refreshEditors();},delay);timers.add(timer);
+   const timer=setTimeout(()=>{
+    timers.delete(timer);
+    if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
+    refreshEditors();
+   },delay);timers.add(timer);
   };
   const updatePreview=async()=>{
    const revision=owner.revision;
@@ -21906,11 +21927,18 @@ function writerV92RenderColumns(plugin,source,el,ctx){
 function writerV92RenderWidget(plugin,source,el,ctx){
  const options=writerV92BlockOptions(source),kind=options.type||'clock';
  const host=el.createDiv({cls:'writer-v92-widget'});
+ // Keep the same <time> element: rebuilding the subtree once per second
+ // invalidates layout and drops focus/selection inside rendered widgets.
+ let clockNode=null;
  const drawClock=()=>{
-  host.empty();
   const date=new Date();
   const format=options.format==='12hr'?'en-US':'pt-BR';
-  host.createEl('time',{text:date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'})});
+  const text=date.toLocaleTimeString(format,{hour:'2-digit',minute:'2-digit',second:options.hideseconds==='true'?undefined:'2-digit',hour12:options.format==='12hr'});
+  if(clockNode){
+   if(typeof clockNode.setText==='function')clockNode.setText(text);else clockNode.textContent=text;
+   return;
+  }
+  clockNode=host.createEl('time',{text});
  };
  if(kind==='clock'){
   drawClock();const timer=setInterval(drawClock,1000);
@@ -31184,14 +31212,17 @@ function writerV111NumberStructure(source,scheme='hierarchical'){
 function writerV111NumberLineSpecs(plugin,view){
  const cfg=writerV111NumberCfg(plugin.settings),base=writerV1011NumberCfg(plugin.settings);
  if(!cfg.livePreview||!base.enabled||!base.virtual||!view?.dom?.closest?.('.is-live-preview'))return [];
- const leaf=(plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view);
- const file=leaf?.view?.file;
+ // The view-to-file association only changes on layout/file events. Reuse the
+ // shared lookup instead of scanning every markdown leaf on each keystroke.
+ const file=typeof writerMarkdownViewFile==='function'?writerMarkdownViewFile(plugin.app,view):
+  (plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view)?.view?.file;
  if(!file||writerV1011NumberDisabled(plugin,file))return [];
  const items=writerV111NumberStructure(view.state.doc.toString(),base.scheme).headings;
  return items.filter(x=>x.line<view.state.doc.lines&&!x.stored)
   .map(x=>({line:x.line+1,number:x.number+'.'}));
 }
 function writerV111NumberRefresh(plugin){
+ if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
  const effect=plugin._writerV111NumberEffect;
  for(const leaf of plugin.app.workspace?.getLeavesOfType?.('markdown')||[]){
   try{if(effect)leaf.view?.editor?.cm?.dispatch?.({effects:effect.of(null)});}catch(e){}

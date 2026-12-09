@@ -28,14 +28,17 @@ function writerV111NumberStructure(source,scheme='hierarchical'){
 function writerV111NumberLineSpecs(plugin,view){
  const cfg=writerV111NumberCfg(plugin.settings),base=writerV1011NumberCfg(plugin.settings);
  if(!cfg.livePreview||!base.enabled||!base.virtual||!view?.dom?.closest?.('.is-live-preview'))return [];
- const leaf=(plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view);
- const file=leaf?.view?.file;
+ // The view-to-file association only changes on layout/file events. Reuse the
+ // shared lookup instead of scanning every markdown leaf on each keystroke.
+ const file=typeof writerMarkdownViewFile==='function'?writerMarkdownViewFile(plugin.app,view):
+  (plugin.app.workspace?.getLeavesOfType?.('markdown')||[]).find(x=>x.view?.editor?.cm===view)?.view?.file;
  if(!file||writerV1011NumberDisabled(plugin,file))return [];
  const items=writerV111NumberStructure(view.state.doc.toString(),base.scheme).headings;
  return items.filter(x=>x.line<view.state.doc.lines&&!x.stored)
   .map(x=>({line:x.line+1,number:x.number+'.'}));
 }
 function writerV111NumberRefresh(plugin){
+ if(typeof writerMarkdownViewPathsReset==='function')writerMarkdownViewPathsReset(plugin.app);
  const effect=plugin._writerV111NumberEffect;
  for(const leaf of plugin.app.workspace?.getLeavesOfType?.('markdown')||[]){
   try{if(effect)leaf.view?.editor?.cm?.dispatch?.({effects:effect.of(null)});}catch(e){}

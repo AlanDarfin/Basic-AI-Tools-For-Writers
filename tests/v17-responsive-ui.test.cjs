@@ -174,3 +174,24 @@ test('clock and countdown skip setText calls when rendered content is unchanged'
  countdown.tick();countdown.tick();
  assert.equal(countdown.calls(),1,'unchanged remaining interval produces no DOM writes');
 });
+
+
+test('homepage today widget selects a bounded newest set without sorting the whole day',()=>{
+ const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=source.indexOf('function writerV16HomeTodayFiles(');
+ const end=source.indexOf('function writerV8HomeStats',start);
+ assert.ok(start>=0&&end>start);
+ const context=vm.createContext({Date,Number,Math,Array});
+ vm.runInContext(source.slice(start,end),context);
+ let mtimeReads=0;
+ const midnight=new Date(2026,11,9).getTime();
+ const files=Array.from({length:5000},(_,i)=>{
+  const file={path:'Note-'+i+'.md'};
+  Object.defineProperty(file,'stat',{get(){return {get mtime(){mtimeReads++;return midnight+(i%2?i:-86400000);}};}});
+  return file;
+ });
+ const result=context.writerV16HomeTodayFiles(files,midnight,24);
+ assert.equal(result.length,24);
+ assert.deepEqual(Array.from(result,file=>file.path),Array.from({length:24},(_,i)=>'Note-'+(4999-i*2)+'.md'));
+ assert.equal(mtimeReads,5000,'each candidate timestamp should be read exactly once');
+});

@@ -146,3 +146,11 @@ test('unload disconnects observers/events, clears inline focus and ignores pendi
  assert.equal(observer.active,false);assert.equal(h.workspace.refs.size,0);assert.equal(h.vault.refs.size,0);
  assert.equal(x.root.querySelector('.writer-folder-focus-bar'),null);assert.equal(x.rows.get('Reference').style.getPropertyValue('display'),'');assert.equal(h.plugin._writerV12FolderFocus,'');
 });
+
+test('idle folder-focus events return before scanning native explorer rows',()=>{
+ const h=harness(),x=h.explorer();h.workspace.emit('layout-change');
+ let scans=0;const original=x.root.querySelectorAll;
+ x.root.querySelectorAll=selector=>{scans++;return original.call(x.root,selector);};
+ h.workspace.emit('layout-change');h.vault.emit('rename');h.vault.emit('delete');h.workspace.emit('layout-change');
+ assert.equal(scans,0,'idle events do not query native rows or breadcrumbs');
+});

@@ -254,3 +254,14 @@ test('draft recovery skips dual rewrites when serialized output is unchanged',as
  recovery.capture('Book/B.md','x','x');await recovery.flush();
  assert.equal(writes.length,baseline,'revision advances but unchanged serialization performs zero writes');
 });
+
+test('reading progress returns before DOM scans when disabled and nothing was rendered',()=>{
+ let scans=0;
+ const view={requestAnimationFrame(callback){callback();return 1;},cancelAnimationFrame(){}};
+ const workspace={containerEl:{ownerDocument:{defaultView:view}},getLeavesOfType(){scans++;return [];},on(){return {};},onLayoutReady(){}};
+ const plugin={settings:{v101Suite:{enabled:false,readingProgress:true}},app:{workspace},register(){},registerEvent(){},registerDomEvent(){}};
+ const context=vm.createContext({console,Set,Map,Math,Array,String,Number,Date,WeakMap,writerUi:(pt,en)=>en,setTimeout:()=>1,clearTimeout:()=>{}});
+ const api=vm.runInContext(slice('src/core/enhancements.js','function writerV101ReadingProgressRegister','function writerV101RegisterEnhancements')+'\n({writerV101ReadingProgressRegister})',context);
+ api.writerV101ReadingProgressRegister(plugin);plugin.writerV101ReadingProgressRefresh();
+ assert.equal(scans,0,'idle disabled reading progress scans no panes');
+});

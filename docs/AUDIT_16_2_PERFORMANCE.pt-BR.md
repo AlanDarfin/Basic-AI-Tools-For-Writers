@@ -80,3 +80,10 @@ As mudanças de desempenho e interface desta rodada somam-se às do PR #185: cac
 ## Limites
 
 Não houve medição de cold start em Obsidian real, nem validação visual com temas claros/escuros, splits estreitos ou Android físico. As mudanças são conservadoras: nenhuma chave salva, comando, classe CSS/DOM ou sintaxe foi renomeada. Melhorias futuras com maior ganho potencial (adiamento de registro de recursos não essenciais, consolidação das camadas CSS contraditórias e redução do Visual Kit embutido) exigem benchmarks e QA visual antes de serem aplicadas.
+
+### Terceira rodada — reprodutibilidade
+
+- `npm test` num checkout limpo novamente executa toda a suíte sozinho. O novo `scripts/ensure-visual-kit-deps.js` (hook `pretest`) verifica `typescript`, `jsdom`, `esbuild` e `vendor/visual-kit/.basic-bundle.js`, instalando as dependências pinadas do Visual Kit e compilando o pacote quando faltam; checkouts já preparados (inclusive CI após `npm run build`) não pagam nada. Falhas na preparação apenas emitem aviso — os testes continuam sendo a fonte da verdade; testes ainda verificados no disco sem registro permanecem fora, mas a lacuna registrada na rodada anterior foi fechada.
+- `CONTRIBUTING.md` documenta o comportamento. Fecha o item 1 da lista "cheapest, highest-value" da auditoria interna V16: `npm test` num checkout sem `node_modules` passa sem `npm run build` prévio, porque o `pretest` instala `vendor/visual-kit` quando necessário.
+
+**Validação:** `npm test` num checkout sem `vendor/visual-kit/node_modules`, verificado explicitamente.

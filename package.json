@@ -7,6 +7,7 @@
     "build": "npm run compile:visual-kit && node scripts/settings-search-index.js && node scripts/build-v3.js && npm run build:css",
     "check:bundle": "node scripts/settings-search-index.js --check && node scripts/sync-projects.js --check && node scripts/build-v3.js --check",
     "test": "node scripts/run-regressions.js",
+    "pretest": "node scripts/ensure-visual-kit-deps.js",
     "check": "node scripts/check-js-sources.js && node --check scripts/audit-v13.js && node --check scripts/audit-v13-dom-contracts.js && node scripts/audit-v13-dom-contracts.js --check && node --check scripts/css-v13-dedupe.js && node scripts/css-v13-dedupe.js --check && node --check main.js && node --check projects.js && npm run check:bundle && npm run check:css && node scripts/audit-v13.js --check && node scripts/css-v13-audit.js --check && npm run audit:js && npm test",
     "build:css": "node scripts/build-css.js",
     "check:css": "node scripts/build-css.js --check",

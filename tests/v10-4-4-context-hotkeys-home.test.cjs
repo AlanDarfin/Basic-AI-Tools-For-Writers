@@ -152,3 +152,17 @@ test('Homepage opens notes in its own leaf, never in a new or unrelated tab',()=
  view.openFile(file);
  assert.deepEqual(opened,[file]);
 });
+
+test('Homepage ignores focus callbacks retained from an earlier open session',async()=>{
+ const {view,focus,timeouts}=homeFixture();
+ await view.onOpen();
+ const stale=[...timeouts.values()][0];
+ await view.onClose();
+ await view.onOpen();
+ const current=[...timeouts.values()][0];
+ stale();
+ assert.deepEqual(focus,[]);
+ current();
+ assert.deepEqual(focus,[['vault',true]]);
+ await view.onClose();
+});

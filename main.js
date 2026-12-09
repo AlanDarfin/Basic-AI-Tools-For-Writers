@@ -40987,11 +40987,17 @@ function writerLanguageToolPanel(view){
 }
 function writerLanguageToolRegister(plugin){
  if(typeof document==='undefined')return;
- const bodies=new Set();let previous='',pendingRefresh=false,stopped=false;
+ const bodies=new Set();let previous='',pendingRefresh=false,stopped=false,wasActive=false;
  const refresh=()=>{
   if(stopped)return;
-  const enabled=writerLanguageToolEnabled(plugin),state=writerLanguageToolState(plugin);
+  const enabled=writerLanguageToolEnabled(plugin)&&plugin.settings?.reviewEngine==='external';
   const body=document.body;if(body){body.classList.toggle('writer-grammar-external-compat',enabled);bodies.add(body);}
+  // Nothing can change in Basic's review pane unless the external engine is
+  // actually selected. Skip the command fingerprint and leaf scan while idle,
+  // but still run once when the bridge is turned off to cancel a busy review.
+  if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
+  wasActive=enabled;
+  const state=writerLanguageToolState(plugin);
   const fingerprint=JSON.stringify([state.installed,state.enabled,state.canCheck,state.canConfigure,state.version,state.automatic,state.commands]);
   if(fingerprint===previous&&!pendingRefresh)return;previous=fingerprint;pendingRefresh=false;
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[]){
@@ -41289,12 +41295,18 @@ function writerCompanionLayoutRegister(plugin){
 // v3 module: src/v13/companion-bridge.js
 /* Explicit adapters for audited companion plugins. Never install, sync or send on load. */
 const WRITER_COMPANION_VIEW='basic-connected-plugins';
+let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
 function writerCompanionCatalog(){
  const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
   typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
   typeof WRITER_COMPANION_SYNC!=='undefined'?WRITER_COMPANION_SYNC:[],
   typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
- return groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
+ // Compatibility checks run on a two-second timer and on every UI action.
+ // The audited catalog is static; rebuild only when a source array is replaced.
+ if(writerCompanionCatalogSources&&writerCompanionCatalogSources.length===groups.length&&
+  writerCompanionCatalogSources.every((source,index)=>source===groups[index]))return writerCompanionCatalogValue;
+ writerCompanionCatalogSources=groups;
+ return writerCompanionCatalogValue=groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
   revision:item.revision||item.source?.sha,version:item.version||item.source?.version,
   settingsTabId:item.settingsTabId||item.id,actions:(item.actions||item.commands||[]).map(action=>({...action,
    command:action.command||(action.id?.includes(':')?action.id:item.id+':'+action.id),requiresEditor:action.requiresEditor||action.editor||action.kind==='speech',requiresSelection:action.requiresSelection||action.id==='ahmed-toolkit:flowkit-tts-play-selection',effect:action.effect||action.kind||'panel'}))}));

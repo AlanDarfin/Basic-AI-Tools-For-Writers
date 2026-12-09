@@ -206,11 +206,17 @@ function writerLanguageToolPanel(view){
 }
 function writerLanguageToolRegister(plugin){
  if(typeof document==='undefined')return;
- const bodies=new Set();let previous='',pendingRefresh=false,stopped=false;
+ const bodies=new Set();let previous='',pendingRefresh=false,stopped=false,wasActive=false;
  const refresh=()=>{
   if(stopped)return;
-  const enabled=writerLanguageToolEnabled(plugin),state=writerLanguageToolState(plugin);
+  const enabled=writerLanguageToolEnabled(plugin)&&plugin.settings?.reviewEngine==='external';
   const body=document.body;if(body){body.classList.toggle('writer-grammar-external-compat',enabled);bodies.add(body);}
+  // Nothing can change in Basic's review pane unless the external engine is
+  // actually selected. Skip the command fingerprint and leaf scan while idle,
+  // but still run once when the bridge is turned off to cancel a busy review.
+  if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
+  wasActive=enabled;
+  const state=writerLanguageToolState(plugin);
   const fingerprint=JSON.stringify([state.installed,state.enabled,state.canCheck,state.canConfigure,state.version,state.automatic,state.commands]);
   if(fingerprint===previous&&!pendingRefresh)return;previous=fingerprint;pendingRefresh=false;
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[]){

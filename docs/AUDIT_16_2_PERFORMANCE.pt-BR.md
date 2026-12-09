@@ -60,10 +60,16 @@ O pipeline CSS é determinístico e byte-idêntico após rebuild. Tokens são be
 1. **Resolver view → arquivo uma vez por editor:** novo par de helpers em `src/core/foundation.js` (`writerMarkdownViewPath`, `writerMarkdownViewFile` e `writerMarkdownViewPathsReset`) com cache por app em `WeakMap`. Live Preview e navegação automática reutilizam o resultado; eventos `file-open`, `layout-change` e `active-leaf-change` invalidam o cache.
 2. **Uma única enumeração de cofre no fallback do BookNav:** a lista de índices é calculada uma vez e compartilhada entre o caminho rápido de metadados e a leitura de YAML.
 3. **Relógio estável:** o widget reusa o elemento `<time>` e atualiza apenas o texto, em vez de reconstruir o DOM a cada segundo.
-4. **Cobertura de regressão:** 4 casos novos em `tests/v17-responsive-ui.test.cjs` para cache de view, enumeração única, estabilidade do nó do relógio e uso do cache pela numeração.
+4. **Cobertura de regressão:** casos novos em `tests/v17-responsive-ui.test.cjs` para cache de view, enumeração única, estabilidade do nó do relógio, uso do cache pela numeração, polling ocioso e memoização do catálogo de compatíveis.
 5. **Testes órfãos recuperados:** fixtures atualizados para o guard de revisão e para o ranqueamento atual da busca de configurações; ambos registrados no runner junto com o novo arquivo. A suíte passa de 187 para 190 arquivos.
 
 As mudanças de desempenho e interface desta rodada somam-se às do PR #185: cache de índices Longform, autocomplete não bloqueante e com yield, seleção limitada de arquivos recentes, cache de tempo de leitura, guard rápido de gramática automática e ausência de listeners de hover em dispositivos touch-first.
+
+### Segunda rodada — CPU ociosa
+
+- `writerLanguageToolRegister` calculava `JSON.stringify` de todas as capacidades e percorria as abas do painel a cada 1,5 s mesmo quando o mecanismo de revisão externo não estava selecionado. Agora, se o mecanismo nunca esteve ativo, o ciclo é ignorado; na desativação ainda ocorre uma passagem para cancelar uma revisão em andamento.
+- `writerCompanionCatalog` reconstruía e normalizava toda a lista de plugins compatíveis (com `flat().map()` e cópias de ações) a cada verificação de compatibilidade e a cada ação da interface. O catálogo passa a ser memoizado enquanto os arrays de origem não são substituídos.
+- Dois casos novos em `tests/v17-responsive-ui.test.cjs` cobrem a saída antecipada do polling e a invalidação do catálogo. Testes existentes de LanguageTool e companion (140 casos nas execuções focadas) continuam aprovados, incluindo o cancelamento da revisão quando a ponte é desligada.
 
 ## Validação
 

@@ -86,6 +86,50 @@ test('clock widget updates its existing time element instead of rebuilding the s
  assert.equal(empties,0,'no accumulated empty() rebuilds');
 });
 
+test('external grammar polling skips state and leaf work while the engine is inactive',()=>{
+ let active=false,stateCalls=0,leafScans=0,interval=null,stop=null;
+ const toggles=[];
+ const context=vm.createContext({
+  console,JSON,Set,Object,Array,String,Number,Date,Math,
+  document:{body:{classList:{toggle:(name,on)=>toggles.push([name,on]),remove:()=>{}}}},
+  VIEW:'offline-dictionary-view',
+  setInterval:fn=>{interval=fn;return 1;},clearInterval:()=>{},
+  writerLanguageToolEnabled:()=>active,
+  writerLanguageToolState:()=>{stateCalls++;return {installed:true,enabled:true,canCheck:true,canConfigure:false,version:'1',automatic:null,commands:{}};}
+ });
+ const source=read('src/integrations/grammar-companion.js');
+ vm.runInContext(source.slice(source.indexOf('function writerLanguageToolRegister'))+'\n({writerLanguageToolRegister})',context);
+ const plugin={settings:{reviewEngine:'grammar'},app:{workspace:{getLeavesOfType:()=>{leafScans++;return [];}}},
+  registerInterval:()=>{},register:fn=>{stop=fn;}};
+ const api=context.writerLanguageToolRegister(plugin);
+ assert.equal(stateCalls,0);
+ assert.equal(leafScans,0);
+ assert.deepEqual(toggles,[['writer-grammar-external-compat',false]]);
+ active=true;plugin.settings.reviewEngine='external';
+ api.refresh();
+ assert.equal(stateCalls,1);
+ assert.equal(leafScans,1);
+ stop();
+});
+
+test('companion catalog is rebuilt only when a source array is replaced',()=>{
+ const first=[{id:'a',actions:[{id:'a:check'}]}];
+ const context=vm.createContext({console,Array,String,Object,
+  WRITER_COMPANION_TOOLKIT_SPECS:first,WRITER_COMPANION_NOTES:[],WRITER_COMPANION_SYNC:[],WRITER_COMPANION_GRAMMAR:[]});
+ const source=read('src/integrations/companion-bridge.js');
+ const start=source.indexOf('let writerCompanionCatalogSources');
+ vm.runInContext(source.slice(start,source.indexOf('function writerCompanionConfig',start))+'\n({writerCompanionCatalog})',context);
+ const initial=context.writerCompanionCatalog();
+ assert.equal(initial.length,1);
+ assert.equal(initial[0].actions[0].command,'a:check');
+ assert.equal(context.writerCompanionCatalog(),initial,'reuses the same normalized catalog');
+ const replacement=[{id:'b',actions:[{id:'b:check'}]}];
+ context.WRITER_COMPANION_TOOLKIT_SPECS=replacement;
+ const updated=context.writerCompanionCatalog();
+ assert.notEqual(updated,initial);
+ assert.equal(updated[0].id,'b');
+});
+
 test('live numbering resolves the file through the shared view cache',()=>{
  const source=read('src/editor/numbering-extensions.js');
  const context=vm.createContext({

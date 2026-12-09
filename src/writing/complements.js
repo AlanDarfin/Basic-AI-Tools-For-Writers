@@ -207,7 +207,7 @@ class WriterComplements extends EditorSuggest{
    }
    const source=writerUi('Link interno','Internal link');
    const files=this.options.matchMiddle||!key?this.linkList:this.linkByPrefix.get(key.slice(0,3))||[];
-   for(const file of files){if(!refresh&&this.isExcluded(file,exclusions))continue;add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);}
+   for(const file of files)add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
   }
   if(this.options.frontmatter&&context.file){
    const props=this.plugin.app.metadataCache.getFileCache(context.file)?.frontmatter||{};

@@ -3,12 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { entries } = require('../scripts/js-manifest.js');
-const {
-  PHASES,
-  createRuntimeLoadPlan,
-  simulateStartup,
-  validateSourceFiles
-} = require('../scripts/runtime-load-plan.js');
+const { PHASES, validatePhaseDefinitions, createRuntimeLoadPlan, simulateStartup, validateSourceFiles } = require('../scripts/runtime-load-plan.js');
 
 test('all manifest modules are assigned to exactly one startup phase', () => {
   const plan = createRuntimeLoadPlan();
@@ -21,12 +16,9 @@ test('all manifest modules are assigned to exactly one startup phase', () => {
 test('startup phases follow the declared dependency order', () => {
   const plan = createRuntimeLoadPlan();
   const positions = new Map(plan.phases.map((phase, index) => [phase.id, index]));
-  for (const phase of plan.phases) {
-    for (const dependency of phase.dependsOn) {
-      assert.ok(positions.has(dependency), 'dependency exists: ' + dependency);
-      assert.ok(positions.get(dependency) < positions.get(phase.id),
-        dependency + ' must precede ' + phase.id);
-    }
+  for (const phase of plan.phases) for (const dependency of phase.dependsOn) {
+    assert.ok(positions.has(dependency), 'dependency exists: ' + dependency);
+    assert.ok(positions.get(dependency) < positions.get(phase.id), dependency + ' must precede ' + phase.id);
   }
   assert.deepEqual(plan.phases.map(phase => phase.id), ['bootstrap', 'editor', 'workspace', 'optional']);
   assert.equal(PHASES.length, plan.phases.length);
@@ -40,13 +32,17 @@ test('module order inside each phase preserves the source manifest order', () =>
   }
 });
 
-test('a module failure is isolated and does not stop later phases', () => {
+test('isolated module failures do not block phases; total phase failure blocks dependents only', () => {
   const plan = createRuntimeLoadPlan();
-  const failedId = plan.phases.find(phase => phase.modules.length > 1).modules[0].id;
-  const trace = simulateStartup(plan, { failedModules: [failedId] });
-  assert.equal(trace.find(item => item.id === failedId).status, 'failed');
-  assert.ok(trace.some(item => item.status === 'loaded' && item.id !== failedId));
-  assert.ok(trace.some(item => item.phase === 'optional'));
+  const bootstrapModule = plan.phases.find(phase => phase.id === 'bootstrap').modules[0];
+  const partialFailure = simulateStartup(plan, { failedModules: [bootstrapModule.id] });
+  assert.equal(partialFailure.find(item => item.id === bootstrapModule.id).status, 'failed');
+  assert.ok(partialFailure.filter(item => item.phase === 'editor').every(item => item.status === 'loaded'));
+  assert.ok(partialFailure.filter(item => item.phase === 'optional').every(item => item.status === 'loaded'));
+  const editorModules = plan.phases.find(phase => phase.id === 'editor').modules;
+  const fullFailure = simulateStartup(plan, { failedModules: editorModules.map(module => module.id) });
+  assert.ok(fullFailure.filter(item => item.phase === 'workspace').every(item => item.status === 'blocked'));
+  assert.ok(fullFailure.filter(item => item.phase === 'optional').every(item => item.status === 'loaded'));
 });
 
 test('duplicate module IDs and paths are rejected', () => {
@@ -63,4 +59,22 @@ test('every current source file exists in the checkout', () => {
 
 test('unknown domains fail instead of silently entering the wrong phase', () => {
   assert.throws(() => createRuntimeLoadPlan([{ id: 'src/example.js', path: 'src/example.js', domain: 'unknown' }]), /Unknown module domain/);
+});
+
+test('phase definitions reject unknown domains, missing domains and duplicate assignments', () => {
+  assert.throws(() => validatePhaseDefinitions([{ id: 'a', domains: ['unknown'], dependsOn: [], activation: 'eager' }], ['core']), /Unknown domain/);
+  assert.throws(() => validatePhaseDefinitions([{ id: 'a', domains: [], dependsOn: [], activation: 'eager' }], ['core']), /no startup phase/);
+  assert.throws(() => validatePhaseDefinitions([
+    { id: 'a', domains: ['core'], dependsOn: [], activation: 'eager' },
+    { id: 'b', domains: ['core'], dependsOn: [], activation: 'eager' }
+  ], ['core']), /multiple phases/);
+});
+
+test('phase definitions reject invalid dependencies and cycles', () => {
+  assert.throws(() => validatePhaseDefinitions([{ id: 'a', domains: ['core'], dependsOn: ['missing'], activation: 'eager' }], ['core']), /Unknown phase dependency/);
+  assert.throws(() => validatePhaseDefinitions([
+    { id: 'a', domains: ['core'], dependsOn: ['b'], activation: 'eager' },
+    { id: 'b', domains: [], dependsOn: ['a'], activation: 'eager' }
+  ], ['core']), /must precede/);
+  assert.throws(() => validatePhaseDefinitions([{ id: 'a', domains: ['core'], dependsOn: ['a'], activation: 'eager' }], ['core']), /itself/);
 });

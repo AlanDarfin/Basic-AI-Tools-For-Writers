@@ -146,3 +146,31 @@ test('live numbering resolves the file through the shared view cache',()=>{
  const plugin={settings:{v111Number:{livePreview:true}},app:{workspace:{getLeavesOfType:()=>{throw Error('leaf scan should not be needed');}}}};
  assert.equal(context.writerV111NumberLineSpecs(plugin,view).length,1);
 });
+
+test('clock and countdown skip setText calls when rendered content is unchanged',()=>{
+ function render(options){
+  let tick=null;
+  let setTextCalls=0;
+  let created=0;
+  let currentTime=Date.now();
+  class FakeDate extends Date{
+   constructor(...args){super(...(args.length?args:[currentTime]));}
+   static now(){return currentTime;}
+  }
+  const host={dataset:{},createEl(tag,{text}={}){created++;return {textContent:String(text||''),setText(value){setTextCalls++;this.textContent=String(value);}};}};
+  const context=vm.createContext({Date:FakeDate,Math,String,Number,console,WeakMap,Map,Set,Array,
+   writerUi:(_pt,en)=>en,writerV92BlockOptions:()=>options,
+   setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},require:()=>({MarkdownRenderChild:class{onunload(){}}})});
+  vm.runInContext(slice('src/blocks/interactive-widgets.js','function writerV92RenderWidget','function writerV92MetaKey'),context);
+  context.writerV92RenderWidget({settings:{}},'', {createDiv:()=>host},{addChild:()=>{}});
+  return {tick:()=>tick(),calls:()=>setTextCalls,created:()=>created};
+ }
+ const clock=render({type:'clock',format:'pt-BR',hideseconds:'true'});
+ assert.equal(clock.calls(),0,'initial render uses createEl, not setText');
+ clock.tick();clock.tick();
+ assert.equal(clock.calls(),0,'unchanged minute produces no DOM writes');
+ const countdown=render({type:'countdown',date:new Date(Date.now()+3*86400000+60000).toISOString()});
+ assert.equal(countdown.calls(),1,'initial render writes once');
+ countdown.tick();countdown.tick();
+ assert.equal(countdown.calls(),1,'unchanged remaining interval produces no DOM writes');
+});

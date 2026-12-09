@@ -155,7 +155,7 @@ function writerV92RenderWidget(plugin,source,el,ctx){
   const value=host.createEl('strong');
   const start=writerV92Clamp(options.startvalue,-1e8,1e8,0);
   const current=()=>writerV92Clamp(writerV92StoredValue(values,id,start),-1e8,1e8,start);
-  const draw=()=>value.setText(String(current()));
+  const draw=()=>{const next=String(current());if(value.textContent!==next)value.setText(next);};
   host.dataset.counterId=id;
   host.addEventListener('writer-widget-sync',draw);
   draw();

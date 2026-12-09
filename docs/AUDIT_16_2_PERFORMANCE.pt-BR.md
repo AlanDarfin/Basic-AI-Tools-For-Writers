@@ -95,3 +95,11 @@ Não houve medição de cold start em Obsidian real, nem validação visual com 
 - Tentativa revertida: reutilizar a barra `context-toolbar` sem reconstruir contrariou o contrato testado `writerV9ToolbarRefresh invalida botões obsoletos`; nada dessa tentativa entrou no commit.
 
 **Validação:** `npm run build` + `npm run check`, 190/190 arquivos de regressão.
+
+### Quinta rodada — contador e prova de no-op
+
+- O widget `counter` também ignora `setText()` quando o valor renderizado não muda. Um clique que dispara `writer-widget-sync` e um `draw()` explícito, por exemplo, não causam reescrita duplicada; widgets vinculados ao mesmo ID só atualizam quando o valor renderizado difere.
+- `tests/v17-responsive-ui.test.cjs` inclui verificação determinística de que `clock` e `countdown` com conteúdo inalterado não chamam `setText()`, além da verificação anterior de que `clock` reutiliza o mesmo `<time>`.
+- Testes focados de contador (`v8-1-interactive-blocks`, `v9-2-*`, `v17`) aprovados antes da execução completa.
+
+**Validação final:** `npm run check`, 190/190 arquivos de regressão.

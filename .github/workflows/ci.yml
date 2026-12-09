@@ -48,10 +48,10 @@ jobs:
           set -euo pipefail
           node <<'NODE'
           const fs=require('node:fs'),m=require('./manifest.json'),p=require('./package.json'),lock=require('./package-lock.json'),v=require('./versions.json');
-          if(!/^\\d+\\.\\d+\\.\\d+(?:-(?:beta|rc)\\.\\d+)?$/.test(m.version))throw Error('Invalid version');
+          if(!/^\d+\.\d+\.\d+(?:-(?:beta|rc)\.\d+)?$/.test(m.version))throw Error('Invalid version');
           if(p.version!==m.version||lock.version!==m.version||lock.packages[''].version!==m.version||v[m.version]!==m.minAppVersion)throw Error('Version mismatch');
           if(m.id!=='basic-ai-tool-for-writers'||m.isDesktopOnly!==false)throw Error('Unexpected plugin identity');
-          if(!m.name.trim()||/\\b(obsidian|plugin)\\b/i.test(m.name))throw Error('Redundant name');
+          if(!m.name.trim()||/\b(obsidian|plugin)\b/i.test(m.name))throw Error('Redundant name');
           if(typeof m.description!=='string'||m.description.length>250||!m.description.endsWith('.'))throw Error('Invalid description');
           for(const file of ['README.md','docs/README.pt-BR.md']) {
             if(!fs.readFileSync(file,'utf8').includes(m.version))throw Error('Version missing from '+file);

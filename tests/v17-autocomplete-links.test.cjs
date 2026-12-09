@@ -1,0 +1,60 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+
+test('internal-link autocomplete only visits matching prefix candidates after its index is built',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},
+  writerUi:(pt,en)=>en,
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise
+ });
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
+ let basenameReads=0,enumerations=0;
+ const files=Array.from({length:300},(_,index)=>{
+  const name=index===0?'Alpha Draft':index===1?'Alpha Final':index===2?'My Alpha Notes':'Other Note '+index;
+  return {path:'notes/'+name+'.md',extension:'md',get basename(){basenameReads++;return name;}};
+ });
+ const plugin={
+  settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
+   frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:20}},
+  app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}
+ };
+ const index=new context.WriterComplements(plugin);
+ const first=await index.getSuggestions({query:'alpha'});
+ assert.deepEqual(Array.from(first,x=>x.word),['Alpha Draft','Alpha Final']);
+ assert.equal(enumerations,1);
+ basenameReads=0;
+ const second=await index.getSuggestions({query:'alpha'});
+ assert.deepEqual(Array.from(second,x=>x.word),['Alpha Draft','Alpha Final']);
+ assert.ok(basenameReads<=2,'the cached prefix bucket should not inspect unrelated filenames');
+ assert.equal(enumerations,1,'the vault is not re-enumerated before the ten-second refresh');
+});
+
+test('internal-link prefix index preserves middle matching and refreshes for case and exclusions',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},
+  writerUi:(pt,en)=>en,
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise
+ });
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
+ const files=[
+  {path:'notes/Alpha.md',basename:'Alpha',extension:'md'},
+  {path:'archive/Alpha Old.md',basename:'Alpha Old',extension:'md'},
+  {path:'notes/My Alpha.md',basename:'My Alpha',extension:'md'}
+ ];
+ const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
+  frontmatter:false,excludedFolders:'archive',caseSensitive:false,matchMiddle:false,maxResults:20}},
+  app:{vault:{getMarkdownFiles:()=>files}}};
+ const index=new context.WriterComplements(plugin);
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
+ plugin.settings.complements.matchMiddle=true;
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha','My Alpha']);
+ plugin.settings.complements.caseSensitive=true;
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[]);
+});

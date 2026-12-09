@@ -69,7 +69,7 @@ test('case sensitivity and exclusion changes rebuild the link index safely',asyn
  h.plugin.settings.complements.caseSensitive=false;
  assert.deepEqual(Array.from(await h.index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
  assert.equal(h.enumerations(),3);
- h.plugin.settings.complements.excludedFolders='notes';
+ h.plugin.settings.complements.excludedFolders='notes,archive';
  assert.deepEqual(Array.from(await h.index.getSuggestions({query:'alpha'}),x=>x.word),[]);
  assert.equal(h.enumerations(),4);
 });

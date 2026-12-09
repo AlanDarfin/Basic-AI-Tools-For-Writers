@@ -1,5 +1,19 @@
 # Changelog — Basic
 
+## 16.5.0 — Desempenho, grandes cofres e runtime
+
+- Cache de índices Longform e sugestões de autocomplete não bloqueantes, com yield ao event loop durante a indexação de cofres grandes.
+- Página inicial seleciona um conjunto limitado de notas recentes; tempo de leitura usa debounce e cache.
+- Revisão gramatical automática ignora trabalho quando não pode executar; dispositivos touch-first deixam de instalar listeners de hover.
+- Cache compartilhado de views CodeMirror, enumeração única no fallback YAML/BookNav e widgets com menos atualizações redundantes de DOM.
+- Menor CPU ociosa no watcher do LanguageTool externo; catálogo de integrações memoizado.
+- Recuperação de rascunhos evita regravar arquivos quando o conteúdo serializado não mudou.
+- Novo comando de diagnóstico `show-startup-profile` mede as fases de inicialização sem alterar a ordem de registro.
+
+**Validação:** build reproduzível, bundle sincronizado, auditorias, lint CSS, metadados bilíngues e suíte de regressão aprovados no CI da PR #185. O perfil mede a inicialização; lazy loading real e benchmark físico Android/Desktop continuam pendentes.
+
+[Notas completas em português e inglês](docs/releases/16.5.0.md)
+
 ## 16.1.2 — Correções da Timeline legada
 
 - Preservação de datas, títulos e subtítulos multilinha, incluindo conteúdo após quebras HTML.

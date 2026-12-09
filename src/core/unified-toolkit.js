@@ -403,7 +403,7 @@ function writerV12FolderFocus(plugin,clear,folder){
  }
  plugin._writerV12FolderFocus=clear?'':target.path;
  plugin._writerV12FolderFocusFolder=target;
- writerV12FocusRefresh(plugin);
+ if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);
  new Notice(clear?writerUi('Explorador completo restaurado.','Full explorer restored.'):
   writerUi('Foco temporário: ','Temporary folder focus: ')+target.path);
  return true;
@@ -412,14 +412,18 @@ function writerV12RegisterFocus(plugin){
  if(plugin._writerV12FocusSession)return;
  plugin._writerV12FolderFocus='';plugin._writerV12FolderFocusFolder=null;
  const workspace=plugin.app.workspace,vault=plugin.app.vault,observers=new Map(),events=[];
- let stopped=false,scheduled=false;
+ let stopped=false,scheduled=false,wasFocused=false;
+ const hasFocus=()=>writerV12On(plugin,'folderFocus')&&Boolean(plugin._writerV12FolderFocus);
  const schedule=()=>{
   if(stopped||scheduled||!plugin._writerV12FolderFocus)return;
   scheduled=true;Promise.resolve().then(()=>{scheduled=false;if(!stopped)run();});
  };
  const run=()=>{
   if(stopped)return;
-  writerV12FocusRefresh(plugin);
+  // Idle explorer events must not scan every row. When focus is cleared, one
+  // final cleanup pass restores only Basic-owned hidden display + breadcrumbs.
+  if(!hasFocus()&&!wasFocused)return;
+  writerV12FocusRefresh(plugin);wasFocused=hasFocus();
   const roots=new Set((workspace.getLeavesOfType?.('file-explorer')||[]).map(leaf=>leaf.view?.containerEl).filter(Boolean));
   for(const [root,observer] of observers)if(!roots.has(root)){observer.disconnect();observers.delete(root);}
   for(const root of roots){
@@ -566,7 +570,7 @@ function writerV12Settings(plugin,panel){
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
   ['integrations','Central de integrações externas','External integration center']
  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
-  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();writerV12FocusRefresh(plugin);}));
+  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));

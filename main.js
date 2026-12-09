@@ -25791,20 +25791,35 @@ function writerV101ReadingProgressRegister(plugin){
  const session={stopped:false};
  plugin._writerReadingProgressSession=session;
  const workspace=plugin.app.workspace;
- let frame=null,frameView=null,queued=false,fileTimer=null;
+ let frame=null,frameView=null,queued=false,fileTimer=null,wasRendered=false;
  const active=()=>!session.stopped&&plugin._writerReadingProgressSession===session;
  const refresh=()=>{
   if(!active())return;
   const enabled=plugin.settings.v101Suite?.enabled&&plugin.settings.v101Suite.readingProgress!==false;
+  if(!enabled){
+   // Nothing was injected while idle: avoid querying/scanning every note pane.
+   if(!wasRendered)return;
+   for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[]){
+    const host=leaf.view?.containerEl;if(!host)continue;
+    const pane=host.querySelector('.view-content')||host;
+    pane.querySelector(':scope > .writer-v101-reading-track')?.remove();
+    pane.classList.remove('writer-v101-reading-pane');
+   }
+   wasRendered=false;return;
+  }
   for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[]){
    const host=leaf.view?.containerEl;
    if(!host)continue;
    const pane=host.querySelector('.view-content')||host;
    const old=pane.querySelector(':scope > .writer-v101-reading-track');
    const scroller=[...host.querySelectorAll('.markdown-source-view .cm-scroller, .markdown-preview-view, .cm-scroller')]
-    .find(el=>el.isConnected&&el.getBoundingClientRect().height>5&&el.getBoundingClientRect().width>5);
-   if(!enabled||!scroller){old?.remove();pane.classList.remove('writer-v101-reading-pane');continue;}
-   if(pane.ownerDocument?.defaultView?.getComputedStyle(pane).position==='static')pane.classList.add('writer-v101-reading-pane');
+    .find(el=>{
+     if(!el.isConnected)return false;
+     const rect=el.getBoundingClientRect();return rect.height>5&&rect.width>5;
+    });
+   if(!scroller){old?.remove();pane.classList.remove('writer-v101-reading-pane');continue;}
+   const paneNeedsPosition=pane.ownerDocument?.defaultView?.getComputedStyle(pane).position==='static';
+   if(paneNeedsPosition&&!pane.classList.contains('writer-v101-reading-pane'))pane.classList.add('writer-v101-reading-pane');
    let track=old;
    if(!track){
     track=pane.ownerDocument.createElement('div');
@@ -25819,12 +25834,21 @@ function writerV101ReadingProgressRegister(plugin){
     track.appendChild(fill);pane.appendChild(track);
    }
    const style=plugin.settings.v101Suite;
-   track.style.height=(style?.readingProgressHeight||3)+'px';
-   track.firstElementChild.style.backgroundColor=style?.readingProgressColor||'var(--interactive-accent)';
+   const trackHeight=(style?.readingProgressHeight||3)+'px';
+   if(track.style.height!==trackHeight)track.style.height=trackHeight;
+   const fill=track.firstElementChild;
+   if(fill){
+    const background=style?.readingProgressColor||'var(--interactive-accent)';
+    if(fill.style.backgroundColor!==background)fill.style.backgroundColor=background;
+   }
    const maximum=Math.max(0,scroller.scrollHeight-scroller.clientHeight);
    const value=maximum?Math.min(100,Math.max(0,Math.round(100*scroller.scrollTop/maximum))):100;
-   track.setAttribute('aria-valuenow',String(value));
-   track.firstElementChild.style.width=value+'%';
+   const ariaValue=String(value);
+   if(track.getAttribute('aria-valuenow')!==ariaValue)track.setAttribute('aria-valuenow',ariaValue);
+   if(fill){
+    const width=value+'%';if(fill.style.width!==width)fill.style.width=width;
+   }
+   wasRendered=true;
   }
  };
  const throttled=()=>{
@@ -31972,7 +31996,7 @@ function writerV12FolderFocus(plugin,clear,folder){
  }
  plugin._writerV12FolderFocus=clear?'':target.path;
  plugin._writerV12FolderFocusFolder=target;
- writerV12FocusRefresh(plugin);
+ if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);
  new Notice(clear?writerUi('Explorador completo restaurado.','Full explorer restored.'):
   writerUi('Foco temporário: ','Temporary folder focus: ')+target.path);
  return true;
@@ -31981,14 +32005,18 @@ function writerV12RegisterFocus(plugin){
  if(plugin._writerV12FocusSession)return;
  plugin._writerV12FolderFocus='';plugin._writerV12FolderFocusFolder=null;
  const workspace=plugin.app.workspace,vault=plugin.app.vault,observers=new Map(),events=[];
- let stopped=false,scheduled=false;
+ let stopped=false,scheduled=false,wasFocused=false;
+ const hasFocus=()=>writerV12On(plugin,'folderFocus')&&Boolean(plugin._writerV12FolderFocus);
  const schedule=()=>{
   if(stopped||scheduled||!plugin._writerV12FolderFocus)return;
   scheduled=true;Promise.resolve().then(()=>{scheduled=false;if(!stopped)run();});
  };
  const run=()=>{
   if(stopped)return;
-  writerV12FocusRefresh(plugin);
+  // Idle explorer events must not scan every row. When focus is cleared, one
+  // final cleanup pass restores only Basic-owned hidden display + breadcrumbs.
+  if(!hasFocus()&&!wasFocused)return;
+  writerV12FocusRefresh(plugin);wasFocused=hasFocus();
   const roots=new Set((workspace.getLeavesOfType?.('file-explorer')||[]).map(leaf=>leaf.view?.containerEl).filter(Boolean));
   for(const [root,observer] of observers)if(!roots.has(root)){observer.disconnect();observers.delete(root);}
   for(const root of roots){
@@ -32135,7 +32163,7 @@ function writerV12Settings(plugin,panel){
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
   ['integrations','Central de integrações externas','External integration center']
  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
-  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();writerV12FocusRefresh(plugin);}));
+  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));

@@ -50,13 +50,20 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
   {path:'archive/Alpha Old.md',basename:'Alpha Old',extension:'md'},
   {path:'notes/My Alpha.md',basename:'My Alpha',extension:'md'}
  ];
+ let enumerations=0;
  const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
   frontmatter:false,excludedFolders:'archive',caseSensitive:false,matchMiddle:false,maxResults:20}},
-  app:{vault:{getMarkdownFiles:()=>files}}};
+  app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}};
  const index=new context.WriterComplements(plugin);
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
  plugin.settings.complements.matchMiddle=true;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha','My Alpha']);
  plugin.settings.complements.caseSensitive=true;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[]);
+ plugin.settings.complements.caseSensitive=false;
+ plugin.settings.complements.excludedFolders='notes';
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'changing exclusions rebuilds the cached list immediately');
+ plugin.settings.complements.excludedFolders='archive';
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
+ assert.equal(enumerations,5,'each index-affecting settings change rebuilds the file list once');
 });

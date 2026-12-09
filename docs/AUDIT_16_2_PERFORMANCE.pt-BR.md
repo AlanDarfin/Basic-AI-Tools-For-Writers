@@ -1,0 +1,76 @@
+# Auditoria de desempenho e interface — Basic 16.1.2
+
+Data: 2026-12-09. Escopo: repositório `Basic-AI-Tools-For-Writers`, base `main` em `526f0e1e` e branch `perf/v16-responsive-loading`. Nenhuma chave de configuração, ID de comando, seletor CSS/DOM, sintaxe Markdown ou versão foi alterada. Esta é uma auditoria estática com validação automatizada; não substitui benchmark em Obsidian Desktop/Android real.
+
+## Metodologia
+
+1. Inventário do bundle, dos 124 módulos ordenados, dos 53 fragmentos CSS e dos 189 arquivos de teste com ferramentas somente leitura.
+2. Auditoria estática do runtime (manifests, registro de comandos/eventos, timers, observers, varreduras de cofre e padrões de render) e do CSS (regras, duplicatas, cascata, tokens, efeitos caros).
+3. Revisão do build, CI, workflows e da suíte de regressão, incluindo execução completa antes e depois das mudanças.
+4. Correções localizadas com testes determinísticos, reconstrução dos artefatos e nova execução da suíte completa.
+
+## Linha de base medida
+
+| Item | Valor |
+| --- | ---: |
+| `main.js` distribuído | 3.463.612 bytes / 45.682 linhas |
+| `styles.css` distribuído | 684.903 bytes / 14.100 linhas |
+| `projects.js` (fonte autorada) | 117.160 bytes / 1.843 linhas |
+| Fontes `src/**/*.js` | 125 arquivos, 2.265.325 bytes, 39.880 linhas |
+| Módulos ordenados no bundle | 124 (0 IDs duplicados, 0 caminhos duplicados) |
+| Visual Kit embutido | ~912 KB (fabric.js + CodeMirror + DOMPurify) |
+| Índice de busca de configurações | 106.883 bytes (gerado, sem lógica executável) |
+| Folhas de estilo modulares | 53 fragmentos, 533.392 bytes |
+| Regras CSS | 4.398 (3.816 seletores únicos) |
+| Seletores repetidos | 456 (345 em contextos responsivos diferentes, 165 no mesmo contexto) |
+| `!important` / `:has()` | 0 / 0 |
+| Declarações duplicadas no CSS enviado | 0 (81 removidas no build) |
+| Arquivos de teste registrados (antes) | 187 (189 no disco — 2 órfãos) |
+| Tempo da suíte completa | ~42 s (Node 26) |
+
+## Achados
+
+### 1. Arquitetura e carregamento
+
+O plugin é um único módulo CommonJS concatenado: template prefixo + `projects.js` inlined + 124 módulos + Visual Kit minificado + template sufixo. Não há `require()` de `src/` em runtime e nenhum módulo é incluído duas vezes. As fontes não têm nomes de declaração de topo repetidos nem corpos de função idênticos entre arquivos. O Visual Kit registra um segundo plugin interno somente quando o plugin autônomo não está instalado.
+
+A maior parte do peso de `main.js` não é lógica do Basic: ~912 KB são o Visual Kit (fabric.js), 106 KB são o índice de busca gerado e o restante são 125 fontes. Como o release publica apenas três arquivos, dividir o bundle não é uma opção sem mudar o contrato de instalação.
+
+### 2. Registro e limpeza
+
+`onload()` registra ~50 helpers de recursos, 3 views, 1 sugestor, 2 extensões de editor, 3 ícones de fita, dezenas de comandos e 8 eventos do cofre/workspace. Obsidian limpa automaticamente `registerEvent`, `registerDomEvent`, `registerEditorExtension` e comandos. Intervalos e observers das fontes têm caminhos de descarte (`clearInterval`/`disconnect`), inclusive os dois observers do sufixo. Não foi encontrado vazamento permanente de observer/timer; o custo relevante é CPU em regime de uso, não acumulação após descarregar.
+
+### 3. Caminhos quentes confirmados
+
+- Numeração visual em Live Preview e navegação automática de Longform consultavam `workspace.getLeavesOfType('markdown')` a cada transação do editor para descobrir o arquivo da view.
+- `writerBookNavFindProjectAsync()` percorria todos os arquivos Markdown duas vezes quando o cache de metadados estava desatualizado (uma para o caminho rápido, outra para o fallback de YAML).
+- O widget de relógio recriava toda a subárvore (`host.empty()` + `createEl`) uma vez por segundo, invalidando layout e descartando foco/seleção.
+- A suíte já cobria várias otimizações anteriores (índice de autocomplete não bloqueante, cache de projeto, contagem de leitura, varredura limitada da homepage e do calendário).
+
+### 4. CSS e consistência de interface
+
+O pipeline CSS é determinístico e byte-idêntico após rebuild. Tokens são bem disseminados: 4.469 usos de `var(--…)`, 76 nomes distintos, apenas 34 literais hexadecimais e nenhum `!important`. Restam 189 conflitos de valor em 104 seletores, majoritariamente camadas históricas de cascade (por exemplo `.writer-tool-tabs` com três modelos de layout) em vez de duplicatas prováveis. Há 133 blocos `@media`, 47 `@container`, um único `@keyframes` (opacity, com `prefers-reduced-motion`) e apenas uma transição de propriedade de layout (`width` na barra de progresso) e outra de `top/left` na barra flutuante. Essas camadas são arriscadas para alterar sem QA visual em temas claros/escuros e Android — ficaram fora deste passo.
+
+### 5. Build, CI e testes
+
+`npm run build` reconstrói os três artefatos a partir das fontes; `npm run check` valida sintaxe, sincronização de bundle/CSS, auditorias DOM/JS e a suíte completa. CI também exige rebuild byte-idêntico, checagem de metadados bilingues e pacote de três arquivos. Dois testes existiam no disco mas nunca eram executados (`v10-4-6-languagetool-guard` e `v10-4-10-settings-search-layout`); ambos estavam desatualizados em relação ao runtime atual.
+
+## Mudanças nesta rodada
+
+1. **Resolver view → arquivo uma vez por editor:** novo par de helpers em `src/core/foundation.js` (`writerMarkdownViewPath`, `writerMarkdownViewFile` e `writerMarkdownViewPathsReset`) com cache por app em `WeakMap`. Live Preview e navegação automática reutilizam o resultado; eventos `file-open`, `layout-change` e `active-leaf-change` invalidam o cache.
+2. **Uma única enumeração de cofre no fallback do BookNav:** a lista de índices é calculada uma vez e compartilhada entre o caminho rápido de metadados e a leitura de YAML.
+3. **Relógio estável:** o widget reusa o elemento `<time>` e atualiza apenas o texto, em vez de reconstruir o DOM a cada segundo.
+4. **Cobertura de regressão:** 4 casos novos em `tests/v17-responsive-ui.test.cjs` para cache de view, enumeração única, estabilidade do nó do relógio e uso do cache pela numeração.
+5. **Testes órfãos recuperados:** fixtures atualizados para o guard de revisão e para o ranqueamento atual da busca de configurações; ambos registrados no runner junto com o novo arquivo. A suíte passa de 187 para 190 arquivos.
+
+As mudanças de desempenho e interface desta rodada somam-se às do PR #185: cache de índices Longform, autocomplete não bloqueante e com yield, seleção limitada de arquivos recentes, cache de tempo de leitura, guard rápido de gramática automática e ausência de listeners de hover em dispositivos touch-first.
+
+## Validação
+
+- `npm run build`: concluído sem erros; `main.js` regenerado a partir das fontes.
+- `npm run check`: exit 0; auditorias de sintaxe, bundle, CSS, DOM e JavaScript sem novos achados; **190/190 arquivos de regressão aprovados** (antes: 187).
+- Artefatos versionados permanecem reproduzíveis: `styles.css` e `src/settings/settings-search-index.js` inalterados; `main.js` alterado apenas pelas seções de código correspondentes.
+
+## Limites
+
+Não houve medição de cold start em Obsidian real, nem validação visual com temas claros/escuros, splits estreitos ou Android físico. As mudanças são conservadoras: nenhuma chave salva, comando, classe CSS/DOM ou sintaxe foi renomeada. Melhorias futuras com maior ganho potencial (adiamento de registro de recursos não essenciais, consolidação das camadas CSS contraditórias e redução do Visual Kit embutido) exigem benchmarks e QA visual antes de serem aplicadas.

@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const src=path=>fs.readFileSync(path,'utf8');
 const common={console,Date,Map,Set,Math,setTimeout,clearTimeout,
  writerModuleOn:()=>true,writerUi:(pt,en)=>en,
- MarkdownView:class{},EditorView:{},Setting:class{},Notice:class{}};
+ MarkdownView:class{},EditorView:{},EditorSuggest:class{},Setting:class{},Notice:class{}};
 const {writerV406ReviewGuard}=vm.runInNewContext(
  src('src/integrations/integrations.js')+'\n({writerV406ReviewGuard})',common);
 const {WriterCursorMemory,writerCursorMerge}=vm.runInNewContext(
@@ -22,7 +22,7 @@ test('LanguageTool suggestion menu is compact and pauses cursor/typewriter track
  const guard=writerV406ReviewGuard(plugin);
  plugin.writerReviewInteractionGuard=guard;
  assert.equal(guard.isSuspended(),false);
- const classes=new Set();
+ const classes=new Set(['menu']);
  const menu={
   classList:{contains:c=>classes.has(c),add:c=>classes.add(c)},
   querySelector:()=>null,
@@ -79,7 +79,7 @@ test('Typewriter reacts to deliberate keyboard edits but not suggestion mouse ac
  const code=src('src/integrations/integrations.js');
  assert.match(code,/this\.onPointer=event=>\{/);
  assert.match(code,/this\.setInteracting\(false\)/);
- assert.match(code,/this\.onBeforeInput=\(\)=>\{owner\.plugin\.writerReviewInteractionGuard\?\.typing/);
+ assert.match(code,/this\.onBeforeInput=\(\)=>this\.beginInput\(\)/);
  assert.match(code,/guard\?\.isSuspended\?\.\(\)/);
  assert.match(src('src/editor/cursor-memory.js'),/writerReviewInteractionGuard\?\.isSuspended/);
 });

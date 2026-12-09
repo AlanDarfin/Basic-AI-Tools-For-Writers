@@ -1,7 +1,7 @@
 'use strict';
 /* Offline autocomplete inspired by Various Complements. */
 class WriterComplements extends EditorSuggest{
- constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;}
+ constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkByPrefix=new Map();}
  get options(){return this.plugin.settings.complements||WRITER_V3_DEFAULTS.complements;}
  excludedFolderRules(){
   const folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -27,8 +27,8 @@ class WriterComplements extends EditorSuggest{
   }
   return m;
  }
- markDirty(){this.invalidation++;this.dirty=true;this.linkList=null;}
- reset(){this.generation++;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;}
+ markDirty(){this.invalidation++;this.dirty=true;this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
+ reset(){this.generation++;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
  setVaultVocabulary(cache){
   const vocabulary=new Map(),prefixes=new Map();
   for(const [path,terms] of cache)for(const [key,item] of terms){
@@ -194,16 +194,23 @@ class WriterComplements extends EditorSuggest{
   // Refresh link names periodically; new files appear within 10 seconds.
   if(this.options.internalLinks){
    const now=Date.now(),exclusions=this.excludedFolderRules();
-   const refresh=!this.linkList||now-this.linkListAt>10000;
+   const indexKey=[this.options.caseSensitive?'1':'0',String(this.options.excludedFolders||'')].join('\u0000');
+   const refresh=!this.linkList||now-this.linkListAt>10000||this.linkListKey!==indexKey;
    if(refresh){
     this.linkList=this.plugin.app.vault.getMarkdownFiles().filter(file=>!this.isExcluded(file,exclusions));
-    this.linkListAt=now;
+    const prefixes=new Map();
+    for(const file of this.linkList){
+     const name=this.options.caseSensitive?file.basename:String(file.basename).toLocaleLowerCase();
+     for(let size=1;size<=Math.min(3,name.length);size++){
+      const prefix=name.slice(0,size),bucket=prefixes.get(prefix)||[];
+      bucket.push(file);prefixes.set(prefix,bucket);
+     }
+    }
+    this.linkByPrefix=prefixes;this.linkListKey=indexKey;this.linkListAt=now;
    }
    const source=writerUi('Link interno','Internal link');
-   for(const file of this.linkList){
-    if(!refresh&&this.isExcluded(file,exclusions))continue;
-    add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
-   }
+   const files=this.options.matchMiddle||!key?this.linkList:this.linkByPrefix.get(key.slice(0,3))||[];
+   for(const file of files)add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
   }
   if(this.options.frontmatter&&context.file){
    const props=this.plugin.app.metadataCache.getFileCache(context.file)?.frontmatter||{};

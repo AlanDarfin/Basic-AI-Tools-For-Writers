@@ -87,7 +87,7 @@ test('invalidated asynchronous link-index generations cannot overwrite the repla
   WRITER_V3_DEFAULTS:{complements:{}},writerUi:(pt,en)=>en,
   console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout
  });
- vm.runInContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
  let enumerations=0;
  const files=Array.from({length:250},(_,i)=>({path:'notes/Alpha '+i+'.md',basename:'Alpha '+i,extension:'md'}));
  const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,

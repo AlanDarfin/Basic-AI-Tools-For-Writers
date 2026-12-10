@@ -99,6 +99,7 @@ test('invalidated asynchronous link-index generations cannot overwrite the repla
  const stale=index.linkBuilding;
  assert.ok(stale,'initial index build should be running');
  index.markDirty();
+ index.dirty=false; // isolate link-index invalidation from the separate vault vocabulary rebuild.
  await index.getSuggestions({query:'alpha'});
  const current=index.linkBuilding;
  assert.ok(current&&current!==stale,'invalidation should start a new generation');

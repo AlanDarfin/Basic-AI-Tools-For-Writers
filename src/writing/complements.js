@@ -1,7 +1,7 @@
 'use strict';
 /* Offline autocomplete inspired by Various Complements. */
 class WriterComplements extends EditorSuggest{
- constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;}
+ constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;}
  get options(){return this.plugin.settings.complements||WRITER_V3_DEFAULTS.complements;}
  excludedFolderRules(){
   const folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -27,8 +27,8 @@ class WriterComplements extends EditorSuggest{
   }
   return m;
  }
- markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
- reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
+ markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
+ reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
  setVaultVocabulary(cache){
   const vocabulary=new Map(),prefixes=new Map();
   for(const [path,terms] of cache)for(const [key,item] of terms){
@@ -175,7 +175,7 @@ class WriterComplements extends EditorSuggest{
     if(i%100===99)await new Promise(resolve=>setTimeout(resolve,0));
    }
    if(generation!==this.linkGeneration)return;
-   this.linkList=list;this.linkByPrefix=prefixes;this.linkListKey=indexKey;this.linkListAt=Date.now();
+   this.linkList=list;this.linkByPrefix=prefixes;this.linkListKey=indexKey;this.linkListExclusionKey=exclusions.map(rule=>rule.folder).join('\u0000');this.linkListAt=Date.now();
   })().finally(()=>{
    if(generation===this.linkGeneration){this.linkBuilding=null;this.linkBuildingKey=null;}
   });
@@ -230,9 +230,11 @@ class WriterComplements extends EditorSuggest{
    // Keep the previous complete index until its replacement is ready. On first
    // load, suggestions from the current note and dictionaries remain available.
    const indexed=this.linkList&&this.linkListKey===indexKey;
+   const exclusionKey=exclusions.map(rule=>rule.folder).join('\u0000');
+   const needsFreshExclusionCheck=this.linkListExclusionKey!==exclusionKey;
    const files=!indexed?[]:this.options.matchMiddle||!key?this.linkList:this.linkByPrefix.get(key.slice(0,3))||[];
    for(const file of files){
-    if(this.isExcluded(file,exclusions))continue;
+    if(needsFreshExclusionCheck&&this.isExcluded(file,exclusions))continue;
     add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
    }
   }

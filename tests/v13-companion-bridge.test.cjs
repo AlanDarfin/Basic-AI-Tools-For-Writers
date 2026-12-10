@@ -262,6 +262,8 @@ test('manager lifecycle is idempotent, refreshes live capability gates and never
  assert.equal(h.registered.filter(item=>item.type==='basic-connected-plugins').length,0);assert.equal(h.timers.size,1);
  const manager=h.plugin._writerCompanionManager;
  assert.ok(h.lifecycle.includes('snail-refresh'));assert.ok(h.lifecycle.includes('layout-refresh'));assert.equal(h.dispatches.length,0);assert.equal(h.speech.length,0);
+ const beforePoll=h.lifecycle.length;for(const callback of h.timers.values())callback();
+ assert.equal(h.lifecycle.length,beforePoll,'periodic modal checks must not rescan companion layout or service adapters');
  h.api.writerCompanionConfig(h.plugin).ttsProvider='ahmed-toolkit';h.api.writerCompanionSpeechStart(h.plugin,'Owned writing','Chapter');
  h.plugin.settings.v12Toolkit.integrations=false;manager.refresh();assert.equal(h.plugin._writerCompanionSpeechHandle,null);
  manager.stop();manager.stop();assert.equal(h.lifecycle.filter(value=>value==='snail-stop').length,1);assert.equal(h.lifecycle.filter(value=>value==='layout-stop').length,1);

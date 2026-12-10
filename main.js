@@ -44727,6 +44727,7 @@ function writerV16StartupProfiler(plugin,clock){
 }
 module.exports=class AlansOfflineDictionary extends Plugin{
   async onload(){
+    this._writerStartupCancelled=false;
     const startupMark=writerV16StartupProfiler(this);
     startupMark('onload-start');
     this.reviewMarks=[];
@@ -44804,6 +44805,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       }
     }));
     const stored=await this.loadData();
+    if(this._writerStartupCancelled)return;
     startupMark('settings-read');
     const firstInstall=stored==null;
     const saved=stored||{};
@@ -44811,14 +44813,36 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
       const adapter=this.app.vault.adapter;
       const source=base+'/data.json',backup=base+'/data.v2-backup.json';
-      if(await adapter.exists(source)&&!(await adapter.exists(backup)))await adapter.write(backup,await adapter.read(source));
+      const hasSource=await adapter.exists(source);
+      if(this._writerStartupCancelled)return;
+      if(hasSource){
+        const hasBackup=await adapter.exists(backup);
+        if(this._writerStartupCancelled)return;
+        if(!hasBackup){
+          const contents=await adapter.read(source);
+          if(this._writerStartupCancelled)return;
+          await adapter.write(backup,contents);
+          if(this._writerStartupCancelled)return;
+        }
+      }
     }
     this.settings=Object.assign({},DEFAULTS,saved);if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
       const adapter=this.app.vault.adapter;
-      if(await adapter.exists(base+'/data.json')&&!(await adapter.exists(base+'/data.v3-backup.json')))await adapter.write(base+'/data.v3-backup.json',await adapter.read(base+'/data.json'));
+      const hasSource=await adapter.exists(base+'/data.json');
+      if(this._writerStartupCancelled)return;
+      if(hasSource){
+        const hasBackup=await adapter.exists(base+'/data.v3-backup.json');
+        if(this._writerStartupCancelled)return;
+        if(!hasBackup){
+          const contents=await adapter.read(base+'/data.json');
+          if(this._writerStartupCancelled)return;
+          await adapter.write(base+'/data.v3-backup.json',contents);
+          if(this._writerStartupCancelled)return;
+        }
+      }
     }
     writerMergeV3(this.settings);
     writerFinalMerge(this);
@@ -44920,6 +44944,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       }
     }));
     if(migrating)await this.saveSettings();
+    if(this._writerStartupCancelled)return;
     this.invalidate();
     this.registerView(VIEW,leaf=>new DictionaryView(leaf,this));
     this.registerView(PROJECT_VIEW,leaf=>new ProjectsView(leaf,this));

@@ -533,7 +533,6 @@ function writerV12Templates(plugin,editor){
  picker.open();
 }
 function writerV12Register(plugin){
- if(typeof writerCompanionRegister==='function')writerCompanionRegister(plugin);
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
  command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));

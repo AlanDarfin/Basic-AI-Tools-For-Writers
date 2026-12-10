@@ -27,8 +27,8 @@ class WriterComplements extends EditorSuggest{
   }
   return m;
  }
- markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
- reset(){this.generation++;this.linkGeneration++;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
+ markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
+ reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkByPrefix.clear();}
  setVaultVocabulary(cache){
   const vocabulary=new Map(),prefixes=new Map();
   for(const [path,terms] of cache)for(const [key,item] of terms){

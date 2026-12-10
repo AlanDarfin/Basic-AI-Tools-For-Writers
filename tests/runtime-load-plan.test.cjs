@@ -86,10 +86,10 @@ test('workspace registrations wait for layout readiness and are unload-safe', ()
   const onloadStart = suffix.indexOf('async onload(){');
   const unloadStart = suffix.indexOf('async onunload(){', onloadStart);
   assert.ok(onloadStart >= 0 && unloadStart > onloadStart);
+  const onload = suffix.slice(onloadStart, unloadStart);
   assert.match(onload, /this\._writerStartupCancelled=false/);
   assert.match(onload, /const stored=await this\.loadData\(\);\s*if\(this\._writerStartupCancelled\)return/);
   assert.match(onload, /if\(migrating\)await this\.saveSettings\(\);\s*if\(this\._writerStartupCancelled\)return/);
-  const onload = suffix.slice(onloadStart, unloadStart);
   const phaseStart = onload.indexOf('const registerWorkspaceFeatures=()=>{');
   const phaseEnd = onload.indexOf("startupMark('workspace-registrations');", phaseStart);
   assert.ok(phaseStart >= 0 && phaseEnd > phaseStart);

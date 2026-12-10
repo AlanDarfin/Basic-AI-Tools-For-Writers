@@ -79,3 +79,31 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'new exclusions apply while a refreshed index is still building');
  await index.linkBuilding;
 });
+
+test('invalidated asynchronous link-index generations cannot overwrite the replacement',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},writerUi:(pt,en)=>en,
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout
+ });
+ vm.runInContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ let enumerations=0;
+ const files=Array.from({length:250},(_,i)=>({path:'notes/Alpha '+i+'.md',basename:'Alpha '+i,extension:'md'}));
+ const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
+  frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:30}},
+  app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}};
+ const index=new context.WriterComplements(plugin);
+ index.ready=true;index.dirty=false;
+ await index.getSuggestions({query:'alpha'});
+ const stale=index.linkBuilding;
+ assert.ok(stale,'initial index build should be running');
+ index.markDirty();
+ await index.getSuggestions({query:'alpha'});
+ const current=index.linkBuilding;
+ assert.ok(current&&current!==stale,'invalidation should start a new generation');
+ await Promise.all([stale,current]);
+ assert.equal(enumerations,2);
+ assert.equal(index.linkList.length,250,'only the replacement generation should publish a complete index');
+ assert.equal(index.linkListKey,'0');
+});

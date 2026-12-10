@@ -75,7 +75,7 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha'],'currently matching cached notes respond to exclusion changes');
  // A refresh in progress must not leak a folder excluded after the index was built.
  index.linkListAt=0;
- plugin.settings.complements.excludedFolders='notes';
+ plugin.settings.complements.excludedFolders='notes;archive';
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'new exclusions apply while a refreshed index is still building');
  await index.linkBuilding;
 });

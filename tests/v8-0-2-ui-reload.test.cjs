@@ -90,7 +90,7 @@ test('manual closed panels are not recreated and stale snapshots are not used',a
 test('reload persists state before explicit Obsidian plugin view detach',()=>{
  const end=main.slice(main.lastIndexOf('  async onunload(){'));
  assert.ok(end.indexOf('this.rememberHotReloadSidebars();')<end.indexOf('detachLeavesOfType('));
- assert.match(main,/onLayoutReady\(\(\)=>\{void this\.restoreHotReloadSidebars\(\);\}\)/);
+ assert.match(main,/onLayoutReady\(\(\)=>\{if\(!this\._writerStartupCancelled\)void this\.restoreHotReloadSidebars\(\);\}\)/);
 });
 test('structure tabs do not split words and are horizontally scrollable',()=>{
  assert.match(rc,/tabs\.addEventListener\('wheel'/);

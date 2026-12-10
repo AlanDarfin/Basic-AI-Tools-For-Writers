@@ -32102,7 +32102,6 @@ function writerV12Templates(plugin,editor){
  picker.open();
 }
 function writerV12Register(plugin){
- if(typeof writerCompanionRegister==='function')writerCompanionRegister(plugin);
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
  command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));
@@ -44952,6 +44951,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const registerWorkspaceFeatures=()=>{
       if(this._writerStartupCancelled)return;
       const registrations=[
+        ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
         ['calendar',()=>writerV83RegisterCalendar(this)],
         ['study',()=>writerV83RegisterStudy(this)],

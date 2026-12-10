@@ -1,10 +1,12 @@
 'use strict';
-/* v10.7.1: Never allow an optional integration to block core plugin activation.
- * Also tolerate partial/mismatched installations while users replace release assets. */
+/* v10.7.1: Optional integrations must never block core activation.
+ * Register one optional module per idle turn after the workspace is ready. */
 function writerV107Register(plugin){
  if(plugin._writerV107Registered)return;
- if(plugin.settings?.v107AdvancedEnabled===false){console.info('[Basic AI] 10.7 advanced integrations disabled (compatibility mode)');return;}
- plugin._writerV107Registered=true;
+ if(plugin.settings?.v107AdvancedEnabled===false){
+  console.info('[Basic AI] 10.7 advanced integrations disabled (compatibility mode)');
+  return;
+ }
  const steps=[
   ['databases',typeof writerV107DbRegister==='function'?writerV107DbRegister:null],
   ['zotero',typeof writerV107ZoteroRegister==='function'?writerV107ZoteroRegister:null],
@@ -15,42 +17,57 @@ function writerV107Register(plugin){
   ['speech',typeof writerV107SpeechRegister==='function'?writerV107SpeechRegister:null],
   ['media',typeof writerV107MediaRegister==='function'?writerV107MediaRegister:null]
  ];
- for(const [name,register] of steps){
-  if(!register){console.warn('[Basic AI] Optional 10.7 module missing:',name);continue;}
-  try{register(plugin);}
+ let index=0,handle=null;
+ const session=plugin._writerV107StartupQueued;
+ const current=()=>plugin._writerV107StartupQueued===session&&session?.cancelled!==true;
+ const scheduleNext=()=>{
+  if(!current()||handle!==null)return;
+  if(index>=steps.length){plugin._writerV107Registered=true;return;}
+  const run=()=>{handle=null;if(!current())return;runStep();};
+  if(typeof requestIdleCallback==='function'){
+   const id=requestIdleCallback(run,{timeout:1200});
+   handle={kind:'idle',id};
+  }else if(typeof setTimeout==='function'){
+   const id=setTimeout(run,0);
+   handle={kind:'timer',id};
+  }else run();
+ };
+ const runStep=()=>{
+  if(!current()||index>=steps.length)return;
+  const [name,register]=steps[index++];
+  if(!register)console.warn('[Basic AI] Optional 10.7 module missing:',name);
+  else try{register(plugin);}
   catch(error){
    console.error('[Basic AI] Optional 10.7 module failed:',name,error);
    if(!plugin._writerV107Failures)plugin._writerV107Failures=[];
    plugin._writerV107Failures.push(name);
   }
- }
+  scheduleNext();
+ };
+ scheduleNext();
+ plugin._writerV107CancelPending=()=>{
+  if(handle===null)return;
+  if(handle.kind==='idle'&&typeof cancelIdleCallback==='function')cancelIdleCallback(handle.id);
+  if(handle.kind==='timer'&&typeof clearTimeout==='function')clearTimeout(handle.id);
+  handle=null;
+ };
 }
 function writerV107RegisterAfterStartup(plugin){
  if(plugin._writerV107StartupQueued||plugin._writerV107Registered)return;
- const session={};
+ const session={cancelled:false};
  plugin._writerV107StartupQueued=session;
- let cancelled=false,started=false,timer=null;
- const current=()=>!cancelled&&plugin._writerV107StartupQueued===session;
  plugin.register?.(()=>{
-  cancelled=true;
-  if(timer!==null&&typeof clearTimeout==='function')clearTimeout(timer);
-  timer=null;
+  session.cancelled=true;
+  plugin._writerV107CancelPending?.();
   if(plugin._writerV107StartupQueued===session)delete plugin._writerV107StartupQueued;
+  delete plugin._writerV107CancelPending;
  });
- const run=()=>{
-  if(!current()||started)return;
-  started=true;timer=null;
+ const schedule=()=>{
+  if(plugin._writerV107StartupQueued!==session||session.cancelled)return;
   try{writerV107Register(plugin);}
   catch(error){console.error('[Basic AI] 10.7 startup was isolated:',error);}
  };
- const schedule=()=>{
-  if(!current()||started||timer!==null)return;
-  if(typeof setTimeout==='function')timer=setTimeout(run,0);
-  else run();
- };
- // The long-established Basic v3-v10 modules must initialize first. A broken
- // optional extension cannot reject Plugin.onload and make the entire plugin
- // appear disabled. This also avoids registering a View during layout restore.
+ // Core registrations and layout restoration finish before optional integrations.
  try{
   const ready=plugin.app?.workspace?.onLayoutReady;
   if(typeof ready==='function')ready.call(plugin.app.workspace,schedule);
@@ -82,9 +99,7 @@ function writerV107Settings(plugin,panel){
   ['media',typeof writerV107MediaSettings==='function'?writerV107MediaSettings:null]
  ]){
   if(!render)continue;
-  try{
-   // Resolve defaults lazily for users upgrading with older data.json.
-   render(plugin,panel);
-  }catch(error){console.error('[Basic AI] 10.7 settings isolated:',name,error);}
+  try{render(plugin,panel);}
+  catch(error){console.error('[Basic AI] 10.7 settings isolated:',name,error);}
  }
 }

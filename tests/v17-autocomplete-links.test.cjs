@@ -10,7 +10,7 @@ test('internal-link autocomplete only visits matching prefix candidates after it
   EditorSuggest:class{constructor(app){this.app=app;}},
   WRITER_V3_DEFAULTS:{complements:{}},
   writerUi:(pt,en)=>en,
-  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout
  });
  vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
  let basenameReads=0,enumerations=0;

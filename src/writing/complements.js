@@ -232,7 +232,7 @@ class WriterComplements extends EditorSuggest{
    const indexed=this.linkList&&this.linkListKey===indexKey;
    const files=!indexed?[]:this.options.matchMiddle||!key?this.linkList:this.linkByPrefix.get(key.slice(0,3))||[];
    for(const file of files){
-    if(!refresh&&this.isExcluded(file,exclusions))continue;
+    if(this.isExcluded(file,exclusions))continue;
     add(file.basename,'[['+file.path.replace(/\.md$/i,'')+']]',28,source);
    }
   }

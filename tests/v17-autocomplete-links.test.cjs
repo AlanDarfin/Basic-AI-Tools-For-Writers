@@ -10,7 +10,7 @@ test('internal-link autocomplete only visits matching prefix candidates after it
   EditorSuggest:class{constructor(app){this.app=app;}},
   WRITER_V3_DEFAULTS:{complements:{}},
   writerUi:(pt,en)=>en,
-  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout
  });
  vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
  let basenameReads=0,enumerations=0;
@@ -26,9 +26,12 @@ test('internal-link autocomplete only visits matching prefix candidates after it
  const index=new context.WriterComplements(plugin);
  // Isolate the link-prefix path from the separate initial vault vocabulary build.
  index.ready=true;index.dirty=false;
+ const initial=await index.getSuggestions({query:'alpha'});
+ assert.deepEqual(Array.from(initial,x=>x.word),[],'first-time link indexing does not block the suggestion request');
+ assert.equal(enumerations,1);
+ await index.linkBuilding;
  const first=await index.getSuggestions({query:'alpha'});
  assert.deepEqual(Array.from(first,x=>x.word),['Alpha Draft','Alpha Final']);
- assert.equal(enumerations,1);
  basenameReads=0;
  const second=await index.getSuggestions({query:'alpha'});
  assert.deepEqual(Array.from(second,x=>x.word),['Alpha Draft','Alpha Final']);
@@ -55,6 +58,8 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
   frontmatter:false,excludedFolders:'archive',caseSensitive:false,matchMiddle:false,maxResults:20}},
   app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}};
  const index=new context.WriterComplements(plugin);
+ await index.getSuggestions({query:'alpha'});
+ await index.linkBuilding;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
  plugin.settings.complements.matchMiddle=true;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha','My Alpha']);
@@ -68,4 +73,38 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'newly excluded notes disappear immediately');
  plugin.settings.complements.excludedFolders='archive';
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha'],'currently matching cached notes respond to exclusion changes');
+ // A refresh in progress must not leak a folder excluded after the index was built.
+ index.linkListAt=0;
+ plugin.settings.complements.excludedFolders='notes;archive';
+ assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),[],'new exclusions apply while a refreshed index is still building');
+ await index.linkBuilding;
+});
+
+test('invalidated asynchronous link-index generations cannot overwrite the replacement',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},writerUi:(pt,en)=>en,
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout
+ });
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
+ let enumerations=0;
+ const files=Array.from({length:250},(_,i)=>({path:'notes/Alpha '+i+'.md',basename:'Alpha '+i,extension:'md'}));
+ const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
+  frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:30}},
+  app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}};
+ const index=new context.WriterComplements(plugin);
+ index.ready=true;index.dirty=false;
+ await index.getSuggestions({query:'alpha'});
+ const stale=index.linkBuilding;
+ assert.ok(stale,'initial index build should be running');
+ index.markDirty();
+ index.dirty=false; // isolate link-index invalidation from the separate vault vocabulary rebuild.
+ await index.getSuggestions({query:'alpha'});
+ const current=index.linkBuilding;
+ assert.ok(current&&current!==stale,'invalidation should start a new generation');
+ await Promise.all([stale,current]);
+ assert.equal(enumerations,2);
+ assert.equal(index.linkList.length,250,'only the replacement generation should publish a complete index');
+ assert.equal(index.linkListKey,'0');
 });

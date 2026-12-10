@@ -26,9 +26,12 @@ test('internal-link autocomplete only visits matching prefix candidates after it
  const index=new context.WriterComplements(plugin);
  // Isolate the link-prefix path from the separate initial vault vocabulary build.
  index.ready=true;index.dirty=false;
+ const initial=await index.getSuggestions({query:'alpha'});
+ assert.deepEqual(Array.from(initial,x=>x.word),[],'first-time link indexing does not block the suggestion request');
+ assert.equal(enumerations,1);
+ await index.linkBuilding;
  const first=await index.getSuggestions({query:'alpha'});
  assert.deepEqual(Array.from(first,x=>x.word),['Alpha Draft','Alpha Final']);
- assert.equal(enumerations,1);
  basenameReads=0;
  const second=await index.getSuggestions({query:'alpha'});
  assert.deepEqual(Array.from(second,x=>x.word),['Alpha Draft','Alpha Final']);
@@ -55,6 +58,8 @@ test('internal-link prefix index preserves middle matching and refreshes for cas
   frontmatter:false,excludedFolders:'archive',caseSensitive:false,matchMiddle:false,maxResults:20}},
   app:{vault:{getMarkdownFiles:()=>{enumerations++;return files;}}}};
  const index=new context.WriterComplements(plugin);
+ await index.getSuggestions({query:'alpha'});
+ await index.linkBuilding;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha']);
  plugin.settings.complements.matchMiddle=true;
  assert.deepEqual(Array.from(await index.getSuggestions({query:'alpha'}),x=>x.word),['Alpha','My Alpha']);

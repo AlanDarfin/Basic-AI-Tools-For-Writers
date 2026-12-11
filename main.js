@@ -29033,7 +29033,6 @@ function writerV107MediaSettings(plugin,panel){
 }
 
 // v3 module: src/v10/integrations-107.js
-'use strict';
 /* v10.7.1: Optional integrations must never block core activation.
  * Register one optional module per idle turn after the workspace is ready. */
 function writerV107Register(plugin){
@@ -29155,7 +29154,7 @@ function writerV107Settings(plugin,panel){
  ]){
   if(!render)continue;
   try{render(plugin,panel);}
-  catch(error){console.error('[Basic AI] 10.7 settings isolated:',name,error);}
+  catch(error){console.error('[Basic AI] Optional 10.7 settings isolated:',name,error);}
  }
 }
 

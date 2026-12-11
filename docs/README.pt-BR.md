@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 16.5.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 17.0.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -12,7 +12,7 @@ A busca de tarefas exclui checkboxes dentro de propriedades, comentários e bloc
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
 
-**16.5.0:** fluxos mais rápidos em cofres grandes, índices de projetos e cálculos de leitura em cache, menos mutações redundantes no DOM, menor uso de CPU em repouso e perfil de inicialização. [Notas da versão](releases/16.5.0.md).
+**17.0.0:** fluxos mais rápidos em cofres grandes, índices de projetos e cálculos de leitura em cache, menos mutações redundantes no DOM, menor uso de CPU em repouso e perfil de inicialização. [Notas da versão](releases/17.0.0.md).
 
 **16.1.2:** Timeline legada preserva datas e títulos multilinha, reconhece intervalos após quebras HTML e mantém ramificações e busca consistentes. [Notas da versão](releases/16.1.2.md).
 

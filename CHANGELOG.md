@@ -1,5 +1,13 @@
 # Changelog — Basic
 
+## 17.0.0 — Ativação progressiva das integrações
+
+- Registro das oito integrações opcionais em ciclos de idle após a restauração do workspace.
+- Fallback de agendamento, isolamento de falhas, inicialização idempotente e cancelamento seguro no unload.
+- Testes dedicados para sequência, fallback, callbacks repetidos, falhas e ciclo de vida.
+
+[Notas completas em português e inglês](docs/releases/17.0.0.md)
+
 ## 16.5.0 — Desempenho, grandes cofres e runtime
 
 - Cache de índices Longform e sugestões de autocomplete não bloqueantes, com yield ao event loop durante a indexação de cofres grandes.

@@ -73,12 +73,13 @@ function writerV107RegisterAfterStartup(plugin){
  if(plugin._writerV107StartupQueued||plugin._writerV107Registered)return;
  const session={cancelled:false,started:false};
  plugin._writerV107StartupQueued=session;
- const cancelPending=plugin._writerV107CancelPending;
  plugin.register?.(()=>{
   session.cancelled=true;
-  cancelPending?.();
-  if(plugin._writerV107StartupQueued===session)delete plugin._writerV107StartupQueued;
-  if(plugin._writerV107CancelPending===cancelPending)delete plugin._writerV107CancelPending;
+  if(plugin._writerV107StartupQueued===session){
+   plugin._writerV107CancelPending?.();
+   delete plugin._writerV107StartupQueued;
+   delete plugin._writerV107CancelPending;
+  }
  });
  const schedule=()=>{
   if(plugin._writerV107StartupQueued!==session||session.cancelled||session.started)return;

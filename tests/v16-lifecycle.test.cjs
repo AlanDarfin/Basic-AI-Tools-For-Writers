@@ -357,7 +357,7 @@ function integrationStartupHarness({throwReady=false}={}){
   writerV107CalendarRegister:noop,writerV107GraphRegister:noop,writerV107EditorRegister:noop,
   writerV107SpeechRegister:noop,writerV107MediaRegister:noop
  });
- const flush=()=>{for(const [id,fn] of [...timers]){timers.delete(id);fn();}};
+ const flush=()=>{while(timers.size){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};
  return {plugin,register,timers,callbacks,cleanups,flush,count:()=>registrations};
 }
 test('optional integration startup coalesces repeated layout-ready callbacks',()=>{

@@ -17,19 +17,21 @@ function boot(globals={}){
   ...globals
  };
  const api=vm.runInNewContext(source+'\n({writerV107Register,writerV107RegisterAfterStartup,writerV107Settings})',env);
- return {api,calls,timeouts,logs};
+ const flush=()=>{let guard=0;while(timeouts.length&&guard++<32)timeouts.shift()();};
+ return {api,calls,timeouts,logs,flush};
 }
 test('Optional module absence does not fail plugin registration (partial update recovery)',()=>{
- const {api,logs}=boot();
+ const {api,logs,flush}=boot();
  const plugin={register:()=>{},settings:{legacy:{favorites:['A']}}};
  assert.doesNotThrow(()=>api.writerV107Register(plugin));
  assert.doesNotThrow(()=>api.writerV107Settings(plugin,{}));
+ flush();
  assert.equal(plugin._writerV107Registered,true);
  assert.deepEqual(JSON.parse(JSON.stringify(plugin.settings)),{legacy:{favorites:['A']}});
  assert.equal(logs.filter(x=>x[0]==='warn').length,8);
 });
 test('One failing module cannot prevent the remaining modules from registering',()=>{
- const called=[],{api,logs}=boot({
+ const called=[],{api,logs,flush}=boot({
   writerV107DbRegister:()=>{called.push('database');throw Error('bad database plugin');},
   writerV107ZoteroRegister:()=>called.push('zotero'),
   writerV107StudyRegister:()=>called.push('study'),
@@ -37,10 +39,12 @@ test('One failing module cannot prevent the remaining modules from registering',
  });
  const plugin={register:()=>{},settings:{}};
  assert.doesNotThrow(()=>api.writerV107Register(plugin));
+ flush();
  assert.deepEqual(called,['database','zotero','study','graph']);
  assert.deepEqual(Array.from(plugin._writerV107Failures),['databases']);
  assert.equal(logs.filter(x=>x[0]==='error').length,1);
  api.writerV107Register(plugin);
+ flush();
  assert.equal(called.length,4,'No duplicate commands or views after repeated startup');
 });
 test('Explicit compatibility mode keeps previous features while disabling optional 10.7 registration',()=>{

@@ -20,17 +20,12 @@ function writerV107Register(plugin){
  let index=0,handle=null;
  const session=plugin._writerV107StartupQueued;
  const current=()=>plugin._writerV107StartupQueued===session&&session?.cancelled!==true;
- const scheduleNext=()=>{
-  if(!current()||handle!==null)return;
-  if(index>=steps.length){plugin._writerV107Registered=true;return;}
-  const run=()=>{handle=null;if(!current())return;runStep();};
-  if(typeof requestIdleCallback==='function'){
-   const id=requestIdleCallback(run,{timeout:1200});
-   handle={kind:'idle',id};
-  }else if(typeof setTimeout==='function'){
-   const id=setTimeout(run,0);
-   handle={kind:'timer',id};
-  }else run();
+ const cancelPending=()=>{
+  const pending=handle;
+  if(pending===null)return;
+  handle=null;
+  if(pending.kind==='idle'&&typeof cancelIdleCallback==='function')cancelIdleCallback(pending.id);
+  if(pending.kind==='timer'&&typeof clearTimeout==='function')clearTimeout(pending.id);
  };
  const runStep=()=>{
   if(!current()||index>=steps.length)return;
@@ -44,26 +39,50 @@ function writerV107Register(plugin){
   }
   scheduleNext();
  };
- scheduleNext();
- plugin._writerV107CancelPending=()=>{
-  if(handle===null)return;
-  if(handle.kind==='idle'&&typeof cancelIdleCallback==='function')cancelIdleCallback(handle.id);
-  if(handle.kind==='timer'&&typeof clearTimeout==='function')clearTimeout(handle.id);
-  handle=null;
+ const scheduleNext=()=>{
+  if(!current()||handle!==null)return;
+  if(index>=steps.length){plugin._writerV107Registered=true;return;}
+  const pending={kind:null,id:null};
+  handle=pending;
+  const run=()=>{
+   if(handle===pending)handle=null;
+   if(!current())return;
+   runStep();
+  };
+  if(typeof requestIdleCallback==='function'){
+   try{
+    pending.kind='idle';
+    pending.id=requestIdleCallback(run,{timeout:1200});
+    return;
+   }catch(error){console.warn('[Basic AI] Idle scheduling unavailable; using timer fallback.',error);}
+  }
+  if(typeof setTimeout==='function'){
+   try{
+    pending.kind='timer';
+    pending.id=setTimeout(run,0);
+    return;
+   }catch(error){console.warn('[Basic AI] Timer scheduling unavailable; registering synchronously.',error);}
+  }
+  if(handle===pending)handle=null;
+  runStep();
  };
+ plugin._writerV107CancelPending=cancelPending;
+ scheduleNext();
 }
 function writerV107RegisterAfterStartup(plugin){
  if(plugin._writerV107StartupQueued||plugin._writerV107Registered)return;
- const session={cancelled:false};
+ const session={cancelled:false,started:false};
  plugin._writerV107StartupQueued=session;
+ const cancelPending=plugin._writerV107CancelPending;
  plugin.register?.(()=>{
   session.cancelled=true;
-  plugin._writerV107CancelPending?.();
+  cancelPending?.();
   if(plugin._writerV107StartupQueued===session)delete plugin._writerV107StartupQueued;
-  delete plugin._writerV107CancelPending;
+  if(plugin._writerV107CancelPending===cancelPending)delete plugin._writerV107CancelPending;
  });
  const schedule=()=>{
-  if(plugin._writerV107StartupQueued!==session||session.cancelled)return;
+  if(plugin._writerV107StartupQueued!==session||session.cancelled||session.started)return;
+  session.started=true;
   try{writerV107Register(plugin);}
   catch(error){console.error('[Basic AI] 10.7 startup was isolated:',error);}
  };
@@ -100,6 +119,6 @@ function writerV107Settings(plugin,panel){
  ]){
   if(!render)continue;
   try{render(plugin,panel);}
-  catch(error){console.error('[Basic AI] 10.7 settings isolated:',name,error);}
+  catch(error){console.error('[Basic AI] Optional 10.7 settings isolated:',name,error);}
  }
 }

@@ -298,7 +298,7 @@ test('Source and dependency branches keep independent rows in their supplied ord
   'date: 2010','id: earlier','title: Outside last',
   'date: 2090','title: Repeated outside'
  ].join('\n');
- const expected=['2090','Legend','2040','2042','2043','2010','2090'];
+ const expected=['2090','Legend','2040','2042','2043','2010'];
  const parsed=api.writerV95TimelineParse(input,'timeline-labeled');
  assert.deepEqual(branchRows(parsed).map(([date])=>date),expected);
  const dependencies=api.writerV95TimelineParse('sort: dependencies\n'+input,'timeline-labeled');
@@ -445,4 +445,30 @@ test('Legacy branch cards render heading details without changing shared dates',
   const point=rows.find(row=>row.attrs['data-date']==='1870');
   assert.deepEqual(all(point,'writer-v95-timeline-date').map(node=>node.text),['Em: Outro lugar','Outro subtítulo']);
  }
+});
+
+test('Same-date events share a scrollable row and retain their terminal card',()=>{
+ const all=(node,name)=>node.children.flatMap(child=>[
+  ...(child.classNames.has(name)?[child]:[]),...all(child,name)
+ ]);
+ for(const sort of ['source','asc','desc']){
+  const root=renderFixture(['controls: false','layout: vertical','sort: '+sort,
+   'date: 1990','title: First','date: 2000','title: Other',
+   'date: 1990','title: Second','date: 1980','end: 1990','title: Range']);
+  const rows=all(root,'writer-v95-timeline-branch-step').filter(row=>row.attrs['data-date']==='1990');
+  assert.equal(rows.length,1);
+  const [cards]=all(rows[0],'writer-v95-timeline-date-cards');
+  assert.ok(cards.classNames.has('has-multiple'));
+  assert.equal(cards.attrs.tabindex,'0');
+  assert.equal(all(cards,'writer-v95-timeline-event').length,3);
+ }
+ const root=renderFixture(['controls: false','date: 1990','title: First','date: 1990','title: Second']);
+ assert.ok(root.classNames.has('is-branched'));
+ assert.equal(all(root,'writer-v95-timeline-date-cards').length,1);
+});
+test('Pagination never splits a shared date even beyond page size',()=>{
+ const events=Array.from({length:12},(_,i)=>({date:'1990',title:String(i)}));
+ const pages=api.writerV95TimelineBranchPages(events,'source',10);
+ assert.equal(pages.length,1);
+ assert.equal(pages[0].length,12);
 });

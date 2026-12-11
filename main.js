@@ -24427,7 +24427,7 @@ function writerV95TimelineBranchLayout(events,sort='source'){
  const rows=[],rowsByDate=new Map();
  function rowAt(date,key){
   const group=key===null?null:groups.find(item=>item.start<=key&&key<=item.end);
-  const sharedDate=key!==null&&(chronological||group);
+  const sharedDate=key!==null&&(sort!=='dependencies'||chronological||group);
   if(sharedDate&&rowsByDate.has(key))return rowsByDate.get(key);
   const row={date,key,group,events:[],starts:[],ends:[]};
   rows.push(row);
@@ -24480,10 +24480,9 @@ function writerV95TimelineBranchPages(events,sort,pageSize){
   if(!cards.length)continue;
   // Keep the terminal card next to the other events on its date when they fit on a page.
   if(page.length&&page.length+cards.length>pageSize){pages.push(page);page=[];}
-  for(const event of cards){
-   if(page.length===pageSize){pages.push(page);page=[];}
-   page.push(event);
-  }
+  // Never split a shared date across pages.
+  page.push(...cards);
+  if(page.length>=pageSize){pages.push(page);page=[];}
  }
  if(page.length)pages.push(page);
  return pages;
@@ -24538,6 +24537,16 @@ function writerV95TimelineRenderBranches(list,rows,layout,descending,renderDate,
   link.style.setProperty('--writer-v95-from-lane',String(from));
   if(to!==null)link.style.setProperty('--writer-v95-to-lane',String(to));
  };
+ const cardRow=(parent,entries,date)=>{
+  const cards=parent.createDiv({cls:'writer-v95-timeline-date-cards'});
+  if(entries.length>1){
+   cards.classList.add('has-multiple');
+   cards.setAttribute('tabindex','0');
+   cards.setAttribute('role','group');
+   cards.setAttribute('aria-label',date);
+  }
+  for(const {event} of entries)renderEvent(cards,event,true);
+ };
  rows.forEach((row,index)=>{
   const step=grid.createDiv({cls:'writer-v95-timeline-branch-step',attr:{role:'listitem','data-date':row.date}});
   step.style.setProperty('--writer-v95-step',String(index+1));
@@ -24551,7 +24560,8 @@ function writerV95TimelineRenderBranches(list,rows,layout,descending,renderDate,
    rail(main,0,hasPrevious,hasNext,'is-main','is-junction');
    if(furthest)bridge(main,'is-bridge-out');
    renderDate(main,row.date);
-   for(const {event,lane} of row.events)if(lane===0)renderEvent(main,event,true);
+   const points=row.events.filter(entry=>entry.lane===0);
+   if(points.length)cardRow(main,points,row.date);
    for(let lane=1;lane<=maxLane;lane++){
     const hasRail=before.has(lane)||after.has(lane);
     if(!hasRail&&lane>furthest)continue;
@@ -24573,19 +24583,19 @@ function writerV95TimelineRenderBranches(list,rows,layout,descending,renderDate,
   for(const lane of new Set([...before,...live]))
    rail(heading,lane,before.has(lane),live.has(lane),starts.has(lane)?'is-junction':'');
   renderDate(heading,row.date);
-  row.events.forEach(({event,lane},cardIndex)=>{
-   const target=slot(step,'is-card-slot',lane);
-   const terminal=lane>0;
-   rail(target,0,true,hasNext||cardIndex<row.events.length-1,'is-main',lane===0?'is-terminal':'');
-   if(terminal&&descending)live.add(lane);
+  if(row.events.length){
+   const target=slot(step,'is-card-slot',0);
+   const terminalLanes=new Set(row.events.map(({lane})=>lane).filter(Boolean));
+   rail(target,0,true,hasNext,'is-main',row.events.some(({lane})=>lane===0)?'is-terminal':'');
+   if(descending)for(const lane of terminalLanes)live.add(lane);
    for(const track of live){
-    const endpoint=terminal&&track===lane;
+    const endpoint=terminalLanes.has(track);
     rail(target,track,!endpoint||!descending,!endpoint||descending,endpoint?'is-terminal':'');
    }
-   if(terminal&&!descending)live.delete(lane);
-   bridge(target,lane===0?'is-main-link':'',lane);
-   renderEvent(target,event,true);
-  });
+   for(const lane of new Set(row.events.map(entry=>entry.lane)))
+    bridge(target,lane===0?'is-main-link':'',lane);
+   cardRow(target,row.events,row.date);
+  }
  });
 }
 function writerV95TimelineRender(plugin,source,element,ctx,format){
@@ -24738,12 +24748,14 @@ function writerV95TimelineRender(plugin,source,element,ctx,format){
   list.scrollLeft=0;
   const filtered=parsed.events.filter(e=>(!group||e.group===group)&&
    (!query||[e.date,e.end,e.dateDetail,e.title,e.titleDetail,e.content,e.group].filter(Boolean).join(' ').toLocaleLowerCase().includes(query)));
-  const pages=filtered.length>cfg.pageSize&&filtered.some(event=>event.end)?
+  const grouped=filtered.some(event=>event.end)||
+   writerV95TimelineBranchLayout(filtered,cfg.sort).some(row=>row.events.length>1);
+  const pages=filtered.length>cfg.pageSize&&grouped?
    writerV95TimelineBranchPages(filtered,cfg.sort,cfg.pageSize):null;
   const maxPage=Math.max(0,(pages?.length??Math.ceil(filtered.length/cfg.pageSize))-1);
   page=Math.min(page,maxPage);
   const events=pages?pages[page]:filtered.slice(page*cfg.pageSize,page*cfg.pageSize+cfg.pageSize);
-  const branched=events.some(event=>event.end);
+  const branched=grouped;
   if(branched)root.classList.add('is-branched');
   else if(root.classList.contains('is-branched'))root.classList.remove('is-branched');
   if(branched||layout==='horizontal')list.setAttribute?.('tabindex','0');

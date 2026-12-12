@@ -13746,20 +13746,34 @@ function writerV83CalForm(plugin,initial,onSave,onRemove){
  modal.open();
 }
 class WriterV83CalendarView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;}
+ constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;this.loadSerial=0;}
  getViewType(){return WRITER_V83_CAL_VIEW;}
  getDisplayText(){return writerUi('Calendário de escrita','Writing calendar');}
  getIcon(){return 'calendar-days';}
  async onOpen(){
   this.disposed=false;await this.load();
-  const update=()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);};
+  // writerV83CalEvents only reads Markdown notes in Writing Calendar; ignore
+  // unrelated vault traffic instead of rescanning up to 900 event files.
+  const prefix=WRITER_V83_CAL_FOLDER+'/';
+  const isEventPath=path=>typeof path==='string'&&path.startsWith(prefix)&&/\.md$/i.test(path);
+  const update=(file,oldPath)=>{
+   const path=typeof file==='string'?file:file?.path;
+   if(!isEventPath(path)&&!isEventPath(oldPath))return;
+   clearTimeout(this.timer);
+   this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);
+  };
   this.registerEvent(this.app.vault.on('create',update));
   this.registerEvent(this.app.vault.on('modify',update));
   this.registerEvent(this.app.vault.on('delete',update));
   this.registerEvent(this.app.vault.on('rename',update));
  }
- async onClose(){this.disposed=true;clearTimeout(this.timer);}
- async load(){const events=await writerV83CalEvents(this.plugin);if(this.disposed)return;this.events=events;this.render();}
+ async onClose(){this.disposed=true;this.loadSerial++;clearTimeout(this.timer);}
+ async load(){
+  const serial=++this.loadSerial;
+  const events=await writerV83CalEvents(this.plugin);
+  if(this.disposed||serial!==this.loadSerial)return;
+  this.events=events;this.render();
+ }
  range(){
   const d=new Date(this.anchor+'T12:00:00');
   if(this.mode==='day')return {start:this.anchor,end:this.anchor};
@@ -32677,7 +32691,7 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
   if(!writerV139TaskOn(plugin)){summary.setText(writerUi('As tarefas estão desligadas nas configurações.','Tasks are disabled in settings.'));coverage.setText('');return;}
   const term=query.value.trim().toLocaleLowerCase(),today=writerV139TaskToday();
   const visible=data.filter(row=>(checkbox.checked||!row.entry.done)&&writerV139TaskVisible(row.entry,scope.value,today,row.meta)&&
-   (!term||(row.entry.text+' '+row.file.path).toLocaleLowerCase().includes(term)));
+   (!term||row.searchable.includes(term)));
   const rank={high:0,medium:1,low:2,'':3};
   visible.sort((a,b)=>{
    const x=a.meta,y=b.meta;
@@ -32737,7 +32751,8 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
     for(const {file,source} of batch){
      if(typeof source!=='string'){report.failed++;continue;}
      const parsed=writerV1391TaskScan(source);if(parsed.truncated)report.limited++;
-     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text)});
+     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text),
+      searchable:(entry.text+' '+file.path).toLocaleLowerCase()});
     }
    }
    data=rows;scan=report;scanFailed=false;

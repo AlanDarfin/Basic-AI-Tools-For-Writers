@@ -265,3 +265,42 @@ test('reading progress returns before DOM scans when disabled and nothing was re
  api.writerV101ReadingProgressRegister(plugin);plugin.writerV101ReadingProgressRefresh();
  assert.equal(scans,0,'idle disabled reading progress scans no panes');
 });
+
+test('calendar ignores unrelated vault events and uses the newest reload result',async()=>{
+ let loads=0,timer=null;
+ const handlers={};
+ const app={vault:{on:(event,callback)=>{handlers[event]=callback;return {event};}}};
+ const plugin={app,settings:{}};
+ const context=vm.createContext({console,Date,Math,String,Number,Array,Map,Set,Object,Promise,RegExp,Error,
+  ItemView:class{},Modal:class{},WRITER_V83_CAL_VIEW:'writer-calendar',writerV83DateOf:x=>x,
+  setTimeout:callback=>{timer=callback;return 1;},clearTimeout:()=>{timer=null;}});
+ const api=vm.runInContext(read('src/workspace/writing-calendar.js')+'\n({WriterV83CalendarView})',context);
+ context.writerV83CalEvents=async()=>{loads++;return [];};
+ const view=new api.WriterV83CalendarView({},plugin);
+ view.app=app;view.render=()=>{};view.registerEvent=()=>{};
+ await view.onOpen();
+ assert.equal(loads,1);
+ handlers.modify({path:'Notes/Chapter.md',extension:'md'});
+ handlers.create({path:'Notes/New.md',extension:'md'});
+ handlers.rename({path:'Notes/New.md',extension:'md'},'Notes/Old.md');
+ assert.equal(loads,1,'unrelated events do not rescan event files');
+ assert.equal(timer,null);
+ handlers.modify({path:'Writing Calendar/2026-12-12-event.md',extension:'md'});
+ assert.ok(timer,'event files schedule a reload');
+ timer();await Promise.resolve();
+ assert.equal(loads,2);
+ handlers.rename({path:'Notes/New.md',extension:'md'},'Writing Calendar/Old.md');
+ assert.ok(timer,'rename into the calendar folder schedules a reload');
+ timer();await Promise.resolve();
+ assert.equal(loads,3);
+});
+
+test('task workbench filters a precomputed search key on every query keystroke',()=>{
+ const source=read('src/writing/task-workbench.js');
+ assert.match(source,/searchable:\(entry\.text\+' '\+file\.path\)\.toLocaleLowerCase\(\)/);
+ const renderStart=source.indexOf('const render=()=>');
+ const renderEnd=source.indexOf('const refresh=async()=>');
+ const render=source.slice(renderStart,renderEnd);
+ assert.match(render,/row\.searchable\.includes\(term\)/);
+ assert.doesNotMatch(render,/\(row\.entry\.text\+' '\+row\.file\.path\)\.toLocaleLowerCase\(\)/);
+});

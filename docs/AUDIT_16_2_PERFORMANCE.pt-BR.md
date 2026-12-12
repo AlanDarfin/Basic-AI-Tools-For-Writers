@@ -139,3 +139,8 @@ Achados de maior impacto não aplicados por exigirem reconciliacao incremental c
 
 - Auditoria do estado 17.0.0 confirmou que inicialização faseada, indexação assíncrona de links e deferimento de companheiros estão em `main`. As duas otimizações finais do PR #185 não estavam no squash merge e foram reaplicadas nesta branch.
 - `Intl.DateTimeFormat` passa a ser memoizado por locale + opções em `writerV9CalendarFormatter`, com limite de 32 instâncias; `writerV9CalendarLabel` e os rótulos de `writing-calendar.js` reutilizam o formatador. Antes, cada rótulo do mês, agenda e cabeçalho alocava um novo `DateTimeFormat`. Teste determinístico verifica reutilização e criação apenas para opções diferentes.
+
+### Persistência de snapshots
+
+- `WriterSnapshots.create()` chamava `saveSettings()` em toda versão, embora o único campo de configuração alterado por `create` seja `snapshots.identityMap`, e apenas na primeira versão de cada nota. Agora o `hadIdentity` é avaliado antes de `folder()`/`identity()`; escritas seguintes da mesma nota não reescrevem `data.json`.
+- Teste `tests/v13-snapshots-safety.test.cjs`: primeira versão persiste (1 save), segunda não (continua 1), outra nota persiste (2). Snapshot `.md`, manifesto, `.previous`, attachments, prune, restore, renames e concorrência permanecem cobertos.

@@ -2743,6 +2743,10 @@ class WriterSnapshots{
   if(!this.config.enabled)throw Error(writerUi('Snapshots desativados.','Snapshots are disabled.'));
   if(!(file instanceof TFile)||file.extension!=='md')throw Error(writerUi('Selecione uma nota Markdown.','Select a Markdown note.'));
   const text=options.content??await writerCurrentText(this.plugin,file);
+  // `folder()` consumes identity(); only a newly registered note changes
+  // persisted settings, so existing notes avoid a full data.json rewrite.
+  const identityMap=this.config.identityMap||(this.config.identityMap={});
+  const hadIdentity=Boolean(identityMap[file.path]);
   return this.enqueue(file,async()=>{
   const folder=this.folder(file);await this.mkdir(folder);
   const manifest=await this.manifest(file);
@@ -2754,7 +2758,7 @@ class WriterSnapshots{
    manifest.notePath=file.path;manifest.snapshots.push(entry);
    await this.writeManifest(file,manifest);
    await this.prune(file,manifest);
-   await this.plugin.saveSettings();
+   if(!hadIdentity)await this.plugin.saveSettings();
    return entry;
   }catch(e){throw Error(writerUi('O snapshot foi salvo, mas o índice não foi atualizado: ','Snapshot saved, but the index was not updated: ')+e.message);}
   });

@@ -134,3 +134,8 @@ Achados de maior impacto não aplicados por exigirem reconciliacao incremental c
 - Testes: `v17-responsive-ui` cobre eventos irrelevantes do calendário, rename para dentro da pasta, serial de reload e a chave pré-computada; suítes `v9-calendar-studio`, `v8-3-calendar-study-fuzzy`, `v9-0-4-mobile-calendar`, `v13-native-tasks`, `v13-task-scan-safety`, `v12-unified-toolkit` aprovadas.
 
 **Validação:** build + check completos, 190/190 arquivos de regressão.
+
+### Rodada sobre Basic 17.0.0
+
+- Auditoria do estado 17.0.0 confirmou que inicialização faseada, indexação assíncrona de links e deferimento de companheiros estão em `main`. As duas otimizações finais do PR #185 não estavam no squash merge e foram reaplicadas nesta branch.
+- `Intl.DateTimeFormat` passa a ser memoizado por locale + opções em `writerV9CalendarFormatter`, com limite de 32 instâncias; `writerV9CalendarLabel` e os rótulos de `writing-calendar.js` reutilizam o formatador. Antes, cada rótulo do mês, agenda e cabeçalho alocava um novo `DateTimeFormat`. Teste determinístico verifica reutilização e criação apenas para opções diferentes.

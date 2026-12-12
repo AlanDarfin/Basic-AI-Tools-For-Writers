@@ -20,8 +20,19 @@ function writerV9CalendarMerge(settings){
  cfg.maxMonthEvents=Math.max(1,Math.min(5,Math.floor(Number(cfg.maxMonthEvents)||3)));
  return cfg;
 }
+const WRITER_V9_CALENDAR_FORMATTERS=new Map();
+function writerV9CalendarFormatter(locale,format){
+ const key=String(locale)+'\u0000'+JSON.stringify(format||{});
+ let formatter=WRITER_V9_CALENDAR_FORMATTERS.get(key);
+ if(!formatter){
+  formatter=new Intl.DateTimeFormat(locale,format);
+  if(WRITER_V9_CALENDAR_FORMATTERS.size>=32)WRITER_V9_CALENDAR_FORMATTERS.clear();
+  WRITER_V9_CALENDAR_FORMATTERS.set(key,formatter);
+ }
+ return formatter;
+}
 function writerV9CalendarLabel(date,format){
- return new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
+ return writerV9CalendarFormatter(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
 }
 function writerV9CalendarWeek(date){
  const diff=(writerV9CalWeekday(date)+6)%7;

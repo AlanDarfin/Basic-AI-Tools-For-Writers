@@ -13778,6 +13778,12 @@ function writerV83CalForm(plugin,initial,onSave,onRemove){
  };
  modal.open();
 }
+function writerV83CalLabel(date,format){
+ const locale=writerUi('pt-BR','en-US');
+ if(typeof writerV9CalendarFormatter==='function')
+  return writerV9CalendarFormatter(locale,format).format(new Date(date+'T12:00:00'));
+ return new Intl.DateTimeFormat(locale,format).format(new Date(date+'T12:00:00'));
+}
 class WriterV83CalendarView extends ItemView{
  constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;this.loadSerial=0;}
  getViewType(){return WRITER_V83_CAL_VIEW;}
@@ -13873,7 +13879,7 @@ class WriterV83CalendarView extends ItemView{
   const byDay=new Map();
   for(const event of rows){if(!byDay.has(event.occurs))byDay.set(event.occurs,[]);byDay.get(event.occurs).push(event);}
   const headline=root.createEl('h3',{cls:'writer-v83-cal-period'});
-  headline.setText(new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}).format(new Date(this.anchor+'T12:00:00')));
+  headline.setText(writerV83CalLabel(this.anchor,this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}));
   const drawDay=(cell,date)=>{
    const dateButton=cell.createEl('button',{text:String(Number(date.slice(-2))),cls:'writer-v83-cal-date'});
    dateButton.addEventListener('click',()=>{this.anchor=date;this.mode='day';this.render();});
@@ -13885,8 +13891,7 @@ class WriterV83CalendarView extends ItemView{
   };
   if(this.mode==='month'){
    const grid=root.createDiv({cls:'writer-v83-cal-month'});
-   const locale=writerUi('pt-BR','en-US');
-   for(let i=0;i<7;i++)grid.createSpan({text:new Intl.DateTimeFormat(locale,{weekday:'short'}).format(new Date(2024,0,1+i)),cls:'writer-v83-cal-weekday'});
+   for(let i=0;i<7;i++)grid.createSpan({text:writerV83CalLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'}),cls:'writer-v83-cal-weekday'});
    const first=new Date(start+'T12:00:00'),pad=(first.getDay()+6)%7;
    for(let i=0;i<pad;i++)grid.createDiv({cls:'writer-v83-cal-day is-outside'});
    for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
@@ -13898,7 +13903,7 @@ class WriterV83CalendarView extends ItemView{
    const list=root.createDiv({cls:'writer-v83-cal-agenda'});
    for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
     const cell=list.createDiv({cls:'writer-v83-cal-agenda-day'});
-    cell.createEl('strong',{text:new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),{weekday:'short',day:'numeric',month:'short'}).format(new Date(date+'T12:00:00'))});
+    cell.createEl('strong',{text:writerV83CalLabel(date,{weekday:'short',day:'numeric',month:'short'})});
     drawDay(cell,date);
     if(!byDay.has(date))cell.createSpan({text:writerUi('Sem eventos','No events'),cls:'writer-v83-cal-muted'});
    }
@@ -18530,8 +18535,19 @@ function writerV9CalendarMerge(settings){
  cfg.maxMonthEvents=Math.max(1,Math.min(5,Math.floor(Number(cfg.maxMonthEvents)||3)));
  return cfg;
 }
+const WRITER_V9_CALENDAR_FORMATTERS=new Map();
+function writerV9CalendarFormatter(locale,format){
+ const key=String(locale)+'\u0000'+JSON.stringify(format||{});
+ let formatter=WRITER_V9_CALENDAR_FORMATTERS.get(key);
+ if(!formatter){
+  formatter=new Intl.DateTimeFormat(locale,format);
+  if(WRITER_V9_CALENDAR_FORMATTERS.size>=32)WRITER_V9_CALENDAR_FORMATTERS.clear();
+  WRITER_V9_CALENDAR_FORMATTERS.set(key,formatter);
+ }
+ return formatter;
+}
 function writerV9CalendarLabel(date,format){
- return new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
+ return writerV9CalendarFormatter(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
 }
 function writerV9CalendarWeek(date){
  const diff=(writerV9CalWeekday(date)+6)%7;

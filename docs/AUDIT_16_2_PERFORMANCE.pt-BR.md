@@ -126,3 +126,11 @@ Achados de maior impacto não aplicados por exigirem reconciliacao incremental c
 - Findings amplos recebidos: Calendar filtering + caches; Task Workbench keyed reconciliation; `saveSettingsSoon`; `renderNoteRows` etc.; ver `docs/V16_JS_AUDIT_BASELINE`. Não aplicar sem testes de recurrence, `mtime + size`, focus/scroll, concurrent writes, ordered persistence, render invalidation e Obsidian real.
 
 **Validação:** check completo + teste `writerV12RegisterFocus` + reading progress + testes `v17` adicionais; ver contagem final.
+
+### Oitava rodada — eventos de cofre e filtro de tarefas
+
+- `WriterV83CalendarView`: `create`, `modify`, `delete` e `rename` fora de `Writing Calendar` não agendam mais `writerV83CalEvents` (varredura/parse de até 900 arquivos). `rename` também considera `oldPath`. `loadSerial` impede que uma leitura antiga publique resultados após uma mais nova.
+- `WriterV12TaskWorkbench`: `searchable` é calculada no scan por tarefa (`entry.text + ' ' + file.path` em minúsculas); `render` filtra somente `row.searchable.includes(term)`, sem reconstruir e converter a chave a cada tecla. `refresh` (toggle, reschedule, quick-add, explicit refresh) reconstrói as linhas e a chave.
+- Testes: `v17-responsive-ui` cobre eventos irrelevantes do calendário, rename para dentro da pasta, serial de reload e a chave pré-computada; suítes `v9-calendar-studio`, `v8-3-calendar-study-fuzzy`, `v9-0-4-mobile-calendar`, `v13-native-tasks`, `v13-task-scan-safety`, `v12-unified-toolkit` aprovadas.
+
+**Validação:** build + check completos, 190/190 arquivos de regressão.

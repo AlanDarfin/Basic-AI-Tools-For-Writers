@@ -366,7 +366,7 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
   if(!writerV139TaskOn(plugin)){summary.setText(writerUi('As tarefas estão desligadas nas configurações.','Tasks are disabled in settings.'));coverage.setText('');return;}
   const term=query.value.trim().toLocaleLowerCase(),today=writerV139TaskToday();
   const visible=data.filter(row=>(checkbox.checked||!row.entry.done)&&writerV139TaskVisible(row.entry,scope.value,today,row.meta)&&
-   (!term||(row.entry.text+' '+row.file.path).toLocaleLowerCase().includes(term)));
+   (!term||row.searchable.includes(term)));
   const rank={high:0,medium:1,low:2,'':3};
   visible.sort((a,b)=>{
    const x=a.meta,y=b.meta;
@@ -426,7 +426,8 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
     for(const {file,source} of batch){
      if(typeof source!=='string'){report.failed++;continue;}
      const parsed=writerV1391TaskScan(source);if(parsed.truncated)report.limited++;
-     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text)});
+     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text),
+      searchable:(entry.text+' '+file.path).toLocaleLowerCase()});
     }
    }
    data=rows;scan=report;scanFailed=false;

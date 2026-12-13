@@ -129,7 +129,7 @@ Use **Todas as seções** para abrir o índice por categoria. Na busca, use as s
 
 ### Página inicial e espaços de trabalho
 
-A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia. **Início: abrir em nova aba** sempre cria uma aba da homepage; **Início: substituir aba atual** converte explicitamente a aba principal atual, sem reaproveitar uma homepage já aberta.
+A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia.
 
 **Continuar escrevendo** retoma a última nota Markdown disponível; **Início: reabrir nota recente** pula a nota atual. Favoritos e recentes acompanham mudanças de pasta.
 
@@ -158,8 +158,6 @@ Atalhos do editor oferecem navegação, operações de linhas e múltiplos curso
 Os controles de digitação incluem aspas pareadas, apóstrofos, travessões, colagem, trechos reutilizáveis e substituições literais/regex. As regras individuais têm ativação e campos de substituição, inclusive multilinha. Regex é opcional; uma edição inválida preserva a regra válida anterior. A tipografia automática ignora contextos reconhecidos de código e estrutura. Experimente regras personalizadas em uma nota curta antes de usá-las amplamente.
 
 A formatação Markdown inclui barra de ações, sublinhado/realce, subscrito/sobrescrito, alinhamento, listas de definições, exemplos numerados, símbolos, anotações e sumários. A padronização mostra uma prévia antes de aplicar mudanças. A numeração pode ser apenas visual; comandos que gravam ou removem números de títulos exigem prévia e confirmação, pois mudar um título pode afetar links.
-
-Transformações locais de texto acrescentam comandos para remover linhas repetidas, aparar finais de linha, reduzir espaços repetidos, dividir frases em linhas, juntar linhas em parágrafo e converter entre listas e tabelas Markdown. Elas agem na seleção ou na nota inteira e podem ser desligadas em **Edição avançada**. **Edição: paleta de formatação** busca apenas comandos de formatação e transformação do Basic, sem instalar ou depender de outros plugins.
 
 Ações rápidas oferecem formatação, captura, leitura e foco. Foco de pastas e bloqueios da interface mudam a visibilidade; use notas protegidas quando precisar especificamente de conteúdo criptografado.
 

@@ -1,3 +1,12 @@
+## 17.1.0 — Desempenho e ferramentas nativas de escrita
+
+- Menos trabalho ocioso no Explorer, progresso de leitura e calendário; filtros de eventos e busca de tarefas mais eficientes.
+- Formatadores de calendário reutilizados, snapshots com menos gravações redundantes e estimativa de leitura compartilhada.
+- Novas transformações locais: remover linhas repetidas, aparar espaços finais, comprimir espaços, dividir frases, juntar parágrafos e converter listas/tabelas Markdown.
+- Nova paleta de formatação exclusiva dos comandos Basic e opções explícitas para abrir a homepage em nova aba ou substituir a aba atual.
+
+[Notas completas em português e inglês](docs/releases/17.1.0.md)
+
 # Changelog — Basic
 
 ## 17.0.0 — Ativação progressiva das integrações

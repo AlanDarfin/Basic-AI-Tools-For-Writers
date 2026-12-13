@@ -219,14 +219,7 @@ function writerV10RegisterToolbox(plugin){
  * Basic-owned command selector. This does not re-order Obsidian's native palette;
  * it improves Basic's command binding workflow and preserves custom command IDs.
  */
-function writerV1044FormatCommandFilter(plugin,command){
- const prefix=(plugin?.manifest?.id||'basic-ai-tool-for-writers')+':';
- const id=String(command?.id||'');
- if(!id.startsWith(prefix))return false;
- const local=id.slice(prefix.length);
- return local.startsWith('v9-format-')||local.startsWith('v107-')||local.startsWith('v17-');
-}
-function writerV1044CommandPicker(plugin,selected,filter){
+function writerV1044CommandPicker(plugin,selected){
  const modal=new Modal(plugin.app);
  modal.modalEl?.classList.add('writer-v13-command-dialog');
  modal.setTitle(writerUi('Escolher comando','Choose command'));
@@ -239,7 +232,6 @@ function writerV1044CommandPicker(plugin,selected,filter){
  const list=root.createDiv({cls:'writer-v1044-command-options',attr:{role:'listbox',
   'aria-label':writerUi('Resultados de comandos','Command results')}});
  const commands=writerV13CommandCatalog(plugin);
- const filtered=typeof filter==='function'?commands.filter(command=>filter(command)):commands;
  let visible=[],active=0;
  const choose=command=>{
   if(!command)return;
@@ -257,7 +249,7 @@ function writerV1044CommandPicker(plugin,selected,filter){
  const render=()=>{
   list.empty();active=0;
   const query=input.value.trim();
-  visible=writerV13RankCommands(filtered,query,70);
+  visible=writerV13RankCommands(commands,query,70);
   count.setText(visible.length+' '+writerUi('comandos encontrados','commands found'));
   if(!visible.length){
    list.createEl('p',{cls:'writer-v13-command-empty',

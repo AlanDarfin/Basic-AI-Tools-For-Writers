@@ -431,11 +431,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "editorAdvanced",
-  "titlePt": "Transformações de texto/linha",
-  "titleEn": "Line and text transforms"
- },
- {
-  "id": "editorAdvanced",
   "titlePt": "Diagnóstico YAML no editor",
   "titleEn": "Live YAML editor diagnostics"
  },

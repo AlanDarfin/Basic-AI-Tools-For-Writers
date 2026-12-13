@@ -82,8 +82,7 @@ test('legacy command pickers are unified with v13 and obsolete local fallbacks r
  const toolbox=fs.readFileSync(path.join(root,'src/workspace/toolbox.js'),'utf8');
  const toolbar=fs.readFileSync(path.join(root,'src/editor/context-toolbar.js'),'utf8');
  assert.match(toolbox,/const commands=writerV13CommandCatalog\(plugin\)/);
- assert.match(toolbox,/const filtered=typeof filter==='function'\?commands\.filter\(command=>filter\(command\)\):commands/);
- assert.match(toolbox,/visible=writerV13RankCommands\(filtered,query,70\)/);
+ assert.match(toolbox,/visible=writerV13RankCommands\(commands,query,70\)/);
  assert.match(toolbar,/return writerV1044CommandPicker\(plugin/);
  assert.doesNotMatch(toolbar,/FuzzySuggestModal/);
  assert.doesNotMatch(toolbox,/const fallback=Object.entries/);

@@ -157,6 +157,7 @@ function writerV17SceneHistoryEntry(project,draft,before,after){
  return {indexPath:project.file.path,draft,before:copy(before),after:copy(after)};
 }
 function writerV17SceneHistoryPush(stack,entry){
+ if(!Array.isArray(stack))return entry;
  stack.push(entry);while(stack.length>30)stack.shift();return entry;
 }
 class ProjectsView extends ItemView{
@@ -639,6 +640,8 @@ class ProjectsView extends ItemView{
   }).open();
  }
  async withSceneHistory(project,change){
+  if(!Array.isArray(this.sceneHistory))this.sceneHistory=[];
+  if(!Array.isArray(this.sceneRedo))this.sceneRedo=[];
   const before=this.sceneList(project);
   await change();
   const after=this.sceneList(project);

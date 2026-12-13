@@ -445,6 +445,20 @@ function writerV7StudioRenderSessions(view,panel,project){
   if(r.cache?.frontmatter?.sessionDate)card.createSpan({text:String(r.cache.frontmatter.sessionDate),cls:'writer-v7-muted'});
  }
 }
+function writerV17ApplyStoryTemplate(plugin,file,template){
+ if(!(file instanceof TFile)||file.extension!=='md'||!template?.id)return Promise.resolve(false);
+ if(typeof plugin.app.fileManager?.processFrontMatter!=='function')return Promise.resolve(false);
+ const tag=typeof template.tag==='string'&&writerV7Tag(template.tag)?template.tag:'';
+ const fields=(Array.isArray(template.fields)?template.fields:[]).filter(key=>/^[a-zA-Z][\w-]{0,50}$/.test(key)).slice(0,15);
+ return Promise.resolve().then(()=>plugin.app.fileManager.processFrontMatter(file,front=>{
+  if(tag){
+   const tags=Array.isArray(front.tags)?front.tags:String(front.tags||'').split(/[,;]/).map(item=>item.trim()).filter(Boolean);
+   front.tags=[...new Set([...tags,tag])].slice(0,40);
+  }
+  front.worldType=String(template.id).slice(0,60);
+  for(const key of fields)if(!(key in front))front[key]='';
+ })).then(()=>true);
+}
 class WriterV7StoryStudio{
  constructor(plugin){this.plugin=plugin;}
  register(){
@@ -454,6 +468,27 @@ class WriterV7StoryStudio{
   p.addCommand({id:'v7-open-world-maps',name:writerUi('Universo: abrir mapas','World: open maps'),callback:()=>p.openProjects('maps')});
   p.addCommand({id:'v7-open-reference-gallery',name:writerUi('Universo: abrir galeria','World: open gallery'),callback:()=>p.openProjects('gallery')});
   p.addCommand({id:'v7-open-session-journal',name:writerUi('História: abrir diário de sessões','Story: open session journal'),callback:()=>p.openProjects('sessions')});
+  p.addCommand({id:'v17-apply-story-template',name:writerUi('História: aplicar modelo à nota atual','Story: apply template to current note'),checkCallback:checking=>{
+   const file=p.app.workspace?.getActiveFile?.();
+   if(!(file instanceof TFile)||file.extension!=='md')return false;
+   if(checking)return true;
+   const templates=writerV7StudioTemplates(p);
+   let chosen=templates[0]?.id||'';
+   const modal=new Modal(p.app);modal.setTitle(writerUi('Aplicar modelo de história','Apply story template'));
+   modal.onOpen=()=>{
+    const root=modal.contentEl;root.empty();
+    new Setting(root).setName(writerUi('Modelo','Template')).addDropdown(d=>{
+     for(const template of templates)d.addOption(template.id,writerUi(template.pt||template.name,template.en||template.name));
+     d.setValue(chosen).onChange(value=>chosen=value);
+    });
+    new Setting(root).addButton(b=>b.setButtonText(writerUi('Cancelar','Cancel')).onClick(()=>modal.close()));
+    new Setting(root).addButton(b=>b.setButtonText(writerUi('Aplicar','Apply')).setCta().onClick(async()=>{
+     const template=templates.find(item=>item.id===chosen);
+     if(template&&await writerV17ApplyStoryTemplate(p,file,template)){modal.close();new Notice(writerUi('Modelo aplicado à nota.','Template applied to the note.'));}
+    }));
+   };
+   modal.open();return true;
+  }});
  }
  renderSettings(panel){
   panel.createEl('h3',{text:writerUi('Estúdio de histórias (RC)','Story studio (RC)')});

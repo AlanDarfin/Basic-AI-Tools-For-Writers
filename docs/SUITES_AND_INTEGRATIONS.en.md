@@ -149,6 +149,10 @@ Continuous writing displays separate chapter editors. Save each chapter explicit
 
 **Books: compile Markdown manuscript** assembles every chapter in the selected draft. Saved-file mode uses disk content. Current-writing mode can include compatible drafts and open editor buffers. A missing chapter or conflicting version blocks preparation. The preview is fixed until refreshed, and export creates a new Markdown file under `Basic Exports/`.
 
+Story writing tools add native quick inserts for a scene card, character voice, beat sheet, editor note and fictional dialogue. They use Basic's own block syntax and fill fields from the active note. The **Scene** tab in the writing-tools sidebar shows the current note's scene fields and edits only basic-owned frontmatter keys with Obsidian's property API.
+
+**Story plan → Check** also reports empty scene files and scenes marked to be excluded from compilation; it never edits notes. Scene moves, indents, relative moves and index removals keep an in-memory undo/redo history for the current session. **Story: apply template to current note** adds a compendium tag, `worldType` and empty template fields without replacing values you already entered.
+
 Chapter recovery, version snapshots and an independent backup have different purposes. They can contain plaintext. See the [writing walkthrough](GETTING_STARTED.en.md#write-your-first-book) and [security](../SECURITY.md).
 
 ### Typing, formatting and navigation

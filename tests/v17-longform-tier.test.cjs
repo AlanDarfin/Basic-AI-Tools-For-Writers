@@ -83,3 +83,18 @@ test('scene structural history is bounded and keeps only paths and scene lists',
  assert.match(projects,/async undoSceneChange\(\)/);
  assert.match(projects,/async redoSceneChange\(\)/);
 });
+
+test('story templates add only stable fields to the current note',async()=>{
+ class TFile{constructor(path){this.path=path;this.extension='md';}}
+ const ctx=vm.createContext({console,String,Number,Array,Map,Set,Object,Date,RegExp,Promise,Math,
+  TFile,Notice:class{},Modal:class{},Setting:class{},writerUi:(pt,en)=>en,require:()=>({}),setTimeout:()=>0,clearTimeout:()=>{},
+  writerV7Tag:tag=>/^[a-z][\w-]{0,60}$/i.test(String(tag||''))});
+ const api=vm.runInContext(fs.readFileSync('src/projects/story-studio.js','utf8')+'\n({writerV17ApplyStoryTemplate})',ctx);
+ const file=new TFile('Book/Ana.md'),front={tags:['existing']};
+ const plugin={app:{fileManager:{processFrontMatter:async(f,fn)=>{assert.equal(f,file);fn(front);}}}};
+ assert.equal(await api.writerV17ApplyStoryTemplate(plugin,file,{id:'character',tag:'personagem',fields:['summary','role']}),true);
+ assert.equal(JSON.stringify(front.tags),JSON.stringify(['existing','personagem']));
+ assert.equal(front.worldType,'character');
+ assert.equal(front.summary,'');
+ assert.equal(front.role,'');
+});

@@ -74,6 +74,7 @@ class WriterToolsView extends ItemView{
    ['variants',writerUi("Variantes","Variants"),'variants','git-compare'],
    ['reviewV4',writerUi('Diff e perfis','Diff & profiles'),'diff','scan-text'],
    ['snapshots',writerUi("Versões","Versions"),'snapshots','history'],
+   ['scene',writerUi('Cena','Scene'),'projects','book-open-check'],
    ['extras',writerUi('Extras','Extras'),'extras','wrench']
   ].filter(([,label,feature])=>feature==='extras'
    ?['tts','unicode','projects'].some(id=>writerModuleOn(this.plugin,id))
@@ -124,6 +125,7 @@ class WriterToolsView extends ItemView{
   else if(this.tab==='variants')this.renderVariants(panel);
   else if(this.tab==='reviewV4')this.renderV4(panel,active);
   else if(this.tab==='snapshots')this.renderSnapshots(panel,active);
+  else if(this.tab==='scene'&&typeof writerV17SceneInspector==='function')writerV17SceneInspector(this,panel,active);
   else if(this.tab==='extras')this.renderExtras(panel);
   writerMarkCompactSettings(panel);
  }

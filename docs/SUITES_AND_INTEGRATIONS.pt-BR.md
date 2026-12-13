@@ -149,6 +149,10 @@ A escrita contínua exibe editores separados por capítulo. Salve cada capítulo
 
 **Livros: compilar manuscrito Markdown** reúne todos os capítulos do rascunho selecionado. Arquivos salvos usa o disco. Escrita atual pode incluir rascunhos compatíveis e texto de editores abertos. Capítulos ausentes ou versões conflitantes impedem a preparação. A prévia fica fixa até atualizar; a exportação cria um novo Markdown em `Basic Exports/`.
 
+Ferramentas de escrita narrativa acrescentam inserções rápidas nativas de ficha de cena, voz de personagem, marcos narrativos, nota de revisão e diálogo fictício. Elas usam a sintaxe de blocos do Basic e preenchem campos a partir da nota ativa. A aba **Cena** nas ferramentas de escrita mostra os campos da cena da nota atual e edita somente chaves básicas de frontmatter pela API de propriedades do Obsidian.
+
+**Plano de história → Checar** também informa arquivos de cena vazios e cenas marcadas para não entrar na compilação, sem editar notas. Movimentações, recuos, mudanças de posição e remoções do índice mantêm um histórico de desfazer/refazer em memória para a sessão atual. **História: aplicar modelo à nota atual** acrescenta etiqueta do compêndio, `worldType` e campos vazios do modelo sem substituir valores já informados.
+
 Recuperação de capítulos, snapshots de versões e backup independente têm propósitos diferentes e podem conter texto sem criptografia. Veja o [passo a passo de escrita](GETTING_STARTED.pt-BR.md#escreva-seu-primeiro-livro) e [segurança](../SECURITY.md).
 
 ### Digitação, formatação e navegação

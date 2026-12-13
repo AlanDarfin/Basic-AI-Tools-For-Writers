@@ -153,8 +153,16 @@ function writerProjectIndexes(view){
  view._writerProjectIndexCache={items,paths:new Set(items.map(project=>project.file.path))};
  return items;
 }
+function writerV17SceneHistoryEntry(project,draft,before,after){
+ const copy=items=>items.map(item=>({...item}));
+ return {indexPath:project.file.path,draft,before:copy(before),after:copy(after)};
+}
+function writerV17SceneHistoryPush(stack,entry){
+ if(!Array.isArray(stack))return entry;
+ stack.push(entry);while(stack.length>30)stack.shift();return entry;
+}
 class ProjectsView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;}
+ constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;this.sceneHistory=[];this.sceneRedo=[];}
  getViewType(){return PROJECT_VIEW;}
  getDisplayText(){return lfMsg('Projetos de escrita','Writing projects');}
  getIcon(){return 'notebook-pen';}
@@ -632,7 +640,36 @@ class ProjectsView extends ItemView{
    }catch(e){new Notice(lfMsg("Não foi possível criar a cena: ","Could not create scene: ")+e.message);}
   }).open();
  }
- async moveScene(project,title,delta){
+ async withSceneHistory(project,change){
+  if(!Array.isArray(this.sceneHistory))this.sceneHistory=[];
+  if(!Array.isArray(this.sceneRedo))this.sceneRedo=[];
+  const before=this.sceneList(project);
+  await change();
+  const after=this.sceneList(project);
+  if(JSON.stringify(before)!==JSON.stringify(after))
+   writerV17SceneHistoryPush(this.sceneHistory,writerV17SceneHistoryEntry(project,this.draft,before,after)),this.sceneRedo.length=0;
+ }
+ async applySceneSnapshot(project,scenes){
+  await this.changeScenes(project,current=>{current.length=0;for(const item of scenes)current.push({...item});});
+ }
+ async undoSceneChange(){
+  const entry=this.sceneHistory.pop();if(!entry)return false;
+  const project=this.indexes().find(item=>item.file.path===entry.indexPath);
+  if(!project){this.sceneHistory.push(entry);return false;}
+  if(this.draft!==entry.draft)this.draft=entry.draft;
+  await this.applySceneSnapshot(project,entry.before);
+  writerV17SceneHistoryPush(this.sceneRedo,entry);return true;
+ }
+ async redoSceneChange(){
+  const entry=this.sceneRedo.pop();if(!entry)return false;
+  const project=this.indexes().find(item=>item.file.path===entry.indexPath);
+  if(!project){this.sceneRedo.push(entry);return false;}
+  if(this.draft!==entry.draft)this.draft=entry.draft;
+  await this.applySceneSnapshot(project,entry.after);
+  writerV17SceneHistoryPush(this.sceneHistory,entry);return true;
+ }
+ async moveScene(project,title,delta){await this.withSceneHistory(project,()=>this.rawMoveScene(project,title,delta));}
+ async rawMoveScene(project,title,delta){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const end=this.subtreeEnd(scenes,i),block=scenes.slice(i,end),depth=scenes[i].indent;
@@ -646,7 +683,8 @@ class ProjectsView extends ItemView{
    scenes.splice(newPos,0,...block);
   });}catch(e){new Notice(e.message);}
  }
- async indentScene(project,title,delta){
+ async indentScene(project,title,delta){await this.withSceneHistory(project,()=>this.rawIndentScene(project,title,delta));}
+ async rawIndentScene(project,title,delta){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const depth=scenes[i].indent,newDepth=depth+delta;
@@ -657,7 +695,8 @@ class ProjectsView extends ItemView{
   });}catch(e){new Notice(e.message);}
  }
  async moveSceneBefore(project,source,target){return this.moveSceneRelative(project,source,target,false);}
- async moveSceneRelative(project,source,target,after=false){
+ async moveSceneRelative(project,source,target,after=false){await this.withSceneHistory(project,()=>this.rawMoveSceneRelative(project,source,target,after));}
+ async rawMoveSceneRelative(project,source,target,after=false){
   if(source===target)return;
   this.pendingSceneFocus={path:project.file.path,title:source};
   try{await this.changeScenes(project,scenes=>{
@@ -674,7 +713,8 @@ class ProjectsView extends ItemView{
    scenes.splice(destination,0,...part);
   });}catch(e){new Notice(e.message);}
  }
- async removeSceneFromIndex(project,title){
+ async removeSceneFromIndex(project,title){await this.withSceneHistory(project,()=>this.rawRemoveSceneFromIndex(project,title));}
+ async rawRemoveSceneFromIndex(project,title){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const depth=scenes[i].indent,end=this.subtreeEnd(scenes,i);
@@ -3041,6 +3081,7 @@ class WriterToolsView extends ItemView{
    ['variants',writerUi("Variantes","Variants"),'variants','git-compare'],
    ['reviewV4',writerUi('Diff e perfis','Diff & profiles'),'diff','scan-text'],
    ['snapshots',writerUi("Versões","Versions"),'snapshots','history'],
+   ['scene',writerUi('Cena','Scene'),'projects','book-open-check'],
    ['extras',writerUi('Extras','Extras'),'extras','wrench']
   ].filter(([,label,feature])=>feature==='extras'
    ?['tts','unicode','projects'].some(id=>writerModuleOn(this.plugin,id))
@@ -3091,6 +3132,7 @@ class WriterToolsView extends ItemView{
   else if(this.tab==='variants')this.renderVariants(panel);
   else if(this.tab==='reviewV4')this.renderV4(panel,active);
   else if(this.tab==='snapshots')this.renderSnapshots(panel,active);
+  else if(this.tab==='scene'&&typeof writerV17SceneInspector==='function')writerV17SceneInspector(this,panel,active);
   else if(this.tab==='extras')this.renderExtras(panel);
   writerMarkCompactSettings(panel);
  }
@@ -9657,6 +9699,28 @@ function writerV6InsertIfUnchanged(editor,snapshot,source){
 function writerV6InsertValidRubyText(text){
  return typeof text==='string'&&text.length>0&&text.length<=250&&!/[\r\n{}|]/.test(text);
 }
+function writerV6StoryBlockText(kind,options={}){
+ const title=String(options.title||'').trim().slice(0,120)||writerUi('Sem título','Untitled');
+ const pov=String(options.pov||'').trim().slice(0,100);
+ const character=String(options.character||'').trim().slice(0,100)||pov;
+ const value=String(options.value||'').trim().slice(0,4000);
+ if(kind==='scene'){
+  return '```scene-card\n'+'title: '+title+'\n'+(pov?'pov: '+pov+'\n':'')+'---\n'+value+'\n```';
+ }
+ if(kind==='voice'){
+  return '```character-voice\n'+(character?'name: '+character+'\n':'')+'---\n'+(value||writerUi('“Fale aqui.”','“Speak here.”'))+'\n```';
+ }
+ if(kind==='beats'){
+  return '```beat-sheet\n'+'title: '+title+'\n---\n'+(value||'Opening | \nTurn | \nOutcome | ')+'\n```';
+ }
+ if(kind==='note'){
+  return '```editor-note\n'+'title: '+title+'\nstatus: Pending\n---\n'+value+'\n```';
+ }
+ if(kind==='dialogue'){
+  return '~~~chat\n'+'title: '+title+'\n'+(character?'< | '+character+' | '+value+'\n':'< | '+value+'\n')+'~~~';
+ }
+ return '';
+}
 class WriterV6SmartInsert{
  constructor(plugin){this.plugin=plugin;}
  register(){
@@ -9668,6 +9732,11 @@ class WriterV6SmartInsert{
   define('v6-smart-spoiler','Inserção inteligente: spoiler','Smart insert: spoiler',this.spoiler);
   define('v6-smart-subtext','Inserção inteligente: subtexto Discord','Smart insert: Discord subtext',this.subtext);
   define('v6-smart-menu','Inserção inteligente: escolher sintaxe','Smart insert: choose syntax',this.menu);
+  define('v6-story-scene','Cena: inserir ficha de cena','Story: insert scene card',editor=>this.story(editor,'scene'));
+  define('v6-story-voice','Cena: inserir voz de personagem','Story: insert character voice',editor=>this.story(editor,'voice'));
+  define('v6-story-beats','Cena: inserir marcos narrativos','Story: insert beat sheet',editor=>this.story(editor,'beats'));
+  define('v6-story-note','Cena: inserir nota de revisão','Story: insert editor note',editor=>this.story(editor,'note'));
+  define('v6-story-dialogue','Cena: inserir diálogo','Story: insert dialogue',editor=>this.story(editor,'dialogue'));
   p.registerEvent(p.app.workspace.on('editor-menu',(menu,editor)=>{
    menu.addItem(item=>item.setTitle(writerUi('Inserção inteligente…','Smart insertion…')).setIcon('braces').onClick(()=>this.menu(editor)));
   }));
@@ -9753,6 +9822,38 @@ class WriterV6SmartInsert{
   },()=>{
    if(!text||/[\r\n]/.test(text))return false;
    return writerV6InsertIfUnchanged(editor,snap,'-# '+text);
+  });
+ }
+ story(editor,kind){
+  const snap=writerV6InsertSnapshot(editor);
+  const file=this.plugin.app.workspace.getActiveFile?.();
+  const front=file?.extension==='md'?(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter||{}):{};
+  let title=file?.basename||writerUi('Sem título','Untitled');
+  let pov=String(front.pov||'').slice(0,100);
+  let character=pov||String(front.character||'').slice(0,100);
+  let value=snap.selection||'';
+  const labels={
+   scene:['Inserir ficha de cena','Insert scene card'],
+   voice:['Inserir voz de personagem','Insert character voice'],
+   beats:['Inserir marcos narrativos','Insert beat sheet'],
+   note:['Inserir nota de revisão','Insert editor note'],
+   dialogue:['Inserir diálogo','Insert dialogue']
+  };
+  this.openDialog(writerUi(...(labels[kind]||labels.scene)),panel=>{
+   if(kind!=='voice'&&kind!=='dialogue')new Setting(panel).setName(writerUi('Título','Title')).addText(t=>t.setValue(title).onChange(v=>title=v));
+   if(kind==='scene'||kind==='voice'||kind==='dialogue'){
+    new Setting(panel).setName(writerUi('Personagem / POV','Character / POV')).addText(t=>t.setValue(character||pov).onChange(v=>{character=v;if(kind==='scene')pov=v;}));
+   }
+   const textName=kind==='beats'?writerUi('Marcos (um por linha)','Beats (one per line)'):
+    kind==='dialogue'?writerUi('Fala','Line'):writerUi('Conteúdo','Content');
+   new Setting(panel).setName(textName).addTextArea(t=>{
+    t.setValue(value).onChange(v=>value=v);
+    if(kind==='beats'){t.inputEl.rows=5;t.setPlaceholder('Opening | \nTurn | \nOutcome | ');}
+    else t.inputEl.rows=4;
+   });
+  },()=>{
+   const text=writerV6StoryBlockText(kind,{title,pov,character,value});
+   return text?writerV6InsertIfUnchanged(editor,snap,text):false;
   });
  }
  menu(editor){
@@ -10291,6 +10392,49 @@ const WRITER_V7_FIELD_LABELS={
  payoff_scenes:['Consequências (cenas)','Payoffs (scenes)'],
  target_wordcount:['Meta de palavras','Target words']
 };
+const WRITER_V17_SCENE_FIELDS=[
+ ['title',['Título','Title'],false],
+ ['pov',['POV','POV'],false],
+ ['location',['Local','Location'],false],
+ ['goal',['Objetivo','Goal'],false],
+ ['conflict',['Conflito','Conflict'],false],
+ ['outcome',['Desfecho','Outcome'],false],
+ ['status',['Estado','Status'],false],
+ ['act',['Ato','Act'],false],
+ ['sequence',['Sequência','Sequence'],false],
+ ['characters',['Personagens','Characters'],true],
+ ['plotlines',['Tramas','Plotlines'],true],
+ ['storyBeat',['Marcos narrativos','Story beats'],true]
+];
+function writerV17SceneSet(plugin,file,key,value,list){
+ if(!(file instanceof TFile)||file.extension!=='md')return Promise.resolve(false);
+ if(typeof plugin.app.fileManager?.processFrontMatter!=='function')return Promise.resolve(false);
+ return Promise.resolve().then(()=>plugin.app.fileManager.processFrontMatter(file,front=>{
+  const text=String(value||'').trim().slice(0,400);
+  if(!text){delete front[key];return;}
+  if(list)front[key]=[...new Set(text.split(/[,;]/).map(item=>item.trim()).filter(Boolean))].slice(0,40);
+  else front[key]=text;
+ })).then(()=>true);
+}
+function writerV17SceneInspector(view,panel,file){
+ if(!(file instanceof TFile)||file.extension!=='md'){
+  panel.createEl('p',{cls:'writer-v7-muted',text:writerUi('Abra uma nota Markdown para inspecionar a cena.','Open a Markdown note to inspect the scene.')});
+  return;
+ }
+ const plugin=view.plugin,front=plugin.app.metadataCache.getFileCache(file)?.frontmatter||{};
+ panel.createEl('h4',{text:writerUi('Cena atual','Current scene')});
+ panel.createEl('p',{cls:'writer-v7-muted',text:file.path});
+ for(const [key,label,list] of WRITER_V17_SCENE_FIELDS){
+  const row=panel.createDiv({cls:'writer-v17-scene-field'});
+  row.createEl('label',{text:writerUi(...label)});
+  const input=row.createEl('input',{attr:{type:'text','aria-label':writerUi(...label)}});
+  const raw=front[key];
+  input.value=Array.isArray(raw)?raw.join(', '):String(raw??'');
+  input.addEventListener('change',()=>{
+   void writerV17SceneSet(plugin,file,key,input.value,list).catch(error=>new Notice(String(error.message||error)));
+  });
+ }
+}
 function writerV7StudioTemplates(plugin){
  const custom=Array.isArray(plugin.settings.v7StudioTemplates)?plugin.settings.v7StudioTemplates:[];
  const safe=custom.filter(t=>t&&typeof t.id==='string'&&/^[a-z][a-z0-9-]{0,40}$/.test(t.id)&&
@@ -10663,6 +10807,20 @@ function writerV7StudioRenderSessions(view,panel,project){
   if(r.cache?.frontmatter?.sessionDate)card.createSpan({text:String(r.cache.frontmatter.sessionDate),cls:'writer-v7-muted'});
  }
 }
+function writerV17ApplyStoryTemplate(plugin,file,template){
+ if(!(file instanceof TFile)||file.extension!=='md'||!template?.id)return Promise.resolve(false);
+ if(typeof plugin.app.fileManager?.processFrontMatter!=='function')return Promise.resolve(false);
+ const tag=typeof template.tag==='string'&&writerV7Tag(template.tag)?template.tag:'';
+ const fields=(Array.isArray(template.fields)?template.fields:[]).filter(key=>/^[a-zA-Z][\w-]{0,50}$/.test(key)).slice(0,15);
+ return Promise.resolve().then(()=>plugin.app.fileManager.processFrontMatter(file,front=>{
+  if(tag){
+   const tags=Array.isArray(front.tags)?front.tags:String(front.tags||'').split(/[,;]/).map(item=>item.trim()).filter(Boolean);
+   front.tags=[...new Set([...tags,tag])].slice(0,40);
+  }
+  front.worldType=String(template.id).slice(0,60);
+  for(const key of fields)if(!(key in front))front[key]='';
+ })).then(()=>true);
+}
 class WriterV7StoryStudio{
  constructor(plugin){this.plugin=plugin;}
  register(){
@@ -10672,6 +10830,27 @@ class WriterV7StoryStudio{
   p.addCommand({id:'v7-open-world-maps',name:writerUi('Universo: abrir mapas','World: open maps'),callback:()=>p.openProjects('maps')});
   p.addCommand({id:'v7-open-reference-gallery',name:writerUi('Universo: abrir galeria','World: open gallery'),callback:()=>p.openProjects('gallery')});
   p.addCommand({id:'v7-open-session-journal',name:writerUi('História: abrir diário de sessões','Story: open session journal'),callback:()=>p.openProjects('sessions')});
+  p.addCommand({id:'v17-apply-story-template',name:writerUi('História: aplicar modelo à nota atual','Story: apply template to current note'),checkCallback:checking=>{
+   const file=p.app.workspace?.getActiveFile?.();
+   if(!(file instanceof TFile)||file.extension!=='md')return false;
+   if(checking)return true;
+   const templates=writerV7StudioTemplates(p);
+   let chosen=templates[0]?.id||'';
+   const modal=new Modal(p.app);modal.setTitle(writerUi('Aplicar modelo de história','Apply story template'));
+   modal.onOpen=()=>{
+    const root=modal.contentEl;root.empty();
+    new Setting(root).setName(writerUi('Modelo','Template')).addDropdown(d=>{
+     for(const template of templates)d.addOption(template.id,writerUi(template.pt||template.name,template.en||template.name));
+     d.setValue(chosen).onChange(value=>chosen=value);
+    });
+    new Setting(root).addButton(b=>b.setButtonText(writerUi('Cancelar','Cancel')).onClick(()=>modal.close()));
+    new Setting(root).addButton(b=>b.setButtonText(writerUi('Aplicar','Apply')).setCta().onClick(async()=>{
+     const template=templates.find(item=>item.id===chosen);
+     if(template&&await writerV17ApplyStoryTemplate(p,file,template)){modal.close();new Notice(writerUi('Modelo aplicado à nota.','Template applied to the note.'));}
+    }));
+   };
+   modal.open();return true;
+  }});
  }
  renderSettings(panel){
   panel.createEl('h3',{text:writerUi('Estúdio de histórias (RC)','Story studio (RC)')});
@@ -31304,6 +31483,17 @@ function writerV11StudioRegister(plugin){
   }
  }));
 
+ plugin.addCommand({id:'v17-scene-inspector',name:writerUi('Cena: inspecionar na barra lateral','Scene: inspect in sidebar'),callback:()=>plugin.openWritingTools('scene')});
+ for(const [id,pt,en,method] of [['v17-scene-undo','Cena: desfazer mudança estrutural','Scene: undo structural change','undoSceneChange'],
+  ['v17-scene-redo','Cena: refazer mudança estrutural','Scene: redo structural change','redoSceneChange']])
+  plugin.addCommand({id,name:writerUi(pt,en),checkCallback:checking=>{
+   const viewType=typeof PROJECT_VIEW!=='undefined'?PROJECT_VIEW:'basic-ai-projects';
+   const view=plugin.app.workspace?.getLeavesOfType?.(viewType)?.[0]?.view;
+   const stack=method==='undoSceneChange'?view?.sceneHistory:view?.sceneRedo;
+   if(!stack?.length)return false;
+   if(!checking)void Promise.resolve(view[method]()).catch(error=>new Notice(String(error.message||error)));
+   return true;
+  }});
  plugin.addCommand({id:'v11-longform-studio',name:writerUi('Livros: abrir escrita contínua','Books: open continuous writing'),
   callback:()=>writerV11PickProject(plugin,project=>writerV11OpenProject(plugin,project))});
  plugin.addCommand({id:'v11-editorial-review',name:writerUi('Revisão: comparar snapshots do capítulo','Review: compare chapter snapshots'),
@@ -33984,7 +34174,7 @@ function writerStoryScenes(view,project){
  const scenes=project.format==='single'?[{file:project.file,title:project.title,position:1}]:writerV7RCSceneView(view,project);
  return scenes.map(scene=>({...scene,path:scene.file?.path||''}));
 }
-function writerStoryFindIssues(plan,scenes){
+function writerStoryFindIssues(plan,scenes,cache){
  const byPath=new Map(),seen=new Set(),out=[];
  const add=(kind,details)=>out.push({kind,...details});
  for(const scene of scenes){
@@ -33992,6 +34182,9 @@ function writerStoryFindIssues(plan,scenes){
   seen.add(scene.title);
   if(!scene.path)add('missing-scene',{scene});
   else if(!byPath.has(scene.path))byPath.set(scene.path,scene);
+  if(scene.file?.stat?.size===0)add('empty-scene',{scene});
+  const front=cache?.getFileCache?.(scene.file)?.frontmatter;
+  if(front&&(front.basicCompile===false||front.compile===false||front.include===false))add('compile-excluded',{scene});
  }
  for(const [id] of WRITER_STORY_STAGES)if(plan.stages[id]?.status==='review')add('review-stage',{stage:id});
  for(const thread of plan.threads){
@@ -34239,10 +34432,12 @@ function writerStoryPlanUI(view,parent,project){
   }
  }
  function drawCheck(plan,scenes){
-  const issues=writerStoryFindIssues(plan,scenes);
+  const issues=writerStoryFindIssues(plan,scenes,view.app?.metadataCache);
   const names={
    duplicate:['Cena repetida no índice','Duplicate scene in the index'],
    'missing-scene':['Arquivo da cena não encontrado','Scene file not found'],
+   'empty-scene':['Arquivo da cena está vazio','Scene file is empty'],
+   'compile-excluded':['Cena marcada para não compilar','Scene marked to be excluded from compilation'],
    'review-stage':['Etapa precisa de revisão','Stage needs review'],
    'outside-draft':['Pista aponta para fora do rascunho','Thread points outside the draft'],
    'no-plant':['Pista sem plantio','Thread has no setup'],

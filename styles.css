@@ -9491,6 +9491,10 @@ body.is-mobile .writer-v1014-collapsible-spaces .writer-v9216-spaces-tools butto
 .writer-v11-property-preview{background:var(--basic-ui-surface,var(--background-secondary));padding:8px 12px;border-radius:var(--basic-ui-radius,var(--radius-m));overflow-wrap:anywhere}
 .writer-v11-property-preview p{margin:0}
 
+.writer-v17-scene-field{display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:1px solid var(--basic-ui-border,var(--background-modifier-border))}
+.writer-v17-scene-field label{font-size:var(--font-ui-smaller);color:var(--basic-ui-muted,var(--text-muted))}
+.writer-v17-scene-field input{box-sizing:border-box;width:100%;min-width:0;min-height:32px}
+
 /* Basic 11.1: Number Suite + Notion database builder enhancements */
 .markdown-source-view.is-live-preview .cm-line.writer-v111-number-live-heading::before{
  content:attr(data-basic-number) " ";

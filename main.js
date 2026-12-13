@@ -2743,6 +2743,10 @@ class WriterSnapshots{
   if(!this.config.enabled)throw Error(writerUi('Snapshots desativados.','Snapshots are disabled.'));
   if(!(file instanceof TFile)||file.extension!=='md')throw Error(writerUi('Selecione uma nota Markdown.','Select a Markdown note.'));
   const text=options.content??await writerCurrentText(this.plugin,file);
+  // `folder()` consumes identity(); only a newly registered note changes
+  // persisted settings, so existing notes avoid a full data.json rewrite.
+  const identityMap=this.config.identityMap||(this.config.identityMap={});
+  const hadIdentity=Boolean(identityMap[file.path]);
   return this.enqueue(file,async()=>{
   const folder=this.folder(file);await this.mkdir(folder);
   const manifest=await this.manifest(file);
@@ -2754,7 +2758,7 @@ class WriterSnapshots{
    manifest.notePath=file.path;manifest.snapshots.push(entry);
    await this.writeManifest(file,manifest);
    await this.prune(file,manifest);
-   await this.plugin.saveSettings();
+   if(!hadIdentity)await this.plugin.saveSettings();
    return entry;
   }catch(e){throw Error(writerUi('O snapshot foi salvo, mas o índice não foi atualizado: ','Snapshot saved, but the index was not updated: ')+e.message);}
   });
@@ -8388,6 +8392,16 @@ function writerV6ReadingEstimate(text,cfg){
  const words=writerV6ReadingCount(text,cfg),seconds=Math.max(0,Math.round(words*60/(cfg.wpm||230)));
  return {words,seconds,minutes:Math.ceil(seconds/60)};
 }
+let writerV6ReadingMemo={source:'',configKey:'',result:null};
+function writerV6ReadingEstimateCached(source,cfg){
+ const options=cfg||{};
+ const configKey=[options.wpm||230,options.skipCode!==false,options.skipFrontmatter!==false].join('|');
+ if(writerV6ReadingMemo.result&&writerV6ReadingMemo.source===source&&writerV6ReadingMemo.configKey===configKey)
+  return writerV6ReadingMemo.result;
+ const result=writerV6ReadingEstimate(source,options);
+ writerV6ReadingMemo={source,configKey,result};
+ return result;
+}
 function writerV6TimestampTokens(text){
  const out=[],rx=/<t:(-?\d{1,12})(?::([tTdDfFR]))?>/g;
  for(const m of String(text||'').matchAll(rx)){
@@ -13778,21 +13792,41 @@ function writerV83CalForm(plugin,initial,onSave,onRemove){
  };
  modal.open();
 }
+function writerV83CalLabel(date,format){
+ const locale=writerUi('pt-BR','en-US');
+ if(typeof writerV9CalendarFormatter==='function')
+  return writerV9CalendarFormatter(locale,format).format(new Date(date+'T12:00:00'));
+ return new Intl.DateTimeFormat(locale,format).format(new Date(date+'T12:00:00'));
+}
 class WriterV83CalendarView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;}
+ constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;this.loadSerial=0;}
  getViewType(){return WRITER_V83_CAL_VIEW;}
  getDisplayText(){return writerUi('Calendário de escrita','Writing calendar');}
  getIcon(){return 'calendar-days';}
  async onOpen(){
   this.disposed=false;await this.load();
-  const update=()=>{clearTimeout(this.timer);this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);};
+  // writerV83CalEvents only reads Markdown notes in Writing Calendar; ignore
+  // unrelated vault traffic instead of rescanning up to 900 event files.
+  const prefix=WRITER_V83_CAL_FOLDER+'/';
+  const isEventPath=path=>typeof path==='string'&&path.startsWith(prefix)&&/\.md$/i.test(path);
+  const update=(file,oldPath)=>{
+   const path=typeof file==='string'?file:file?.path;
+   if(!isEventPath(path)&&!isEventPath(oldPath))return;
+   clearTimeout(this.timer);
+   this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);
+  };
   this.registerEvent(this.app.vault.on('create',update));
   this.registerEvent(this.app.vault.on('modify',update));
   this.registerEvent(this.app.vault.on('delete',update));
   this.registerEvent(this.app.vault.on('rename',update));
  }
- async onClose(){this.disposed=true;clearTimeout(this.timer);}
- async load(){const events=await writerV83CalEvents(this.plugin);if(this.disposed)return;this.events=events;this.render();}
+ async onClose(){this.disposed=true;this.loadSerial++;clearTimeout(this.timer);}
+ async load(){
+  const serial=++this.loadSerial;
+  const events=await writerV83CalEvents(this.plugin);
+  if(this.disposed||serial!==this.loadSerial)return;
+  this.events=events;this.render();
+ }
  range(){
   const d=new Date(this.anchor+'T12:00:00');
   if(this.mode==='day')return {start:this.anchor,end:this.anchor};
@@ -13859,7 +13893,7 @@ class WriterV83CalendarView extends ItemView{
   const byDay=new Map();
   for(const event of rows){if(!byDay.has(event.occurs))byDay.set(event.occurs,[]);byDay.get(event.occurs).push(event);}
   const headline=root.createEl('h3',{cls:'writer-v83-cal-period'});
-  headline.setText(new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}).format(new Date(this.anchor+'T12:00:00')));
+  headline.setText(writerV83CalLabel(this.anchor,this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}));
   const drawDay=(cell,date)=>{
    const dateButton=cell.createEl('button',{text:String(Number(date.slice(-2))),cls:'writer-v83-cal-date'});
    dateButton.addEventListener('click',()=>{this.anchor=date;this.mode='day';this.render();});
@@ -13871,8 +13905,7 @@ class WriterV83CalendarView extends ItemView{
   };
   if(this.mode==='month'){
    const grid=root.createDiv({cls:'writer-v83-cal-month'});
-   const locale=writerUi('pt-BR','en-US');
-   for(let i=0;i<7;i++)grid.createSpan({text:new Intl.DateTimeFormat(locale,{weekday:'short'}).format(new Date(2024,0,1+i)),cls:'writer-v83-cal-weekday'});
+   for(let i=0;i<7;i++)grid.createSpan({text:writerV83CalLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'}),cls:'writer-v83-cal-weekday'});
    const first=new Date(start+'T12:00:00'),pad=(first.getDay()+6)%7;
    for(let i=0;i<pad;i++)grid.createDiv({cls:'writer-v83-cal-day is-outside'});
    for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
@@ -13884,7 +13917,7 @@ class WriterV83CalendarView extends ItemView{
    const list=root.createDiv({cls:'writer-v83-cal-agenda'});
    for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
     const cell=list.createDiv({cls:'writer-v83-cal-agenda-day'});
-    cell.createEl('strong',{text:new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),{weekday:'short',day:'numeric',month:'short'}).format(new Date(date+'T12:00:00'))});
+    cell.createEl('strong',{text:writerV83CalLabel(date,{weekday:'short',day:'numeric',month:'short'})});
     drawDay(cell,date);
     if(!byDay.has(date))cell.createSpan({text:writerUi('Sem eventos','No events'),cls:'writer-v83-cal-muted'});
    }
@@ -18516,8 +18549,19 @@ function writerV9CalendarMerge(settings){
  cfg.maxMonthEvents=Math.max(1,Math.min(5,Math.floor(Number(cfg.maxMonthEvents)||3)));
  return cfg;
 }
+const WRITER_V9_CALENDAR_FORMATTERS=new Map();
+function writerV9CalendarFormatter(locale,format){
+ const key=String(locale)+'\u0000'+JSON.stringify(format||{});
+ let formatter=WRITER_V9_CALENDAR_FORMATTERS.get(key);
+ if(!formatter){
+  formatter=new Intl.DateTimeFormat(locale,format);
+  if(WRITER_V9_CALENDAR_FORMATTERS.size>=32)WRITER_V9_CALENDAR_FORMATTERS.clear();
+  WRITER_V9_CALENDAR_FORMATTERS.set(key,formatter);
+ }
+ return formatter;
+}
 function writerV9CalendarLabel(date,format){
- return new Intl.DateTimeFormat(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
+ return writerV9CalendarFormatter(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
 }
 function writerV9CalendarWeek(date){
  const diff=(writerV9CalWeekday(date)+6)%7;
@@ -25824,20 +25868,35 @@ function writerV101ReadingProgressRegister(plugin){
  const session={stopped:false};
  plugin._writerReadingProgressSession=session;
  const workspace=plugin.app.workspace;
- let frame=null,frameView=null,queued=false,fileTimer=null;
+ let frame=null,frameView=null,queued=false,fileTimer=null,wasRendered=false;
  const active=()=>!session.stopped&&plugin._writerReadingProgressSession===session;
  const refresh=()=>{
   if(!active())return;
   const enabled=plugin.settings.v101Suite?.enabled&&plugin.settings.v101Suite.readingProgress!==false;
+  if(!enabled){
+   // Nothing was injected while idle: avoid querying/scanning every note pane.
+   if(!wasRendered)return;
+   for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[]){
+    const host=leaf.view?.containerEl;if(!host)continue;
+    const pane=host.querySelector('.view-content')||host;
+    pane.querySelector(':scope > .writer-v101-reading-track')?.remove();
+    pane.classList.remove('writer-v101-reading-pane');
+   }
+   wasRendered=false;return;
+  }
   for(const leaf of plugin.app.workspace.getLeavesOfType?.('markdown')||[]){
    const host=leaf.view?.containerEl;
    if(!host)continue;
    const pane=host.querySelector('.view-content')||host;
    const old=pane.querySelector(':scope > .writer-v101-reading-track');
    const scroller=[...host.querySelectorAll('.markdown-source-view .cm-scroller, .markdown-preview-view, .cm-scroller')]
-    .find(el=>el.isConnected&&el.getBoundingClientRect().height>5&&el.getBoundingClientRect().width>5);
-   if(!enabled||!scroller){old?.remove();pane.classList.remove('writer-v101-reading-pane');continue;}
-   if(pane.ownerDocument?.defaultView?.getComputedStyle(pane).position==='static')pane.classList.add('writer-v101-reading-pane');
+    .find(el=>{
+     if(!el.isConnected)return false;
+     const rect=el.getBoundingClientRect();return rect.height>5&&rect.width>5;
+    });
+   if(!scroller){old?.remove();pane.classList.remove('writer-v101-reading-pane');continue;}
+   const paneNeedsPosition=pane.ownerDocument?.defaultView?.getComputedStyle(pane).position==='static';
+   if(paneNeedsPosition&&!pane.classList.contains('writer-v101-reading-pane'))pane.classList.add('writer-v101-reading-pane');
    let track=old;
    if(!track){
     track=pane.ownerDocument.createElement('div');
@@ -25852,12 +25911,21 @@ function writerV101ReadingProgressRegister(plugin){
     track.appendChild(fill);pane.appendChild(track);
    }
    const style=plugin.settings.v101Suite;
-   track.style.height=(style?.readingProgressHeight||3)+'px';
-   track.firstElementChild.style.backgroundColor=style?.readingProgressColor||'var(--interactive-accent)';
+   const trackHeight=(style?.readingProgressHeight||3)+'px';
+   if(track.style.height!==trackHeight)track.style.height=trackHeight;
+   const fill=track.firstElementChild;
+   if(fill){
+    const background=style?.readingProgressColor||'var(--interactive-accent)';
+    if(fill.style.backgroundColor!==background)fill.style.backgroundColor=background;
+   }
    const maximum=Math.max(0,scroller.scrollHeight-scroller.clientHeight);
    const value=maximum?Math.min(100,Math.max(0,Math.round(100*scroller.scrollTop/maximum))):100;
-   track.setAttribute('aria-valuenow',String(value));
-   track.firstElementChild.style.width=value+'%';
+   const ariaValue=String(value);
+   if(track.getAttribute('aria-valuenow')!==ariaValue)track.setAttribute('aria-valuenow',ariaValue);
+   if(fill){
+    const width=value+'%';if(fill.style.width!==width)fill.style.width=width;
+   }
+   wasRendered=true;
   }
  };
  const throttled=()=>{
@@ -32040,7 +32108,7 @@ function writerV12FolderFocus(plugin,clear,folder){
  }
  plugin._writerV12FolderFocus=clear?'':target.path;
  plugin._writerV12FolderFocusFolder=target;
- writerV12FocusRefresh(plugin);
+ if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);
  new Notice(clear?writerUi('Explorador completo restaurado.','Full explorer restored.'):
   writerUi('Foco temporário: ','Temporary folder focus: ')+target.path);
  return true;
@@ -32049,14 +32117,18 @@ function writerV12RegisterFocus(plugin){
  if(plugin._writerV12FocusSession)return;
  plugin._writerV12FolderFocus='';plugin._writerV12FolderFocusFolder=null;
  const workspace=plugin.app.workspace,vault=plugin.app.vault,observers=new Map(),events=[];
- let stopped=false,scheduled=false;
+ let stopped=false,scheduled=false,wasFocused=false;
+ const hasFocus=()=>writerV12On(plugin,'folderFocus')&&Boolean(plugin._writerV12FolderFocus);
  const schedule=()=>{
   if(stopped||scheduled||!plugin._writerV12FolderFocus)return;
   scheduled=true;Promise.resolve().then(()=>{scheduled=false;if(!stopped)run();});
  };
  const run=()=>{
   if(stopped)return;
-  writerV12FocusRefresh(plugin);
+  // Idle explorer events must not scan every row. When focus is cleared, one
+  // final cleanup pass restores only Basic-owned hidden display + breadcrumbs.
+  if(!hasFocus()&&!wasFocused)return;
+  writerV12FocusRefresh(plugin);wasFocused=hasFocus();
   const roots=new Set((workspace.getLeavesOfType?.('file-explorer')||[]).map(leaf=>leaf.view?.containerEl).filter(Boolean));
   for(const [root,observer] of observers)if(!roots.has(root)){observer.disconnect();observers.delete(root);}
   for(const root of roots){
@@ -32202,7 +32274,7 @@ function writerV12Settings(plugin,panel){
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
   ['integrations','Central de integrações externas','External integration center']
  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
-  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();writerV12FocusRefresh(plugin);}));
+  .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
@@ -32716,7 +32788,7 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
   if(!writerV139TaskOn(plugin)){summary.setText(writerUi('As tarefas estão desligadas nas configurações.','Tasks are disabled in settings.'));coverage.setText('');return;}
   const term=query.value.trim().toLocaleLowerCase(),today=writerV139TaskToday();
   const visible=data.filter(row=>(checkbox.checked||!row.entry.done)&&writerV139TaskVisible(row.entry,scope.value,today,row.meta)&&
-   (!term||(row.entry.text+' '+row.file.path).toLocaleLowerCase().includes(term)));
+   (!term||row.searchable.includes(term)));
   const rank={high:0,medium:1,low:2,'':3};
   visible.sort((a,b)=>{
    const x=a.meta,y=b.meta;
@@ -32776,7 +32848,8 @@ function writerV12TaskWorkbench(plugin,initialScope='all'){
     for(const {file,source} of batch){
      if(typeof source!=='string'){report.failed++;continue;}
      const parsed=writerV1391TaskScan(source);if(parsed.truncated)report.limited++;
-     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text)});
+     for(const entry of parsed.tasks)rows.push({file,source,entry,meta:writerV139TaskMetadata(entry.text),
+      searchable:(entry.text+' '+file.path).toLocaleLowerCase()});
     }
    }
    data=rows;scan=report;scanFailed=false;
@@ -42016,7 +42089,10 @@ function writerMobileStatusRegister(plugin){
   try{source=typeof editor?.getValue==='function'&&view?.getMode?.()!=='preview'?editor.getValue():await plugin.app.vault.cachedRead(file);}
   catch(_){if(token===statsToken&&row){show(word);show(read);}return;}
   if(stopped||!row||keyboard||token!==statsToken||ws.getActiveFile?.()?.path!==file.path)return;
-  const result=writerV6ReadingEstimate(source,config||{});
+  // The reading status and the mobile row can observe the same source; reuse
+  // the deterministic count instead of rescanning it twice per keystroke.
+  const estimate=typeof writerV6ReadingEstimateCached==='function'?writerV6ReadingEstimateCached:writerV6ReadingEstimate;
+  const result=estimate(source,config||{});
   if(!hasCount)show(word,result.words.toLocaleString()+' '+msg('palavras','words'));
   if(reading)show(read,result.minutes+' '+msg('min leitura','min read'));
  };

@@ -110,3 +110,13 @@ test('a folder rename during a save keeps the same queue and snapshot identity',
  assert.deepEqual(Array.from(await h.snapshots.list(file),x=>x.name),['After rename','Before rename']);
  assert.equal((await h.snapshots.manifest(file)).notePath,file.path);
 });
+
+test('only a note first snapshot persists its identity in settings',async()=>{
+ const h=harness(),file=new TFile('Book/Chapter.md'),other=new TFile('Book/Other.md');
+ await h.snapshots.create(file,'One',{content:'a'});
+ assert.equal(h.saves,1,'first snapshot registers the note identity');
+ await h.snapshots.create(file,'Two',{content:'b'});
+ assert.equal(h.saves,1,'later snapshots reuse the saved identity');
+ await h.snapshots.create(other,'Other',{content:'c'});
+ assert.equal(h.saves,2,'a different note still persists its new identity');
+});

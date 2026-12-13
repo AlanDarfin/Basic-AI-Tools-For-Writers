@@ -117,3 +117,36 @@ Achados de maior impacto não aplicados por exigirem reconciliacao incremental c
 **PR #188 reconciliado:** `perf/autocomplete-link-prefix-main`. O índice de links internos por prefixo preserva exclusão e lista cacheada; chave de cache serializa padrões reais; exclusões são reaplicadas por query; rebuild de chaves ocorre só quando sensibilidade a maiúsculas exige; `matchMiddle`, lista vazia, query curta, query longa, `caseSensitive`, `excludedFolders`, `invalidation`, `reset`, `linkList`, `linkListAt`, `linkListKey`, `linkByPrefix`, `mtime + size`, `cachedRead`, `parseYaml`, `render`, `render` e `render` mantêm contratos. Teste incorreto sobre reconstrução por exclusão foi corrigido. **188/188 local + CI verde; commit `38479697`.**
 
 **Validação PR #185:** check completo após rebuild + teste estrutural `v9-0-5` atualizado para `writerV16HomeTodayFiles(markdownFiles,midnight,24)`; nenhum teste foi removido.
+
+### Sétima rodada — hot paths adicionais
+
+- `writerV12RegisterFocus`: `wasFocused`. Quando não há folder focus e nada foi injetado, `layout-change`, `rename`, `delete`, `onLayoutReady`, `file-menu`, `schedule`, rendering, eventos e observer updates não percorrem `.nav-file` / `.nav-folder`. Se focus era ativo, uma passagem final restaura `display`, prioridade original, `data-writerV12Hidden`, `data-writerV12Display`, `data-writerV12DisplayPriority`, `.writer-folder-focus-bar`, `.writer-folder-focus-path`, `.writer-folder-focus-reset`, `.writer-v12...`, `render`, `render`. `writerV12FolderFocus`, `writerV12FocusRefresh`, `writerV12On`, `writerV12Register`, `render`, `render` usam `plugin._writerV12FocusSession.refresh` quando disponível. Nenhum comando/DOM/classe renomeado.
+- `writerV101ReadingProgressRegister`: `wasRendered`. Disabled + `!wasRendered` retorna antes de `querySelector`, `querySelectorAll`, `getLeavesOfType`, scroller, `getBoundingClientRect`, `getComputedStyle`, layout. Disabled + `wasRendered` só procura `.writer-v101-reading-track`, `.writer-v101-reading-pane`, `.writer-v101-reading-fill`, restaura/remove `class`, `style`, `render`, `render`; no `scroller`.
+  Renderização ativa só age se `scroller`. O `.find` agora chama `getBoundingClientRect` uma vez por `el`. `setAttribute`, `style.height`, `style.width`, `style.backgroundColor`, `classList`, `aria-valuenow`, `render`, `render` são só escritos quando muda. `writerV101ReadingProgressRefresh`, `render`, `render`, `render` preservam `role`, `aria`, `render`.
+- Findings amplos recebidos: Calendar filtering + caches; Task Workbench keyed reconciliation; `saveSettingsSoon`; `renderNoteRows` etc.; ver `docs/V16_JS_AUDIT_BASELINE`. Não aplicar sem testes de recurrence, `mtime + size`, focus/scroll, concurrent writes, ordered persistence, render invalidation e Obsidian real.
+
+**Validação:** check completo + teste `writerV12RegisterFocus` + reading progress + testes `v17` adicionais; ver contagem final.
+
+### Oitava rodada — eventos de cofre e filtro de tarefas
+
+- `WriterV83CalendarView`: `create`, `modify`, `delete` e `rename` fora de `Writing Calendar` não agendam mais `writerV83CalEvents` (varredura/parse de até 900 arquivos). `rename` também considera `oldPath`. `loadSerial` impede que uma leitura antiga publique resultados após uma mais nova.
+- `WriterV12TaskWorkbench`: `searchable` é calculada no scan por tarefa (`entry.text + ' ' + file.path` em minúsculas); `render` filtra somente `row.searchable.includes(term)`, sem reconstruir e converter a chave a cada tecla. `refresh` (toggle, reschedule, quick-add, explicit refresh) reconstrói as linhas e a chave.
+- Testes: `v17-responsive-ui` cobre eventos irrelevantes do calendário, rename para dentro da pasta, serial de reload e a chave pré-computada; suítes `v9-calendar-studio`, `v8-3-calendar-study-fuzzy`, `v9-0-4-mobile-calendar`, `v13-native-tasks`, `v13-task-scan-safety`, `v12-unified-toolkit` aprovadas.
+
+**Validação:** build + check completos, 190/190 arquivos de regressão.
+
+### Rodada sobre Basic 17.0.0
+
+- Auditoria do estado 17.0.0 confirmou que inicialização faseada, indexação assíncrona de links e deferimento de companheiros estão em `main`. As duas otimizações finais do PR #185 não estavam no squash merge e foram reaplicadas nesta branch.
+- `Intl.DateTimeFormat` passa a ser memoizado por locale + opções em `writerV9CalendarFormatter`, com limite de 32 instâncias; `writerV9CalendarLabel` e os rótulos de `writing-calendar.js` reutilizam o formatador. Antes, cada rótulo do mês, agenda e cabeçalho alocava um novo `DateTimeFormat`. Teste determinístico verifica reutilização e criação apenas para opções diferentes.
+
+### Persistência de snapshots
+
+- `WriterSnapshots.create()` chamava `saveSettings()` em toda versão, embora o único campo de configuração alterado por `create` seja `snapshots.identityMap`, e apenas na primeira versão de cada nota. Agora o `hadIdentity` é avaliado antes de `folder()`/`identity()`; escritas seguintes da mesma nota não reescrevem `data.json`.
+- Teste `tests/v13-snapshots-safety.test.cjs`: primeira versão persiste (1 save), segunda não (continua 1), outra nota persiste (2). Snapshot `.md`, manifesto, `.previous`, attachments, prune, restore, renames e concorrência permanecem cobertos.
+
+### Contagem de leitura compartilhada
+
+- `writerV6ReadingEstimateCached` memoiza uma única entrada `{source, configKey, result}`. A chave inclui `wpm`, `skipCode` e `skipFrontmatter`, todos os parâmetros que afetam `writerV6ReadingCount`/`writerV6ReadingEstimate`.
+- Status mobile usa o helper quando disponível, com fallback ao cálculo direto; a barra de progresso de leitura já possui cache próprio e segue com seu contrato.
+- Teste em `tests/v17-responsive-ui.test.cjs`: código/config inalterados reutilizam o resultado; troca de `wpm` ou de texto recalcula.

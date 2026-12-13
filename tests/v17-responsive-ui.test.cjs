@@ -254,3 +254,90 @@ test('draft recovery skips dual rewrites when serialized output is unchanged',as
  recovery.capture('Book/B.md','x','x');await recovery.flush();
  assert.equal(writes.length,baseline,'revision advances but unchanged serialization performs zero writes');
 });
+
+test('reading progress returns before DOM scans when disabled and nothing was rendered',()=>{
+ let scans=0;
+ const view={requestAnimationFrame(callback){callback();return 1;},cancelAnimationFrame(){}};
+ const workspace={containerEl:{ownerDocument:{defaultView:view}},getLeavesOfType(){scans++;return [];},on(){return {};},onLayoutReady(){}};
+ const plugin={settings:{v101Suite:{enabled:false,readingProgress:true}},app:{workspace},register(){},registerEvent(){},registerDomEvent(){}};
+ const context=vm.createContext({console,Set,Map,Math,Array,String,Number,Date,WeakMap,writerUi:(pt,en)=>en,setTimeout:()=>1,clearTimeout:()=>{}});
+ const api=vm.runInContext(slice('src/core/enhancements.js','function writerV101ReadingProgressRegister','function writerV101RegisterEnhancements')+'\n({writerV101ReadingProgressRegister})',context);
+ api.writerV101ReadingProgressRegister(plugin);plugin.writerV101ReadingProgressRefresh();
+ assert.equal(scans,0,'idle disabled reading progress scans no panes');
+});
+
+test('calendar ignores unrelated vault events and uses the newest reload result',async()=>{
+ let loads=0,timer=null;
+ const handlers={};
+ const app={vault:{on:(event,callback)=>{handlers[event]=callback;return {event};}}};
+ const plugin={app,settings:{}};
+ const context=vm.createContext({console,Date,Math,String,Number,Array,Map,Set,Object,Promise,RegExp,Error,
+  ItemView:class{},Modal:class{},WRITER_V83_CAL_VIEW:'writer-calendar',writerV83DateOf:x=>x,
+  setTimeout:callback=>{timer=callback;return 1;},clearTimeout:()=>{timer=null;}});
+ const api=vm.runInContext(read('src/workspace/writing-calendar.js')+'\n({WriterV83CalendarView})',context);
+ context.writerV83CalEvents=async()=>{loads++;return [];};
+ const view=new api.WriterV83CalendarView({},plugin);
+ view.app=app;view.render=()=>{};view.registerEvent=()=>{};
+ await view.onOpen();
+ assert.equal(loads,1);
+ handlers.modify({path:'Notes/Chapter.md',extension:'md'});
+ handlers.create({path:'Notes/New.md',extension:'md'});
+ handlers.rename({path:'Notes/New.md',extension:'md'},'Notes/Old.md');
+ assert.equal(loads,1,'unrelated events do not rescan event files');
+ assert.equal(timer,null);
+ handlers.modify({path:'Writing Calendar/2026-12-12-event.md',extension:'md'});
+ assert.ok(timer,'event files schedule a reload');
+ timer();await Promise.resolve();
+ assert.equal(loads,2);
+ handlers.rename({path:'Notes/New.md',extension:'md'},'Writing Calendar/Old.md');
+ assert.ok(timer,'rename into the calendar folder schedules a reload');
+ timer();await Promise.resolve();
+ assert.equal(loads,3);
+});
+
+test('task workbench filters a precomputed search key on every query keystroke',()=>{
+ const source=read('src/writing/task-workbench.js');
+ assert.match(source,/searchable:\(entry\.text\+' '\+file\.path\)\.toLocaleLowerCase\(\)/);
+ const renderStart=source.indexOf('const render=()=>');
+ const renderEnd=source.indexOf('const refresh=async()=>');
+ const render=source.slice(renderStart,renderEnd);
+ assert.match(render,/row\.searchable\.includes\(term\)/);
+ assert.doesNotMatch(render,/\(row\.entry\.text\+' '\+row\.file\.path\)\.toLocaleLowerCase\(\)/);
+});
+
+test('calendar labels reuse Intl.DateTimeFormat instances for identical options',()=>{
+ let created=0;
+ class FakeFormatter{
+  constructor(locale,format){created++;this.locale=locale;this.options=format;}
+  format(){return 'label';}
+ }
+ const context=vm.createContext({console,Date,String,JSON,Map,Intl:{DateTimeFormat:FakeFormatter},writerUi:(_pt,en)=>en});
+ const source=read('src/workspace/calendar-studio.js');
+ const start=source.indexOf('const WRITER_V9_CALENDAR_FORMATTERS');
+ const end=source.indexOf('function writerV9CalendarWeek',start);
+ const api=vm.runInContext(source.slice(start,end)+'\n({writerV9CalendarLabel})',context);
+ assert.equal(api.writerV9CalendarLabel('2026-12-12',{weekday:'short'}),'label');
+ assert.equal(api.writerV9CalendarLabel('2026-12-13',{weekday:'short'}),'label');
+ assert.equal(api.writerV9CalendarLabel('2026-12-13',{weekday:'short'}),'label');
+ assert.equal(created,1,'one formatter per locale/options combination');
+ api.writerV9CalendarLabel('2026-12-13',{day:'numeric',month:'short'});
+ assert.equal(created,2,'different options create a second formatter');
+});
+
+test('reading estimates reuse the same source and configuration',()=>{
+ let counts=0;
+ const context=vm.createContext({console,String,Math,Array,RegExp,
+  writerV6ReadingCount:()=>{counts++;return 120;}});
+ const source=read('src/editor/reading.js');
+ const slice=source.slice(source.indexOf('function writerV6ReadingCount'),source.indexOf('function writerV6TimestampTokens'));
+ const api=vm.runInContext(slice+'\n({writerV6ReadingEstimateCached})',context);
+ context.writerV6ReadingCount=()=>{counts++;return 120;};
+ const first=api.writerV6ReadingEstimateCached('Chapter text',{wpm:230});
+ assert.equal(JSON.stringify(first),JSON.stringify({words:120,seconds:31,minutes:1}));
+ assert.equal(JSON.stringify(api.writerV6ReadingEstimateCached('Chapter text',{wpm:230})),JSON.stringify(first));
+ assert.equal(counts,1,'unchanged source and options reuse the result');
+ api.writerV6ReadingEstimateCached('Chapter text',{wpm:300});
+ assert.equal(counts,2,'a changed WPM recomputes');
+ api.writerV6ReadingEstimateCached('Other chapter text',{wpm:300});
+ assert.equal(counts,3,'a changed source recomputes');
+});

@@ -11,6 +11,16 @@ function writerV6ReadingEstimate(text,cfg){
  const words=writerV6ReadingCount(text,cfg),seconds=Math.max(0,Math.round(words*60/(cfg.wpm||230)));
  return {words,seconds,minutes:Math.ceil(seconds/60)};
 }
+let writerV6ReadingMemo={source:'',configKey:'',result:null};
+function writerV6ReadingEstimateCached(source,cfg){
+ const options=cfg||{};
+ const configKey=[options.wpm||230,options.skipCode!==false,options.skipFrontmatter!==false].join('|');
+ if(writerV6ReadingMemo.result&&writerV6ReadingMemo.source===source&&writerV6ReadingMemo.configKey===configKey)
+  return writerV6ReadingMemo.result;
+ const result=writerV6ReadingEstimate(source,options);
+ writerV6ReadingMemo={source,configKey,result};
+ return result;
+}
 function writerV6TimestampTokens(text){
  const out=[],rx=/<t:(-?\d{1,12})(?::([tTdDfFR]))?>/g;
  for(const m of String(text||'').matchAll(rx)){

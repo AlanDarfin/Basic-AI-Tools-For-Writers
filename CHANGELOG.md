@@ -1,3 +1,13 @@
+## 17.2.0 — Ferramentas narrativas e Longform
+
+- Inserções rápidas para fichas de cena, voz de personagem, marcos narrativos, notas de revisão e diálogos fictícios.
+- Nova aba Cena na barra lateral, com edição segura de propriedades narrativas.
+- Verificação de cenas vazias e excluídas da compilação.
+- Desfazer/refazer estrutural para operações de cena, limitado a 30 ações por sessão.
+- Aplicação de modelos narrativos sem sobrescrever propriedades preenchidas.
+
+[Notas completas em português e inglês](docs/releases/17.2.0.md)
+
 ## 17.1.0 — Desempenho e ferramentas nativas de escrita
 
 - Menos trabalho ocioso no Explorer, progresso de leitura e calendário; filtros de eventos e busca de tarefas mais eficientes.

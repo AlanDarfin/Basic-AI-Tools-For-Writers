@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 17.1.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 17.2.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -11,6 +11,10 @@ O Basic reúne escrita de capítulos, planejamento de histórias, edição, uma 
 A busca de tarefas exclui checkboxes dentro de propriedades, comentários e blocos de código e mostra quanto do cofre foi examinado. Leituras de voz pendentes são canceladas ao parar, desligar a leitura ou mudar a nota ou o provedor. O título e a logo da página inicial ganham destaque, preservando o layout de painéis estreitos.
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
+
+**17.2.0:** Ferramentas narrativas, inserções rápidas, inspeção de cenas, verificação de compilação, desfazer/refazer estrutural e modelos seguros de história. [Notas da versão](releases/17.2.0.md).
+
+**17.1.0:** Melhorias de desempenho e transformações nativas de escrita. [Notas da versão](releases/17.1.0.md).
 
 **17.0.0:** fluxos mais rápidos em cofres grandes, índices de projetos e cálculos de leitura em cache, menos mutações redundantes no DOM, menor uso de CPU em repouso e perfil de inicialização. [Notas da versão](releases/17.0.0.md).
 

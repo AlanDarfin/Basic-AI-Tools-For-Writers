@@ -2,7 +2,63 @@
 /* Enhancement Suite: bounded multi-file search/replace and local editor diagnostics. */
 function writerV107EditorConfig(settings){
  const old=settings.v107Editor&&typeof settings.v107Editor==='object'&&!Array.isArray(settings.v107Editor)?settings.v107Editor:{};
- return settings.v107Editor=Object.assign(old,{enabled:true,yamlLive:true,maxFiles:80,jsonTreeEdit:true,...old,maxFiles:Math.max(5,Math.min(200,Number(old.maxFiles)||80))});
+ return settings.v107Editor=Object.assign(old,{enabled:true,yamlLive:true,maxFiles:80,jsonTreeEdit:true,textTransforms:true,...old,maxFiles:Math.max(5,Math.min(200,Number(old.maxFiles)||80))});
+}
+/* Local line/text transforms. They never read other files and keep raw UTF-16
+ * offsets outside the edited range untouched. */
+function writerV107TextTransform(kind,text){
+ const source=String(text||'');
+ if(source.length>1000000)return source;
+ const eol=source.includes('\r\n')?'\r\n':'\n';
+ if(kind==='dedupe'){
+  const seen=new Set();
+  return source.split(/\r?\n/).filter(line=>{
+   if(!line.trim())return true;
+   if(seen.has(line))return false;
+   seen.add(line);return true;
+  }).join(eol);
+ }
+ if(kind==='trim')return source.split(/\r?\n/).map(line=>line.replace(/[ \t]+$/,'')).join(eol);
+ if(kind==='compress')return source.split(/\r?\n/).map(line=>line.replace(/[^\S\r\n]{2,}/g,' ')).join(eol);
+ if(kind==='split')return source.replace(/([.!?])\s+(?=[\p{L}\p{N}])/gu,'$1'+eol);
+ if(kind==='merge'){
+  const out=[];let group=[];
+  const flush=()=>{if(!group.length)return;out.push(group.map(line=>line.trim()).join(' '));group=[];};
+  for(const line of source.split(/\r?\n/)){
+   if(!line.trim()){flush();out.push('');}else group.push(line);
+  }
+  flush();return out.join(eol);
+ }
+ if(kind==='list-to-table'){
+  const out=[],rows=[];
+  const flush=()=>{if(!rows.length)return;out.push(writerV107RowsToTable(rows,eol));rows.length=0;};
+  for(const line of source.split(/\r?\n/)){
+   const match=/^\s*[-*+]\s+(?:\[[ xX]\]\s*)?(.*\S)\s*$/.exec(line);
+   if(!match){flush();out.push(line);continue;}
+   rows.push(match[1].split(/\s*[|]\s*|\t+/).map(cell=>cell.trim()).filter(Boolean));
+  }
+  flush();return out.join(eol);
+ }
+ if(kind==='table-to-list'){
+  const out=[];
+  for(const line of source.split(/\r?\n/)){
+   if(!/^\s*\|.*\|\s*$/.test(line)){out.push(line);continue;}
+   const cells=line.trim().slice(1,-1).split('|').map(cell=>cell.trim());
+   if(cells.every(cell=>/^:?-{2,}:?$/.test(cell)))continue;
+   out.push('- '+cells.join(' | '));
+  }
+  return out.join(eol).replace(/^-\s+\|?\s*/gm,'- ');
+ }
+ return source;
+}
+function writerV107RowsToTable(rows,eol){
+ const width=Math.max(1,...rows.map(row=>row.length));
+ const pad=row=>{
+  const cells=Array.from({length:width},(_,i)=>row[i]||'');
+  return '| '+cells.join(' | ')+' |';
+ };
+ const header=Array.from({length:width},(_,index)=>writerUi('Coluna ','Column ')+(index+1));
+ return [pad(header),pad(header.map(()=>'---')),...rows.map(pad)].join(eol);
 }
 function writerV107ReplacePreview(files,search,replace,matchCase=false){
  if(!search||search.length>200||replace.length>1000)return [];
@@ -109,9 +165,36 @@ function writerV107EditorYamlState(text,parse){
   return {valid:false,error:String(e.message||e).replace(/\s+/g,' ').slice(0,220)};
  }
 }
+function writerV107RunTextTransform(editor,kind){
+ const selected=editor.getSelection?.()||'';
+ if(selected){
+  const next=writerV107TextTransform(kind,selected);
+  if(next===selected)return false;
+  editor.replaceSelection(next);return true;
+ }
+ const source=editor.getValue?.()||'';
+ const next=writerV107TextTransform(kind,source);
+ if(next===source)return false;
+ const last=editor.lastLine?.()||0;
+ editor.replaceRange(next,{line:0,ch:0},{line:last,ch:String(editor.getLine?.(last)||'').length});
+ return true;
+}
 function writerV107EditorRegister(plugin){
  const cfg=writerV107EditorConfig(plugin.settings);
  plugin.addCommand({id:'v107-find-replace-vault',name:writerUi('Edição: buscar e substituir entre notas','Editing: find and replace across notes'),callback:()=>writerV107BatchReplaceModal(plugin)});
+ for(const [kind,pt,en] of [
+  ['dedupe','Remover linhas repetidas','Remove duplicate lines'],
+  ['trim','Remover espaços no fim das linhas','Trim line ends'],
+  ['compress','Reduzir espaços repetidos','Compress repeated spaces'],
+  ['split','Dividir frases em linhas','Split sentences into lines'],
+  ['merge','Juntar linhas em parágrafo','Merge lines into paragraph'],
+  ['list-to-table','Converter lista em tabela','Convert list to table'],
+  ['table-to-list','Converter tabela em lista','Convert table to list']
+ ])plugin.addCommand({id:'v107-'+kind,name:writerUi('Texto: '+pt,'Text: '+en),editorCheckCallback:(checking,editor)=>{
+  if(!cfg.enabled||cfg.textTransforms===false||!editor)return false;
+  if(checking)return true;
+  return writerV107RunTextTransform(editor,kind);
+ }});
  plugin.addCommand({id:'v107-json-tree-edit',name:writerUi('JSON: editar seleção em árvore','JSON: edit selection as tree'),editorCheckCallback:(checking,editor)=>{
   if(!cfg.jsonTreeEdit||!editor.getSelection().trim())return false;
   try{JSON.parse(editor.getSelection());}catch(_){return false;}
@@ -142,7 +225,7 @@ function writerV107EditorRegister(plugin){
 function writerV107EditorSettings(plugin,panel){
  const cfg=plugin.settings.v107Editor;
  panel.createEl('h3',{text:writerUi('Edição avançada','Advanced editing')});
- for(const [k,pt,en] of [['enabled','Ativar ferramentas avançadas','Enable advanced tools'],['yamlLive','Diagnóstico YAML no editor','Live YAML editor diagnostics'],['jsonTreeEdit','Editor JSON em árvore','JSON tree editor']]){
+ for(const [k,pt,en] of [['enabled','Ativar ferramentas avançadas','Enable advanced tools'],['yamlLive','Diagnóstico YAML no editor','Live YAML editor diagnostics'],['jsonTreeEdit','Editor JSON em árvore','JSON tree editor'],['textTransforms','Transformações de texto/linha','Line and text transforms']]){
   new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[k]!==false).onChange(async v=>{cfg[k]=v;await plugin.saveSettings();}));
  }
  new Setting(panel).setName(writerUi('Máximo de notas para busca/substituição','Max files for batch replace'))

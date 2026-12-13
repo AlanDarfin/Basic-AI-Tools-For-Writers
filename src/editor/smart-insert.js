@@ -14,6 +14,28 @@ function writerV6InsertIfUnchanged(editor,snapshot,source){
 function writerV6InsertValidRubyText(text){
  return typeof text==='string'&&text.length>0&&text.length<=250&&!/[\r\n{}|]/.test(text);
 }
+function writerV6StoryBlockText(kind,options={}){
+ const title=String(options.title||'').trim().slice(0,120)||writerUi('Sem título','Untitled');
+ const pov=String(options.pov||'').trim().slice(0,100);
+ const character=String(options.character||'').trim().slice(0,100)||pov;
+ const value=String(options.value||'').trim().slice(0,4000);
+ if(kind==='scene'){
+  return '```scene-card\n'+'title: '+title+'\n'+(pov?'pov: '+pov+'\n':'')+'---\n'+value+'\n```';
+ }
+ if(kind==='voice'){
+  return '```character-voice\n'+(character?'name: '+character+'\n':'')+'---\n'+(value||writerUi('“Fale aqui.”','“Speak here.”'))+'\n```';
+ }
+ if(kind==='beats'){
+  return '```beat-sheet\n'+'title: '+title+'\n---\n'+(value||'Opening | \nTurn | \nOutcome | ')+'\n```';
+ }
+ if(kind==='note'){
+  return '```editor-note\n'+'title: '+title+'\nstatus: Pending\n---\n'+value+'\n```';
+ }
+ if(kind==='dialogue'){
+  return '~~~chat\n'+'title: '+title+'\n'+(character?'< | '+character+' | '+value+'\n':'< | '+value+'\n')+'~~~';
+ }
+ return '';
+}
 class WriterV6SmartInsert{
  constructor(plugin){this.plugin=plugin;}
  register(){
@@ -25,6 +47,11 @@ class WriterV6SmartInsert{
   define('v6-smart-spoiler','Inserção inteligente: spoiler','Smart insert: spoiler',this.spoiler);
   define('v6-smart-subtext','Inserção inteligente: subtexto Discord','Smart insert: Discord subtext',this.subtext);
   define('v6-smart-menu','Inserção inteligente: escolher sintaxe','Smart insert: choose syntax',this.menu);
+  define('v6-story-scene','Cena: inserir ficha de cena','Story: insert scene card',editor=>this.story(editor,'scene'));
+  define('v6-story-voice','Cena: inserir voz de personagem','Story: insert character voice',editor=>this.story(editor,'voice'));
+  define('v6-story-beats','Cena: inserir marcos narrativos','Story: insert beat sheet',editor=>this.story(editor,'beats'));
+  define('v6-story-note','Cena: inserir nota de revisão','Story: insert editor note',editor=>this.story(editor,'note'));
+  define('v6-story-dialogue','Cena: inserir diálogo','Story: insert dialogue',editor=>this.story(editor,'dialogue'));
   p.registerEvent(p.app.workspace.on('editor-menu',(menu,editor)=>{
    menu.addItem(item=>item.setTitle(writerUi('Inserção inteligente…','Smart insertion…')).setIcon('braces').onClick(()=>this.menu(editor)));
   }));
@@ -110,6 +137,38 @@ class WriterV6SmartInsert{
   },()=>{
    if(!text||/[\r\n]/.test(text))return false;
    return writerV6InsertIfUnchanged(editor,snap,'-# '+text);
+  });
+ }
+ story(editor,kind){
+  const snap=writerV6InsertSnapshot(editor);
+  const file=this.plugin.app.workspace.getActiveFile?.();
+  const front=file?.extension==='md'?(this.plugin.app.metadataCache.getFileCache(file)?.frontmatter||{}):{};
+  let title=file?.basename||writerUi('Sem título','Untitled');
+  let pov=String(front.pov||'').slice(0,100);
+  let character=pov||String(front.character||'').slice(0,100);
+  let value=snap.selection||'';
+  const labels={
+   scene:['Inserir ficha de cena','Insert scene card'],
+   voice:['Inserir voz de personagem','Insert character voice'],
+   beats:['Inserir marcos narrativos','Insert beat sheet'],
+   note:['Inserir nota de revisão','Insert editor note'],
+   dialogue:['Inserir diálogo','Insert dialogue']
+  };
+  this.openDialog(writerUi(...(labels[kind]||labels.scene)),panel=>{
+   if(kind!=='voice'&&kind!=='dialogue')new Setting(panel).setName(writerUi('Título','Title')).addText(t=>t.setValue(title).onChange(v=>title=v));
+   if(kind==='scene'||kind==='voice'||kind==='dialogue'){
+    new Setting(panel).setName(writerUi('Personagem / POV','Character / POV')).addText(t=>t.setValue(character||pov).onChange(v=>{character=v;if(kind==='scene')pov=v;}));
+   }
+   const textName=kind==='beats'?writerUi('Marcos (um por linha)','Beats (one per line)'):
+    kind==='dialogue'?writerUi('Fala','Line'):writerUi('Conteúdo','Content');
+   new Setting(panel).setName(textName).addTextArea(t=>{
+    t.setValue(value).onChange(v=>value=v);
+    if(kind==='beats'){t.inputEl.rows=5;t.setPlaceholder('Opening | \nTurn | \nOutcome | ');}
+    else t.inputEl.rows=4;
+   });
+  },()=>{
+   const text=writerV6StoryBlockText(kind,{title,pov,character,value});
+   return text?writerV6InsertIfUnchanged(editor,snap,text):false;
   });
  }
  menu(editor){

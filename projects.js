@@ -152,8 +152,15 @@ function writerProjectIndexes(view){
  view._writerProjectIndexCache={items,paths:new Set(items.map(project=>project.file.path))};
  return items;
 }
+function writerV17SceneHistoryEntry(project,draft,before,after){
+ const copy=items=>items.map(item=>({...item}));
+ return {indexPath:project.file.path,draft,before:copy(before),after:copy(after)};
+}
+function writerV17SceneHistoryPush(stack,entry){
+ stack.push(entry);while(stack.length>30)stack.shift();return entry;
+}
 class ProjectsView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;}
+ constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.activeTab='scenes';this.selected=typeof plugin.settings?.lastLongformProject==='string'?plugin.settings.lastLongformProject:null;this.draft='Principal';this.workflow=WRITER_DEFAULT_WORKFLOW;this.renderToken=0;this.tabScrollPositions=Object.create(null);this.tabPanelScrollPositions=Object.create(null);this.tabGroup=null;this.sceneHistory=[];this.sceneRedo=[];}
  getViewType(){return PROJECT_VIEW;}
  getDisplayText(){return lfMsg('Projetos de escrita','Writing projects');}
  getIcon(){return 'notebook-pen';}
@@ -631,7 +638,34 @@ class ProjectsView extends ItemView{
    }catch(e){new Notice(lfMsg("Não foi possível criar a cena: ","Could not create scene: ")+e.message);}
   }).open();
  }
- async moveScene(project,title,delta){
+ async withSceneHistory(project,change){
+  const before=this.sceneList(project);
+  await change();
+  const after=this.sceneList(project);
+  if(JSON.stringify(before)!==JSON.stringify(after))
+   writerV17SceneHistoryPush(this.sceneHistory,writerV17SceneHistoryEntry(project,this.draft,before,after)),this.sceneRedo.length=0;
+ }
+ async applySceneSnapshot(project,scenes){
+  await this.changeScenes(project,current=>{current.length=0;for(const item of scenes)current.push({...item});});
+ }
+ async undoSceneChange(){
+  const entry=this.sceneHistory.pop();if(!entry)return false;
+  const project=this.indexes().find(item=>item.file.path===entry.indexPath);
+  if(!project){this.sceneHistory.push(entry);return false;}
+  if(this.draft!==entry.draft)this.draft=entry.draft;
+  await this.applySceneSnapshot(project,entry.before);
+  writerV17SceneHistoryPush(this.sceneRedo,entry);return true;
+ }
+ async redoSceneChange(){
+  const entry=this.sceneRedo.pop();if(!entry)return false;
+  const project=this.indexes().find(item=>item.file.path===entry.indexPath);
+  if(!project){this.sceneRedo.push(entry);return false;}
+  if(this.draft!==entry.draft)this.draft=entry.draft;
+  await this.applySceneSnapshot(project,entry.after);
+  writerV17SceneHistoryPush(this.sceneHistory,entry);return true;
+ }
+ async moveScene(project,title,delta){await this.withSceneHistory(project,()=>this.rawMoveScene(project,title,delta));}
+ async rawMoveScene(project,title,delta){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const end=this.subtreeEnd(scenes,i),block=scenes.slice(i,end),depth=scenes[i].indent;
@@ -645,7 +679,8 @@ class ProjectsView extends ItemView{
    scenes.splice(newPos,0,...block);
   });}catch(e){new Notice(e.message);}
  }
- async indentScene(project,title,delta){
+ async indentScene(project,title,delta){await this.withSceneHistory(project,()=>this.rawIndentScene(project,title,delta));}
+ async rawIndentScene(project,title,delta){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const depth=scenes[i].indent,newDepth=depth+delta;
@@ -656,7 +691,8 @@ class ProjectsView extends ItemView{
   });}catch(e){new Notice(e.message);}
  }
  async moveSceneBefore(project,source,target){return this.moveSceneRelative(project,source,target,false);}
- async moveSceneRelative(project,source,target,after=false){
+ async moveSceneRelative(project,source,target,after=false){await this.withSceneHistory(project,()=>this.rawMoveSceneRelative(project,source,target,after));}
+ async rawMoveSceneRelative(project,source,target,after=false){
   if(source===target)return;
   this.pendingSceneFocus={path:project.file.path,title:source};
   try{await this.changeScenes(project,scenes=>{
@@ -673,7 +709,8 @@ class ProjectsView extends ItemView{
    scenes.splice(destination,0,...part);
   });}catch(e){new Notice(e.message);}
  }
- async removeSceneFromIndex(project,title){
+ async removeSceneFromIndex(project,title){await this.withSceneHistory(project,()=>this.rawRemoveSceneFromIndex(project,title));}
+ async rawRemoveSceneFromIndex(project,title){
   try{await this.changeScenes(project,scenes=>{
    const i=this.sceneIndex(scenes,title);if(i<0)return;
    const depth=scenes[i].indent,end=this.subtreeEnd(scenes,i);

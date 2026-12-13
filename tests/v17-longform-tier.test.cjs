@@ -66,3 +66,20 @@ test('story plan check reports compile readiness without editing notes',()=>{
  const issues=api.writerStoryFindIssues({stages:{},threads:[]},[empty,excluded],cache);
  assert.deepEqual(Array.from(issues,x=>x.kind),['empty-scene','compile-excluded']);
 });
+
+test('scene structural history is bounded and keeps only paths and scene lists',()=>{
+ const projects=fs.readFileSync('projects.js','utf8');
+ const start=projects.indexOf('function writerV17SceneHistoryEntry');
+ const end=projects.indexOf('class ProjectsView',start);
+ const ctx=vm.createContext({console,Array,Object,JSON,String,Number,Map,Set});
+ const api=vm.runInContext(projects.slice(start,end)+'\n({writerV17SceneHistoryEntry,writerV17SceneHistoryPush})',ctx);
+ const entry=api.writerV17SceneHistoryEntry({file:{path:'Book/Index.md'}},'Principal',[{title:'A',indent:0}],[{title:'A',indent:1}]);
+ assert.equal(entry.indexPath,'Book/Index.md');
+ assert.equal(JSON.stringify(entry.before),JSON.stringify([{title:'A',indent:0}]));
+ const stack=[];
+ for(let i=0;i<35;i++)api.writerV17SceneHistoryPush(stack,{...entry,index:i});
+ assert.equal(stack.length,30);
+ assert.match(projects,/async withSceneHistory\(project,change\)/);
+ assert.match(projects,/async undoSceneChange\(\)/);
+ assert.match(projects,/async redoSceneChange\(\)/);
+});

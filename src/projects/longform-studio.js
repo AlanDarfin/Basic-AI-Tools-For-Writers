@@ -585,6 +585,16 @@ function writerV11StudioRegister(plugin){
  }));
 
  plugin.addCommand({id:'v17-scene-inspector',name:writerUi('Cena: inspecionar na barra lateral','Scene: inspect in sidebar'),callback:()=>plugin.openWritingTools('scene')});
+ for(const [id,pt,en,method] of [['v17-scene-undo','Cena: desfazer mudança estrutural','Scene: undo structural change','undoSceneChange'],
+  ['v17-scene-redo','Cena: refazer mudança estrutural','Scene: redo structural change','redoSceneChange']])
+  plugin.addCommand({id,name:writerUi(pt,en),checkCallback:checking=>{
+   const viewType=typeof PROJECT_VIEW!=='undefined'?PROJECT_VIEW:'basic-ai-projects';
+   const view=plugin.app.workspace?.getLeavesOfType?.(viewType)?.[0]?.view;
+   const stack=method==='undoSceneChange'?view?.sceneHistory:view?.sceneRedo;
+   if(!stack?.length)return false;
+   if(!checking)void Promise.resolve(view[method]()).catch(error=>new Notice(String(error.message||error)));
+   return true;
+  }});
  plugin.addCommand({id:'v11-longform-studio',name:writerUi('Livros: abrir escrita contínua','Books: open continuous writing'),
   callback:()=>writerV11PickProject(plugin,project=>writerV11OpenProject(plugin,project))});
  plugin.addCommand({id:'v11-editorial-review',name:writerUi('Revisão: comparar snapshots do capítulo','Review: compare chapter snapshots'),

@@ -52,3 +52,17 @@ test('scene inspector edits ordinary scene frontmatter safely',async()=>{
  api.writerV17SceneInspector({plugin},panel,file);
  assert.ok(inputs.length>=8,'scene fields are rendered');
 });
+
+test('story plan check reports compile readiness without editing notes',()=>{
+ const planning=fs.readFileSync('src/projects/story-planning.js','utf8');
+ const start=planning.indexOf('function writerStoryFindIssues');
+ const end=planning.indexOf('function writerStoryPointSummary',start);
+ const ctx=vm.createContext({console,Map,Set,Array,String,Number,Object,
+  WRITER_STORY_STAGES:[['premise','Premise'],['synopsis','Synopsis'],['treatment','Treatment']]});
+ const api=vm.runInContext(planning.slice(start,end)+'\n({writerStoryFindIssues})',ctx);
+ const empty={path:'Book/Empty.md',title:'Empty',file:{path:'Book/Empty.md',stat:{size:0}}};
+ const excluded={path:'Book/Excluded.md',title:'Excluded',file:{path:'Book/Excluded.md',stat:{size:200}}};
+ const cache={getFileCache:file=>file?.path===empty.path?null:{frontmatter:{compile:false}}};
+ const issues=api.writerStoryFindIssues({stages:{},threads:[]},[empty,excluded],cache);
+ assert.deepEqual(Array.from(issues,x=>x.kind),['empty-scene','compile-excluded']);
+});

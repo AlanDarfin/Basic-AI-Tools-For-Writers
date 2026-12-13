@@ -46,7 +46,7 @@ function writerStoryScenes(view,project){
  const scenes=project.format==='single'?[{file:project.file,title:project.title,position:1}]:writerV7RCSceneView(view,project);
  return scenes.map(scene=>({...scene,path:scene.file?.path||''}));
 }
-function writerStoryFindIssues(plan,scenes){
+function writerStoryFindIssues(plan,scenes,cache){
  const byPath=new Map(),seen=new Set(),out=[];
  const add=(kind,details)=>out.push({kind,...details});
  for(const scene of scenes){
@@ -54,6 +54,9 @@ function writerStoryFindIssues(plan,scenes){
   seen.add(scene.title);
   if(!scene.path)add('missing-scene',{scene});
   else if(!byPath.has(scene.path))byPath.set(scene.path,scene);
+  if(scene.file?.stat?.size===0)add('empty-scene',{scene});
+  const front=cache?.getFileCache?.(scene.file)?.frontmatter;
+  if(front&&(front.basicCompile===false||front.compile===false||front.include===false))add('compile-excluded',{scene});
  }
  for(const [id] of WRITER_STORY_STAGES)if(plan.stages[id]?.status==='review')add('review-stage',{stage:id});
  for(const thread of plan.threads){
@@ -301,10 +304,12 @@ function writerStoryPlanUI(view,parent,project){
   }
  }
  function drawCheck(plan,scenes){
-  const issues=writerStoryFindIssues(plan,scenes);
+  const issues=writerStoryFindIssues(plan,scenes,view.app?.metadataCache);
   const names={
    duplicate:['Cena repetida no índice','Duplicate scene in the index'],
    'missing-scene':['Arquivo da cena não encontrado','Scene file not found'],
+   'empty-scene':['Arquivo da cena está vazio','Scene file is empty'],
+   'compile-excluded':['Cena marcada para não compilar','Scene marked to be excluded from compilation'],
    'review-stage':['Etapa precisa de revisão','Stage needs review'],
    'outside-draft':['Pista aponta para fora do rascunho','Thread points outside the draft'],
    'no-plant':['Pista sem plantio','Thread has no setup'],

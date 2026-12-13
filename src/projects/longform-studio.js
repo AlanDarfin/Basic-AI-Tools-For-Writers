@@ -584,6 +584,7 @@ function writerV11StudioRegister(plugin){
   }
  }));
 
+ plugin.addCommand({id:'v17-scene-inspector',name:writerUi('Cena: inspecionar na barra lateral','Scene: inspect in sidebar'),callback:()=>plugin.openWritingTools('scene')});
  plugin.addCommand({id:'v11-longform-studio',name:writerUi('Livros: abrir escrita contínua','Books: open continuous writing'),
   callback:()=>writerV11PickProject(plugin,project=>writerV11OpenProject(plugin,project))});
  plugin.addCommand({id:'v11-editorial-review',name:writerUi('Revisão: comparar snapshots do capítulo','Review: compare chapter snapshots'),

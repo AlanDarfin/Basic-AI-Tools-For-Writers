@@ -25,3 +25,30 @@ test('story quick inserts are registered as Basic commands',()=>{
  for(const id of ['v6-story-scene','v6-story-voice','v6-story-beats','v6-story-note','v6-story-dialogue'])
   assert.ok(commands.has(id),id);
 });
+
+test('scene inspector edits ordinary scene frontmatter safely',async()=>{
+ class TFile{constructor(path){this.path=path;this.extension='md';}}
+ const story=fs.readFileSync('src/projects/story-studio.js','utf8');
+ const ctx=vm.createContext({console,String,Number,Array,Map,Set,Object,Date,RegExp,Promise,Math,
+  TFile,Notice:class{},Modal:class{},Setting:class{},writerUi:(pt,en)=>en,require:()=>({}),setTimeout:()=>0,clearTimeout:()=>{}});
+ const api=vm.runInContext(story+'\n({writerV17SceneSet,writerV17SceneInspector})',ctx);
+ const file=new TFile('Book/Scene.md');
+ const front={pov:'Ana',plotlines:['A']};
+ const plugin={app:{
+  metadataCache:{getFileCache:()=>({frontmatter:front})},
+  fileManager:{processFrontMatter:async(f,fn)=>{assert.equal(f,file);fn(front);}}
+ }};
+ await api.writerV17SceneSet(plugin,file,'plotlines','A, B',true);
+ assert.equal(JSON.stringify(front.plotlines),JSON.stringify(['A','B']));
+ await api.writerV17SceneSet(plugin,file,'pov','',false);
+ assert.equal('pov' in front,false);
+ const inputs=[];
+ const element=(tag,options={})=>({tag,...options});
+ const row=()=>({createEl(tag,options={}){
+  if(tag==='input'){const input={value:'',addEventListener(){}};inputs.push(input);return input;}
+  return element(tag,options);
+ }});
+ const panel={createEl:(tag,options={})=>element(tag,options),createDiv:()=>row()};
+ api.writerV17SceneInspector({plugin},panel,file);
+ assert.ok(inputs.length>=8,'scene fields are rendered');
+});

@@ -30,6 +30,49 @@ const WRITER_V7_FIELD_LABELS={
  payoff_scenes:['Consequências (cenas)','Payoffs (scenes)'],
  target_wordcount:['Meta de palavras','Target words']
 };
+const WRITER_V17_SCENE_FIELDS=[
+ ['title',['Título','Title'],false],
+ ['pov',['POV','POV'],false],
+ ['location',['Local','Location'],false],
+ ['goal',['Objetivo','Goal'],false],
+ ['conflict',['Conflito','Conflict'],false],
+ ['outcome',['Desfecho','Outcome'],false],
+ ['status',['Estado','Status'],false],
+ ['act',['Ato','Act'],false],
+ ['sequence',['Sequência','Sequence'],false],
+ ['characters',['Personagens','Characters'],true],
+ ['plotlines',['Tramas','Plotlines'],true],
+ ['storyBeat',['Marcos narrativos','Story beats'],true]
+];
+function writerV17SceneSet(plugin,file,key,value,list){
+ if(!(file instanceof TFile)||file.extension!=='md')return Promise.resolve(false);
+ if(typeof plugin.app.fileManager?.processFrontMatter!=='function')return Promise.resolve(false);
+ return Promise.resolve().then(()=>plugin.app.fileManager.processFrontMatter(file,front=>{
+  const text=String(value||'').trim().slice(0,400);
+  if(!text){delete front[key];return;}
+  if(list)front[key]=[...new Set(text.split(/[,;]/).map(item=>item.trim()).filter(Boolean))].slice(0,40);
+  else front[key]=text;
+ })).then(()=>true);
+}
+function writerV17SceneInspector(view,panel,file){
+ if(!(file instanceof TFile)||file.extension!=='md'){
+  panel.createEl('p',{cls:'writer-v7-muted',text:writerUi('Abra uma nota Markdown para inspecionar a cena.','Open a Markdown note to inspect the scene.')});
+  return;
+ }
+ const plugin=view.plugin,front=plugin.app.metadataCache.getFileCache(file)?.frontmatter||{};
+ panel.createEl('h4',{text:writerUi('Cena atual','Current scene')});
+ panel.createEl('p',{cls:'writer-v7-muted',text:file.path});
+ for(const [key,label,list] of WRITER_V17_SCENE_FIELDS){
+  const row=panel.createDiv({cls:'writer-v17-scene-field'});
+  row.createEl('label',{text:writerUi(...label)});
+  const input=row.createEl('input',{attr:{type:'text','aria-label':writerUi(...label)}});
+  const raw=front[key];
+  input.value=Array.isArray(raw)?raw.join(', '):String(raw??'');
+  input.addEventListener('change',()=>{
+   void writerV17SceneSet(plugin,file,key,input.value,list).catch(error=>new Notice(String(error.message||error)));
+  });
+ }
+}
 function writerV7StudioTemplates(plugin){
  const custom=Array.isArray(plugin.settings.v7StudioTemplates)?plugin.settings.v7StudioTemplates:[];
  const safe=custom.filter(t=>t&&typeof t.id==='string'&&/^[a-z][a-z0-9-]{0,40}$/.test(t.id)&&

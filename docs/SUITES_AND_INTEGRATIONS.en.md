@@ -129,7 +129,7 @@ Use **All sections** to open the category directory. Navigate search results wit
 
 ### Homepage and workspaces
 
-The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab.
+The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view.
 
 **Continue writing** resumes the last available Markdown note; **Home: reopen recent note** skips the current note. Favorites and recent notes follow folder moves.
 
@@ -158,6 +158,8 @@ Editor shortcuts provide desktop navigation, line operations and multiple cursor
 Typing controls cover paired quotes, apostrophes, dialogue dashes, paste, snippets and literal/regex replacements. Individual rules have enable switches and replacement fields, including multiline text. Regex is optional; an invalid edit retains the previous valid rule. Automatic typography skips recognized code and structured contexts. Test custom rules on a short note before using them broadly.
 
 Markdown formatting includes toolbar actions, underline/highlight, subscript/superscript, aligned text, definition lists, numbered examples, symbols, annotations and tables of contents. Cleanup rules show a preview before applying changes. Numbering can be visual only; commands that write or remove heading numbers require a preview and confirmation because changing a heading can affect links.
+
+Local text transforms add commands to remove duplicate lines, trim line ends, compress repeated spaces, split sentences into lines, merge lines into a paragraph and convert between Markdown lists and tables. They apply to the selection or the whole note and are switched under **Advanced editing**. **Editing: formatting palette** searches only Basic formatting and transform commands; it does not install or depend on other plugins.
 
 Quick actions offer formatting, capture, reading and focus commands. Folder focus and interface locks change visibility; use protected notes when you specifically need encrypted content.
 

@@ -58,3 +58,22 @@ test('formatting palette filters only Basic formatting and transform commands',(
  assert.equal(filter({id:'basic-ai-tool-for-writers:v8-open-writing-home'}),false);
  assert.match(source,/id:'v17-formatting-palette'/);
 });
+
+test('home open modes use an explicit leaf instead of reusing an existing tab',async()=>{
+ const home=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=home.indexOf('async function writerV8HomeOpenIn');
+ const end=home.indexOf('function writerV8RegisterHome',start);
+ assert.ok(start>=0&&end>start);
+ const context=vm.createContext({console,Promise,WRITER_V8_HOME_VIEW:'writer-home'});
+ const api=vm.runInContext(home.slice(start,end)+'\n({writerV8HomeOpenIn})',context);
+ const calls=[];
+ const leaf={setViewState:async state=>{calls.push(state);}};
+ const workspace={getLeaf:mode=>{calls.push(mode);return leaf;}};
+ assert.equal(await api.writerV8HomeOpenIn(workspace,'tab'),leaf);
+ assert.deepEqual(calls[0],'tab');
+ assert.equal(JSON.stringify(calls[1]),JSON.stringify({type:'writer-home',active:true}));
+ await api.writerV8HomeOpenIn(workspace,'replace');
+ assert.equal(calls[2],false,'replace mode uses the current split leaf');
+ assert.match(home,/id:'home-open-new-tab'/);
+ assert.match(home,/id:'home-replace-current-tab'/);
+});

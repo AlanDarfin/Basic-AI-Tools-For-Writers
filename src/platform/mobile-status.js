@@ -292,7 +292,10 @@ function writerMobileStatusRegister(plugin){
   try{source=typeof editor?.getValue==='function'&&view?.getMode?.()!=='preview'?editor.getValue():await plugin.app.vault.cachedRead(file);}
   catch(_){if(token===statsToken&&row){show(word);show(read);}return;}
   if(stopped||!row||keyboard||token!==statsToken||ws.getActiveFile?.()?.path!==file.path)return;
-  const result=writerV6ReadingEstimate(source,config||{});
+  // The reading status and the mobile row can observe the same source; reuse
+  // the deterministic count instead of rescanning it twice per keystroke.
+  const estimate=typeof writerV6ReadingEstimateCached==='function'?writerV6ReadingEstimateCached:writerV6ReadingEstimate;
+  const result=estimate(source,config||{});
   if(!hasCount)show(word,result.words.toLocaleString()+' '+msg('palavras','words'));
   if(reading)show(read,result.minutes+' '+msg('min leitura','min read'));
  };

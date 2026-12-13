@@ -144,3 +144,9 @@ Achados de maior impacto não aplicados por exigirem reconciliacao incremental c
 
 - `WriterSnapshots.create()` chamava `saveSettings()` em toda versão, embora o único campo de configuração alterado por `create` seja `snapshots.identityMap`, e apenas na primeira versão de cada nota. Agora o `hadIdentity` é avaliado antes de `folder()`/`identity()`; escritas seguintes da mesma nota não reescrevem `data.json`.
 - Teste `tests/v13-snapshots-safety.test.cjs`: primeira versão persiste (1 save), segunda não (continua 1), outra nota persiste (2). Snapshot `.md`, manifesto, `.previous`, attachments, prune, restore, renames e concorrência permanecem cobertos.
+
+### Contagem de leitura compartilhada
+
+- `writerV6ReadingEstimateCached` memoiza uma única entrada `{source, configKey, result}`. A chave inclui `wpm`, `skipCode` e `skipFrontmatter`, todos os parâmetros que afetam `writerV6ReadingCount`/`writerV6ReadingEstimate`.
+- Status mobile usa o helper quando disponível, com fallback ao cálculo direto; a barra de progresso de leitura já possui cache próprio e segue com seu contrato.
+- Teste em `tests/v17-responsive-ui.test.cjs`: código/config inalterados reutilizam o resultado; troca de `wpm` ou de texto recalcula.

@@ -323,3 +323,21 @@ test('calendar labels reuse Intl.DateTimeFormat instances for identical options'
  api.writerV9CalendarLabel('2026-12-13',{day:'numeric',month:'short'});
  assert.equal(created,2,'different options create a second formatter');
 });
+
+test('reading estimates reuse the same source and configuration',()=>{
+ let counts=0;
+ const context=vm.createContext({console,String,Math,Array,RegExp,
+  writerV6ReadingCount:()=>{counts++;return 120;}});
+ const source=read('src/editor/reading.js');
+ const slice=source.slice(source.indexOf('function writerV6ReadingCount'),source.indexOf('function writerV6TimestampTokens'));
+ const api=vm.runInContext(slice+'\n({writerV6ReadingEstimateCached})',context);
+ context.writerV6ReadingCount=()=>{counts++;return 120;};
+ const first=api.writerV6ReadingEstimateCached('Chapter text',{wpm:230});
+ assert.equal(JSON.stringify(first),JSON.stringify({words:120,seconds:31,minutes:1}));
+ assert.equal(JSON.stringify(api.writerV6ReadingEstimateCached('Chapter text',{wpm:230})),JSON.stringify(first));
+ assert.equal(counts,1,'unchanged source and options reuse the result');
+ api.writerV6ReadingEstimateCached('Chapter text',{wpm:300});
+ assert.equal(counts,2,'a changed WPM recomputes');
+ api.writerV6ReadingEstimateCached('Other chapter text',{wpm:300});
+ assert.equal(counts,3,'a changed source recomputes');
+});

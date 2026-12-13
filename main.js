@@ -8392,6 +8392,16 @@ function writerV6ReadingEstimate(text,cfg){
  const words=writerV6ReadingCount(text,cfg),seconds=Math.max(0,Math.round(words*60/(cfg.wpm||230)));
  return {words,seconds,minutes:Math.ceil(seconds/60)};
 }
+let writerV6ReadingMemo={source:'',configKey:'',result:null};
+function writerV6ReadingEstimateCached(source,cfg){
+ const options=cfg||{};
+ const configKey=[options.wpm||230,options.skipCode!==false,options.skipFrontmatter!==false].join('|');
+ if(writerV6ReadingMemo.result&&writerV6ReadingMemo.source===source&&writerV6ReadingMemo.configKey===configKey)
+  return writerV6ReadingMemo.result;
+ const result=writerV6ReadingEstimate(source,options);
+ writerV6ReadingMemo={source,configKey,result};
+ return result;
+}
 function writerV6TimestampTokens(text){
  const out=[],rx=/<t:(-?\d{1,12})(?::([tTdDfFR]))?>/g;
  for(const m of String(text||'').matchAll(rx)){
@@ -42079,7 +42089,10 @@ function writerMobileStatusRegister(plugin){
   try{source=typeof editor?.getValue==='function'&&view?.getMode?.()!=='preview'?editor.getValue():await plugin.app.vault.cachedRead(file);}
   catch(_){if(token===statsToken&&row){show(word);show(read);}return;}
   if(stopped||!row||keyboard||token!==statsToken||ws.getActiveFile?.()?.path!==file.path)return;
-  const result=writerV6ReadingEstimate(source,config||{});
+  // The reading status and the mobile row can observe the same source; reuse
+  // the deterministic count instead of rescanning it twice per keystroke.
+  const estimate=typeof writerV6ReadingEstimateCached==='function'?writerV6ReadingEstimateCached:writerV6ReadingEstimate;
+  const result=estimate(source,config||{});
   if(!hasCount)show(word,result.words.toLocaleString()+' '+msg('palavras','words'));
   if(reading)show(read,result.minutes+' '+msg('min leitura','min read'));
  };

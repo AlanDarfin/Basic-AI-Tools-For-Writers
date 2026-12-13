@@ -41,3 +41,20 @@ test('text transforms register as editor commands and only write changed text',(
  assert.equal(commands.get('v107-dedupe').editorCheckCallback(false,editor),false);
  assert.equal(writes.length,1,'unchanged text is not written');
 });
+
+test('formatting palette filters only Basic formatting and transform commands',()=>{
+ const toolbox=fs.readFileSync('src/workspace/toolbox.js','utf8');
+ const start=toolbox.indexOf('function writerV1044FormatCommandFilter');
+ const end=toolbox.indexOf('function writerV1044CommandPicker',start);
+ assert.ok(start>=0&&end>start);
+ const context=vm.createContext({console,String});
+ const api=vm.runInContext(toolbox.slice(start,end)+'\n({writerV1044FormatCommandFilter})',context);
+ const plugin={manifest:{id:'basic-ai-tool-for-writers'}};
+ const filter=command=>api.writerV1044FormatCommandFilter(plugin,command);
+ assert.equal(filter({id:'basic-ai-tool-for-writers:v9-format-bold'}),true);
+ assert.equal(filter({id:'basic-ai-tool-for-writers:v107-dedupe'}),true);
+ assert.equal(filter({id:'basic-ai-tool-for-writers:v17-formatting-palette'}),true);
+ assert.equal(filter({id:'other-plugin:v9-format-bold'}),false);
+ assert.equal(filter({id:'basic-ai-tool-for-writers:v8-open-writing-home'}),false);
+ assert.match(source,/id:'v17-formatting-palette'/);
+});

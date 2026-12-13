@@ -201,6 +201,12 @@ function writerV107EditorRegister(plugin){
   if(!checking)writerV107JsonTreeEdit(plugin,editor.getSelection(),editor);
   return true;
  }});
+ plugin.addCommand({id:'v17-formatting-palette',name:writerUi('Edição: paleta de formatação','Editing: formatting palette'),callback:()=>{
+  if(typeof writerV1044CommandPicker!=='function')return;
+  writerV1044CommandPicker(plugin,id=>{
+   if(id)void Promise.resolve(plugin.app?.commands?.executeCommandById?.(id)).catch(error=>console.warn('[Basic] formatting palette command failed:',error));
+  },command=>typeof writerV1044FormatCommandFilter==='function'&&writerV1044FormatCommandFilter(plugin,command));
+ }});
  if(typeof EditorView!=='undefined'&&typeof plugin.registerEditorExtension==='function'){
   let timer=null;
   plugin.registerEditorExtension(EditorView.updateListener.of(update=>{

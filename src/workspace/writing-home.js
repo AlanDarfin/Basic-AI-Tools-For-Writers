@@ -1,7 +1,17 @@
 'use strict';
 /* Lightweight local-first writing dashboard, inspired by Harbor Tab + Genkan. */
 const WRITER_V8_HOME_VIEW='writer-writing-home';
-const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+function writerV8HomeActiveSession(settings,today=new Date().toDateString()){
+ const data=settings?.projectsData;
+ if(!data||typeof data!=='object'||Array.isArray(data))return null;
+ for(const [projectPath,prefs] of Object.entries(data)){
+  const session=prefs?.session;
+  if(session?.active&&session.day===today&&!session.pausedAt)return {projectPath,prefs,session,status:'active'};
+  if(session?.active&&session.day===today&&session.pausedAt)return {projectPath,prefs,session,status:'paused'};
+ }
+ return null;
+}
 const WRITER_V8_HOME_ORIGINAL_QUOTES=[
  ['Cada parágrafo é uma porta para uma história que ainda não existe.',''],
  ['Uma boa ideia cresce quando ganha espaço na página.',''],
@@ -51,6 +61,7 @@ const WRITER_V8_HOME_CATALOG={
  random:['shuffle','Nota surpresa','Surprise note','Descubra uma nota aleatória do cofre','Discover a random vault note'],
  tags:['tags','Tags frequentes','Popular tags','Tags mais usadas nas notas','Most-used note tags'],
  goal:['target','Meta de palavras','Word target','Progresso de uma nota recente','Progress for a recent note'],
+ sessions:['timer','Sessão de escrita','Writing session','Sessão ativa do projeto e meta diária','Active project session and daily goal'],
  gallery:['images','Galeria do cofre','Vault gallery','Foto aleatória dos arquivos locais','A random image from your local vault'],
  quotes:['quote','Citação do dia','Random quote','Citação diferente ao abrir a homepage','A fresh quote every time you open home'],
  today:['calendar-check','Editadas hoje','Edited today','Notas modificadas durante o dia','Notes modified today'],
@@ -328,6 +339,7 @@ class WriterV8HomeView extends ItemView{
    random:p=>this.renderRandom(p,markdownFiles()),
    tags:p=>this.renderTags(p,markdownFiles()),
    goal:p=>this.renderGoal(p),
+   sessions:p=>this.renderSessions(p),
    gallery:p=>this.renderGallery(p),
    quotes:p=>this.renderQuotes(p),
    today:p=>this.renderToday(p,markdownFiles()),
@@ -1388,6 +1400,39 @@ class WriterV8HomeView extends ItemView{
    track.setAttribute('aria-valuenow',String(Math.min(words,cfg.homeWordGoal)));
    foot.setText(file.path);
   }).catch(()=>{if(current())foot.setText(writerUi('Não foi possível ler a nota.','Could not read note.'));});
+ }
+ renderSessions(parent){
+  const box=this.card(parent,'sessions','Sessão de escrita','Writing session');
+  const found=writerV8HomeActiveSession(this.plugin.settings);
+  const viewType=typeof PROJECT_VIEW!=='undefined'?PROJECT_VIEW:'basic-ai-projects';
+  const actions=box.createDiv({cls:'writer-v903-widget-actions'});
+  const open=actions.createEl('button',{text:writerUi('Abrir projeto','Open project'),attr:{type:'button'}});
+  open.addEventListener('click',()=>void this.plugin.openProjects('project'));
+  if(!found){
+   box.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('Nenhuma sessão ativa hoje.','No active session today.')});
+   return;
+  }
+  const {projectPath,prefs,session,status}=found;
+  const name=String(projectPath.split('/').pop()||'').replace(/\.md$/i,'');
+  box.createEl('p',{cls:'writer-v8-home-session-project',text:name,attr:{title:projectPath}});
+  const badge=box.createEl('span',{cls:'writer-v8-home-session-status',text:status==='paused'?writerUi('Pausada','Paused'):writerUi('Ativa','Active')});
+  badge.dataset.status=status;
+  const elapsed=typeof lfSessionElapsed==='function'?lfSessionElapsed(session):0;
+  const minutes=Math.floor(elapsed/60000);
+  box.createEl('p',{cls:'writer-v8-home-session-time',text:writerUi('Tempo: ','Time: ')+minutes+' '+writerUi('min','min')});
+  const goal=Math.max(0,Number(prefs.dailyGoal)||0);
+  box.createEl('p',{text:writerUi('Palavras: ','Words: ')+Math.max(0,Number(session.words)||0)+(goal?' / '+goal:'')});
+  const view=()=>this.plugin.app.workspace?.getLeavesOfType?.(viewType)?.[0]?.view;
+  const project=()=>view()?.indexes?.().find(item=>item.file.path===projectPath);
+  const run=method=>{
+   const target=project();
+   if(!target)return void new Notice(writerUi('Abra o projeto para controlar a sessão.','Open the project to control the session.'));
+   void Promise.resolve(target[method](target)).catch(error=>new Notice(String(error.message||error)));
+  };
+  const control=actions.createEl('button',{text:status==='paused'?writerUi('Retomar','Resume'):writerUi('Pausar','Pause'),attr:{type:'button'}});
+  control.addEventListener('click',()=>run(status==='paused'?'resumeWritingSession':'pauseWritingSession'));
+  const stop=actions.createEl('button',{text:writerUi('Encerrar','End'),attr:{type:'button'}});
+  stop.addEventListener('click',()=>run('stopWritingSession'));
  }
 
 }

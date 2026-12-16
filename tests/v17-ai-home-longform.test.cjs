@@ -37,6 +37,27 @@ test('command pickers move with Tab and Shift+Tab like Longform suggest modals',
  assert.match(source,/includes\(key\)/);
 });
 
+test('homepage finds the active writing session without touching other plugin data',()=>{
+ const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=source.indexOf('function writerV8HomeActiveSession');
+ const end=source.indexOf('function writerV8HomeQuoteChoices',start);
+ const ctx=vm.createContext({console,Date,String,Number,Object,Array,Math});
+ const api=vm.runInContext(source.slice(start,end)+'\n({writerV8HomeActiveSession})',ctx);
+ const today='Wed Dec 16 2026';
+ const settings={projectsData:{
+  'Book/Index.md':{drafts:{},goal:1200,session:{active:false,day:today}},
+  'Other/Index.md':{drafts:{},goal:400,session:{active:true,day:today,words:120}}
+ }};
+ const found=api.writerV8HomeActiveSession(settings,today);
+ assert.equal(found.projectPath,'Other/Index.md');
+ assert.equal(found.status,'active');
+ assert.equal(found.session.words,120);
+ settings.projectsData['Other/Index.md'].session.pausedAt=1;
+ assert.equal(api.writerV8HomeActiveSession(settings,today).status,'paused');
+ assert.equal(api.writerV8HomeActiveSession({projectsData:{}},today),null);
+ assert.match(source,/sessions:p=>this\.renderSessions\(p\)/);
+});
+
 test('AI activity log is bounded and stores no prompt content',()=>{
  const source=fs.readFileSync('src/writing/core-workflows.js','utf8');
  const start=source.indexOf('function writerV13AILogPush');

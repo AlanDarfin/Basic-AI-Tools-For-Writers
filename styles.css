@@ -12062,6 +12062,12 @@ body .writer-v8-home .writer-v8-home-grid.writer-v925-grid{
 body .writer-v8-home .writer-v925-grid[data-widget-alignment="free"]>[data-section]{
  outline:1px dashed var(--basic-ui-border,var(--background-modifier-border));
 }
+.writer-v8-home .writer-v8-home-session-status[data-status="active"]{
+ color:var(--basic-ui-accent,var(--interactive-accent));
+}
+.writer-v8-home .writer-v8-home-session-status[data-status="paused"]{
+ color:var(--basic-ui-muted,var(--text-muted));
+}
 
 /* Writing tools respond to their pane, including a narrow desktop sidebar. */
 .dictionary-view-content.writer-tool-root{

@@ -39609,6 +39609,13 @@ function writerV13ProviderFor(settings,mode){
  return settings.provider;
 }
 
+function writerV13AILogPush(log,entry){
+ if(!Array.isArray(log))return [];
+ const safe={at:String(entry?.at||new Date().toISOString()),mode:String(entry?.mode||'definition').slice(0,40),
+  provider:String(entry?.provider||'').slice(0,60),status:String(entry?.status||'').slice(0,20),
+  chars:Math.max(0,Math.trunc(Number(entry?.chars)||0))};
+ log.push(safe);while(log.length>50)log.shift();return log;
+}
 function writerV13CaptureAISettings(settings){
  return {...settings,aiKeys:{...settings.aiKeys},aiModels:{...settings.aiModels},translationKeys:{...settings.translationKeys},prompts:{...settings.prompts}};
 }
@@ -45487,7 +45494,18 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       ['save-note-snapshot',msg('Salvar versão da nota atual','Save note snapshot'),async()=>{const file=this.app.workspace.getActiveFile();if(!(file instanceof TFile))return new Notice(msg('Abra uma nota Markdown.','Open a Markdown note.'));await this.writerSnapshots.create(file,'Manual');new Notice(msg('Versão salva.','Snapshot saved.'));}],
       ['open-note-snapshots',msg('Abrir histórico de versões','Open snapshot history'),async()=>{const file=this.app.workspace.getActiveFile();if(file)await this.writerSnapshots.showHistory(file);}],
       ['open-variants-tools',msg('Abrir variantes na barra lateral','Open variants in sidebar'),()=>this.openWritingTools('variants')],
-      ['open-snapshots-tools',msg('Abrir versões na barra lateral','Open snapshots in sidebar'),()=>this.openWritingTools('snapshots')]
+      ['open-snapshots-tools',msg('Abrir versões na barra lateral','Open snapshots in sidebar'),()=>this.openWritingTools('snapshots')],
+      ['show-ai-activity',msg('Mostrar atividade de IA','Show AI activity'),()=>{
+       const modal=new Modal(this.app);
+       modal.setTitle(msg('Atividade de IA','AI activity'));
+       modal.onOpen=()=>{
+        const root=modal.contentEl;root.empty();
+        const log=(this._aiActivity||[]).slice(-30).reverse();
+        if(!log.length){root.createEl('p',{text:msg('Nenhuma solicitação registrada nesta sessão.','No requests recorded in this session.')});return;}
+        for(const item of log)root.createEl('p',{text:item.at+' · '+item.mode+' · '+item.provider+' · '+item.status+' · '+item.chars+' '+msg('caracteres','chars')});
+       };
+       modal.open();
+      }]
     ];
     for(const [id,name,callback] of v3Commands)this.addCommand({id,name:'Basic AI: '+name,callback:async()=>{try{await callback();}catch(e){new Notice(e.message||String(e),7000);}}});
     this.addSettingTab(new DictionarySettings(this.app,this));
@@ -45703,6 +45721,10 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   }
   async lookupAI(term,mode='definition',context='',overrideProvider,settings=this.settings,preserveMarkers=false){
     const id=overrideProvider||writerV13ProviderFor(settings,mode);
+    const activity=this._aiActivity||(this._aiActivity=[]);
+    const logAI=status=>writerV13AILogPush(activity,{at:new Date().toISOString(),mode,provider:id,status,chars:String(term||'').length});
+    logAI('start');
+    try{
     const {key,model,endpoint,problem}=writerV13Connection(settings,id,mode);
     if(problem)throw Error(problem);
     const lang=LANGS[settings.onlineLanguage]||'English';
@@ -45752,7 +45774,9 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const content=id==='gemini'?data?.candidates?.[0]?.content?.parts?.filter(p=>p?.thought!==true).map(p=>p.text||'').join('\n'):
      id==='claude'?data?.content?.map(p=>p.text||'').join('\n'):data?.choices?.[0]?.message?.content;
     if(typeof content!=='string'||!content.trim())throw Error(t('noResult'));
+    logAI('ok');
     return {word:term,definitions:[translation||mode==='writing'||mode==='review'?content:content.slice(0,6000)],source:id};
+    }catch(error){logAI('error');throw error;}
   }
   async upsertEntry(result){
     const entry=writerV13DictionaryEntry(result);

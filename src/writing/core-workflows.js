@@ -17,6 +17,13 @@ function writerV13ProviderFor(settings,mode){
  return settings.provider;
 }
 
+function writerV13AILogPush(log,entry){
+ if(!Array.isArray(log))return [];
+ const safe={at:String(entry?.at||new Date().toISOString()),mode:String(entry?.mode||'definition').slice(0,40),
+  provider:String(entry?.provider||'').slice(0,60),status:String(entry?.status||'').slice(0,20),
+  chars:Math.max(0,Math.trunc(Number(entry?.chars)||0))};
+ log.push(safe);while(log.length>50)log.shift();return log;
+}
 function writerV13CaptureAISettings(settings){
  return {...settings,aiKeys:{...settings.aiKeys},aiModels:{...settings.aiModels},translationKeys:{...settings.translationKeys},prompts:{...settings.prompts}};
 }

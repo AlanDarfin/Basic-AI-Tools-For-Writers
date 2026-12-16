@@ -1,3 +1,15 @@
+## 17.3.0 — IA, navegação e homepage
+
+- Histórico local de atividade da IA limitado a 50 entradas; exibe hora, função, provedor, estado e quantidade de caracteres, sem armazenar prompts, respostas ou chaves.
+- Selecionadores do Basic agora aceitam Tab/Shift+Tab, além das setas e Home/End.
+- Comandos para atualizar os widgets de todas as homepages abertas e fixar/desafixar a aba da homepage.
+- Novo widget opcional de sessão de escrita, com projeto ativo, tempo, palavras e meta diária; pausar, retomar e encerrar continuam ações explícitas.
+- Refinamentos visuais da homepage com foco acessível e respeito à preferência por movimento reduzido.
+- Integração opcional com Companion 1.8.0, desligada por padrão; Basic resolve comandos no momento do uso e não lê chaves, endpoints, presets ou estado do plugin.
+- Preservadas as configurações existentes, IDs de comandos, notas Markdown e compatibilidade com a conclusão nativa.
+
+[Notas completas em português e inglês](docs/releases/17.3.0.md)
+
 ## 17.2.0 — Ferramentas narrativas e Longform
 
 - Inserções rápidas para fichas de cena, voz de personagem, marcos narrativos, notas de revisão e diálogos fictícios.

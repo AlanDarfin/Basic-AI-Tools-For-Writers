@@ -11976,6 +11976,93 @@ body.is-mobile :is(.writer-v10-bookshelf,.writer-v108-books-widget) .writer-v108
  padding-inline-end:56px;
 }
 
+/* Final home polish: token-owned surfaces and states only. This module loads
+ * last in the manifest and supersedes older title/icon padding overrides. */
+body .writer-v8-home .writer-v8-home-hero .writer-v8-home-heading h2{
+ font-variant:normal;
+ font-variant-ligatures:normal;
+ color:var(--writer-v8-home-title-color,var(--basic-ui-accent,var(--interactive-accent)));
+}
+body .writer-v8-home .writer-v8-home-heading .writer-v8-home-title-icon{
+ color:var(--writer-v8-home-icon-color,var(--basic-ui-accent,var(--interactive-accent)));
+ background:var(--basic-ui-surface,var(--background-secondary));
+}
+.writer-v8-home .writer-v8-home-search-region>.writer-v901-home-search-card{
+ background:var(--basic-ui-bg,var(--background-primary));
+}
+.writer-v8-home .writer-v8-home-search-region>.writer-v901-home-search-card:focus-within{
+ border-color:var(--basic-ui-accent,var(--interactive-accent));
+}
+body .writer-v8-home .writer-v925-grid>[data-section]{
+ padding:var(--basic-ui-space-3,12px);
+ border:1px solid var(--basic-ui-border,var(--background-modifier-border));
+ border-radius:var(--basic-ui-radius,var(--radius-m));
+ background:var(--basic-ui-surface,var(--background-secondary));
+}
+.writer-v8-home .writer-v903-widget:focus-within,
+.writer-v8-home .writer-v903-calendar-widget:focus-within{
+ border-color:var(--basic-ui-accent,var(--interactive-accent));
+}
+@media (hover:hover){
+ .writer-v8-home .writer-v903-widget:hover,
+ .writer-v8-home .writer-v903-calendar-widget:hover{
+  border-color:color-mix(in srgb,var(--basic-ui-accent,var(--interactive-accent)) 35%,var(--basic-ui-border,var(--background-modifier-border)));
+ }
+}
+.writer-v8-home .writer-v8-home-quick-actions>.writer-v8-home-action{
+ color:var(--basic-ui-text,var(--text-normal));
+ border-color:var(--basic-ui-border,var(--background-modifier-border));
+}
+@media (hover:hover){
+ .writer-v8-home .writer-v8-home-quick-actions>.writer-v8-home-action:hover{
+  border-color:var(--basic-ui-accent,var(--interactive-accent));
+  background:color-mix(in srgb,var(--basic-ui-accent,var(--interactive-accent)) 8%,var(--basic-ui-surface,var(--background-secondary)));
+ }
+}
+.writer-v8-home .writer-v8-home-quick-actions>.writer-v8-home-action:active{
+ background:var(--basic-ui-hover,var(--background-modifier-hover));
+}
+.writer-v8-home .writer-v903-widget-heading h3{
+ color:var(--basic-ui-text,var(--text-normal));
+ font-weight:var(--font-semibold);
+}
+.writer-v8-home .writer-v903-widget-icon{
+ color:var(--basic-ui-accent,var(--interactive-accent));
+}
+.writer-v8-home .writer-v905-note-row,
+.writer-v8-home .writer-v901-home-result{
+ border-radius:var(--basic-ui-radius-small,var(--radius-s));
+}
+.writer-v8-home .writer-v905-note-row.is-selected,
+.writer-v8-home .writer-v901-home-result.is-selected{
+ box-shadow:inset 2px 0 0 var(--basic-ui-accent,var(--interactive-accent));
+}
+.writer-v8-home .writer-v8-home-stat{
+ border:1px solid var(--basic-ui-border,var(--background-modifier-border));
+ box-shadow:inset 0 2px 0 color-mix(in srgb,var(--basic-ui-accent,var(--interactive-accent)) 45%,transparent);
+}
+.writer-v8-home .writer-v905-quote-text{
+ color:var(--basic-ui-text,var(--text-normal));
+ background:var(--basic-ui-surface,var(--background-secondary));
+}
+.writer-v8-home .writer-v905-gallery-frame{
+ border:1px solid var(--basic-ui-border,var(--background-modifier-border));
+}
+.writer-v8-home .writer-v903-widgets-empty{
+ color:var(--basic-ui-muted,var(--text-muted));
+ min-height:120px;
+ display:grid;
+ place-items:center;
+ align-content:center;
+ gap:8px;
+}
+body .writer-v8-home .writer-v8-home-grid.writer-v925-grid{
+ gap:var(--basic-ui-space-2,8px);
+}
+body .writer-v8-home .writer-v925-grid[data-widget-alignment="free"]>[data-section]{
+ outline:1px dashed var(--basic-ui-border,var(--background-modifier-border));
+}
+
 /* Writing tools respond to their pane, including a narrow desktop sidebar. */
 .dictionary-view-content.writer-tool-root{
  gap:10px;

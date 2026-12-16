@@ -4,6 +4,25 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 
+test('homepage refresh clears cached widgets and is exposed as a command',()=>{
+ const source=fs.readFileSync('src/workspace/writing-home.js','utf8');
+ const start=source.indexOf('function writerV8HomeRefresh');
+ const end=source.indexOf('async function writerV8HomeOpenIn',start);
+ const ctx=vm.createContext({console,WRITER_V8_HOME_VIEW:'writer-home'});
+ const api=vm.runInContext(source.slice(start,end)+'\n({writerV8HomeRefresh})',ctx);
+ let renders=0,headers=0;
+ const view={homeQuote:['old'],homeGalleryImage:{path:'a.png'},render:()=>renders++};
+ const leaf={view,updateHeader:()=>headers++};
+ const refreshed=api.writerV8HomeRefresh({getLeavesOfType:()=>[leaf]});
+ assert.equal(refreshed,1);
+ assert.equal(view.homeQuote,null);
+ assert.equal(view.homeGalleryImage,null);
+ assert.equal(renders,1);
+ assert.equal(headers,1);
+ assert.match(source,/id:'home-refresh'/);
+ assert.match(source,/id:'home-toggle-pin'/);
+});
+
 test('command pickers move with Tab and Shift+Tab like Longform suggest modals',()=>{
  const source=fs.readFileSync('src/workspace/toolbox.js','utf8');
  const start=source.indexOf('function writerV1044PickerStep');

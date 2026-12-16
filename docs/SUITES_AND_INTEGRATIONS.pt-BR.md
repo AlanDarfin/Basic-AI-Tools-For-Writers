@@ -125,11 +125,13 @@ Use **Todas as seções** para abrir o índice por categoria. Na busca, use as s
 | **Modelos de IA** | Catálogo de modelos e escolhas por função. |
 | **Instruções da IA** | Prompts padrão para definições, tradução e escrita. |
 
+**Basic AI: mostrar atividade** lista as últimas 30 solicitações da sessão: hora, função, provedor, estado e quantidade de caracteres. Texto de prompt, respostas e chaves nunca entram nesse registro.
+
 ## Use os recursos no seu trabalho
 
 ### Página inicial e espaços de trabalho
 
-A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia. **Início: abrir em nova aba** sempre cria uma aba da homepage; **Início: substituir aba atual** converte explicitamente a aba principal atual, sem reaproveitar uma homepage já aberta.
+A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia. **Início: abrir em nova aba** sempre cria uma aba da homepage; **Início: substituir aba atual** converte explicitamente a aba principal atual, sem reaproveitar uma homepage já aberta. **Início: atualizar widgets** redesenha todas as homepages abertas sem mudar configurações; **Início: fixar ou desafixar aba** impede que a navegação comum substitua a aba da homepage.
 
 **Continuar escrevendo** retoma a última nota Markdown disponível; **Início: reabrir nota recente** pula a nota atual. Favoritos e recentes acompanham mudanças de pasta.
 
@@ -157,7 +159,7 @@ Recuperação de capítulos, snapshots de versões e backup independente têm pr
 
 ### Digitação, formatação e navegação
 
-Atalhos do editor oferecem navegação, operações de linhas e múltiplos cursores no computador. O diagnóstico pode examinar conflitos conhecidos; o programa não expõe todos os mapas de teclas de terceiros, então uma busca sem conflitos não garante cobertura completa.
+Atalhos do editor oferecem navegação, operações de linhas e múltiplos cursores no computador. Os selecionadores de comando do Basic também navegam com `Tab`/`Shift+Tab`, além de setas e Home/End. O diagnóstico pode examinar conflitos conhecidos; o programa não expõe todos os mapas de teclas de terceiros, então uma busca sem conflitos não garante cobertura completa.
 
 Os controles de digitação incluem aspas pareadas, apóstrofos, travessões, colagem, trechos reutilizáveis e substituições literais/regex. As regras individuais têm ativação e campos de substituição, inclusive multilinha. Regex é opcional; uma edição inválida preserva a regra válida anterior. A tipografia automática ignora contextos reconhecidos de código e estrutura. Experimente regras personalizadas em uma nota curta antes de usá-las amplamente.
 

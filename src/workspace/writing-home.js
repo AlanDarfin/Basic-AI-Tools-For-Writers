@@ -1414,6 +1414,15 @@ function writerV161HomeMoveNotePaths(cfg,from,to){
  }
  return changed;
 }
+function writerV8HomeRefresh(workspace){
+ let refreshed=0;
+ for(const leaf of workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)||[]){
+  if(!leaf?.view)continue;
+  leaf.view.homeQuote=null;leaf.view.homeGalleryImage=null;
+  leaf.view.render?.();leaf.updateHeader?.();refreshed++;
+ }
+ return refreshed;
+}
 async function writerV8HomeOpenIn(workspace,mode){
  const leaf=mode==='replace'?workspace.getLeaf?.(false):workspace.getLeaf?.('tab');
  if(!leaf)return null;
@@ -1444,6 +1453,16 @@ function writerV8RegisterHome(plugin){
  plugin.addCommand({id:'v8-open-writing-home',name:writerUi('Início: abrir painel de escrita','Home: open writing dashboard'),callback:()=>void open()});
  plugin.addCommand({id:'home-open-new-tab',name:writerUi('Início: abrir em nova aba','Home: open in new tab'),callback:()=>void Promise.resolve(writerV8HomeOpenIn(workspace,'tab')).catch(error=>console.warn('[Basic] home tab failed:',error))});
  plugin.addCommand({id:'home-replace-current-tab',name:writerUi('Início: substituir aba atual','Home: replace current tab'),callback:()=>void Promise.resolve(writerV8HomeOpenIn(workspace,'replace')).catch(error=>console.warn('[Basic] home tab failed:',error))});
+ plugin.addCommand({id:'home-refresh',name:writerUi('Início: atualizar widgets','Home: refresh widgets'),callback:()=>{
+  const count=writerV8HomeRefresh(workspace);
+  if(!count)new Notice(writerUi('Nenhuma homepage aberta.','No homepage is open.'));
+ }});
+ plugin.addCommand({id:'home-toggle-pin',name:writerUi('Início: fixar ou desafixar aba','Home: pin or unpin tab'),checkCallback:checking=>{
+  const leaf=workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)?.[0];
+  if(!leaf||typeof leaf.setPinned!=='function')return false;
+  if(!checking){const pinned=!Boolean(leaf.pinned);leaf.setPinned(pinned);new Notice(pinned?writerUi('Homepage fixada.','Homepage pinned.'):writerUi('Homepage desafixada.','Homepage unpinned.'));}
+  return true;
+ }});
  plugin.addCommand({id:'home-reopen-recent-note',name:writerUi('Início: reabrir nota recente','Home: reopen recent note'),checkCallback:checking=>{
   if(!active()||!writerModuleOn(plugin,'writingHome'))return false;
   const file=writerV161HomeRecentNote(plugin,workspace.activeLeaf?.view?.file?.path);

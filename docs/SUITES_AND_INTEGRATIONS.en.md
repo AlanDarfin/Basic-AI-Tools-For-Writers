@@ -125,11 +125,13 @@ Use **All sections** to open the category directory. Navigate search results wit
 | **AI models** | Model catalog and per-feature choices. |
 | **AI instructions** | Default prompts for definitions, translation and writing. |
 
+**Basic AI: show activity** lists the last 30 requests in the current session: time, function, provider, status and character count. Prompt text, responses and keys are never stored in that log.
+
 ## Put the features to work
 
 ### Homepage and workspaces
 
-The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view.
+The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view. **Home: refresh widgets** redraws every open Home view without changing settings; **Home: pin or unpin tab** fixes the existing Home tab so ordinary navigation does not replace it.
 
 **Continue writing** resumes the last available Markdown note; **Home: reopen recent note** skips the current note. Favorites and recent notes follow folder moves.
 
@@ -157,7 +159,7 @@ Chapter recovery, version snapshots and an independent backup have different pur
 
 ### Typing, formatting and navigation
 
-Editor shortcuts provide desktop navigation, line operations and multiple cursors. Diagnostics can inspect known shortcut conflicts; the host cannot expose every third-party editor keymap, so a successful scan is not a complete conflict guarantee.
+Editor shortcuts provide desktop navigation, line operations and multiple cursors. Basic command pickers also move with `Tab`/`Shift+Tab`, in addition to arrows and Home/End. Diagnostics can inspect known shortcut conflicts; the host cannot expose every third-party editor keymap, so a successful scan is not a complete conflict guarantee.
 
 Typing controls cover paired quotes, apostrophes, dialogue dashes, paste, snippets and literal/regex replacements. Individual rules have enable switches and replacement fields, including multiline text. Regex is optional; an invalid edit retains the previous valid rule. Automatic typography skips recognized code and structured contexts. Test custom rules on a short note before using them broadly.
 

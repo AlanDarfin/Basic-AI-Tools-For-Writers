@@ -298,3 +298,21 @@ test('layout migration detaches only the old Connected plugins pane, including d
  assert.deepEqual(detached,['center','deferred-center']);
  assert.equal(h.dispatches.length,0);
 });
+
+test('Companion 1.8.0 is opt-in and only its own commands are surfaced',async()=>{
+ const h=runtime();
+ const item=h.api.writerCompanionCatalog().find(entry=>entry.id==='companion');
+ assert.ok(item,'companion descriptor exists');
+ assert.equal(h.api.writerCompanionConfig(h.plugin).enabledById.companion,false,'off by default');
+ assert.equal(JSON.stringify(item.actions.map(action=>action.command)),JSON.stringify([
+  'companion:toggle','companion:suggest','companion:accept','companion:load-preset'
+ ]));
+ assert.equal(item.version,'1.8.0');
+ h.api.writerCompanionConfig(h.plugin).enabledById.companion=true;
+ h.plugin.settings.inlineAI={auto:true};
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'companion','suggest'),false,'native inline ghost wins');
+ assert.equal(h.dispatches.length,0,'no external command was dispatched');
+ h.plugin.settings.inlineAI={auto:false};
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'companion','toggle'),true);
+ assert.equal(h.dispatches.at(-1),'companion:toggle');
+});

@@ -131,7 +131,7 @@ Use **All sections** to open the category directory. Navigate search results wit
 
 ### Homepage and workspaces
 
-The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view. **Home: refresh widgets** redraws every open Home view without changing settings; **Home: pin or unpin tab** fixes the existing Home tab so ordinary navigation does not replace it.
+The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view. **Home: refresh widgets** redraws every open Home view without changing settings; **Home: pin or unpin tab** fixes the existing Home tab so ordinary navigation does not replace it. The **Writing session** widget shows an active project session with time, words and the daily goal; pause, resume and end remain explicit actions that open the project first.
 
 **Continue writing** resumes the last available Markdown note; **Home: reopen recent note** skips the current note. Favorites and recent notes follow folder moves.
 

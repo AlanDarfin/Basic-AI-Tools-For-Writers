@@ -30,6 +30,12 @@ Use **Focus this folder** from a folder's native explorer context menu. Basic sh
 
 Folder focus is visual. It does not encrypt files, block access, move notes or rewrite the original explorer icons. The folder-focus feature switch remains under **Quick actions**.
 
+## Companion AI completion
+
+Companion 1.8.0 is an optional external AI autocomplete plugin. Basic does not install or enable it. In **Plugin compatibility**, enable **Companion** only if you want its existing commands inside Basic's companion controls: **toggle**, **suggest**, **accept** and **load preset**. Basic resolves the command IDs at use time and never reads or copies the plugin's API keys, endpoints, presets or saved state. Models, credentials and provider behavior remain in Companion's own settings.
+
+Basic's native inline completion is off by default and independent. If native automatic completion is enabled, Basic refuses to dispatch Companion's suggest command so two Tab ghosts and two completion loops cannot compete. Disable native automatic completion before using Companion. The external plugin's own Tab keymap and status text remain under its control.
+
 ## Where options live
 
 | Option | Basic settings |

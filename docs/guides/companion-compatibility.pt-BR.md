@@ -30,6 +30,12 @@ Use **Focar nesta pasta** no menu de contexto nativo de uma pasta do explorador.
 
 O foco é visual. Não criptografa arquivos, não bloqueia acesso, não move notas nem reescreve os ícones originais do explorador. O interruptor de foco de pastas permanece em **Ações rápidas**.
 
+## Conclusão por IA do Companion
+
+O Companion 1.8.0 é um plugin externo opcional de autocompletar com IA. O Basic não instala nem ativa o plugin. Em **Compatibilidade entre plugins**, habilite **Companion** somente se quiser os comandos existentes nos controles do Basic: **ativar**, **sugerir**, **aceitar** e **carregar preset**. O Basic resolve os IDs no momento do uso e nunca lê ou copia chaves, endpoints, presets ou estado salvo do plugin. Modelos, credenciais e comportamento do provedor continuam nas configurações do Companion.
+
+A conclusão nativa do Basic é desligada por padrão e independente. Se a conclusão automática nativa estiver ativa, o Basic recusa enviar o comando de sugestão do Companion para evitar dois fantasmas de Tab e dois loops de conclusão. Desligue a conclusão automática nativa antes de usar o Companion. O atalho Tab e o texto de status do plugin externo permanecem sob controle dele.
+
 ## Onde ficam as opções
 
 | Opção | Configurações do Basic |

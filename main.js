@@ -41013,6 +41013,21 @@ const WRITER_COMPANION_NOTES=[
   ]
  },
  {
+  id:'companion',name:'Companion',repository:'https://github.com/rizerphe',
+  revision:'installed-1.8.0',license:'not-stated',version:'1.8.0',
+  settingsTabId:'companion',mobile:true,viewTypes:[],
+  descriptionPt:'Conclusão de texto com IA no editor. O Basic apenas abre comandos existentes; não lê chaves, presets ou estado do plugin.',
+  descriptionEn:'AI text completion in the editor. Basic only opens existing commands; it never reads keys, presets or plugin state.',
+  notesPt:'Desligado por padrão. Ative somente se quiser usar os comandos do Companion; configure modelos e credenciais nas configurações dele.',
+  notesEn:'Off by default. Enable only to use Companion commands; configure models and credentials in its own settings.',
+  actions:[
+   {id:'toggle',pt:'Ativar ou desativar conclusão',en:'Toggle completion',command:'companion:toggle',effect:'inspect'},
+   {id:'suggest',pt:'Gerar conclusão',en:'Generate completion',command:'companion:suggest',effect:'ai',requiresEditor:true},
+   {id:'accept',pt:'Aceitar conclusão',en:'Accept completion',command:'companion:accept',effect:'write',requiresEditor:true},
+   {id:'presets',pt:'Carregar preset',en:'Load preset',command:'companion:load-preset',effect:'inspect'}
+  ]
+ },
+ {
   id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],
@@ -41864,7 +41879,7 @@ function writerCompanionConfig(plugin){
  const old=plugin.settings.companionCompatibility;
  const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
  if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=true;
+ for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=item.id!=='companion';
  if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
  if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
  if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
@@ -41906,6 +41921,9 @@ function writerCompanionEditorContext(plugin){
 async function writerCompanionRun(plugin,id,actionId,context){
  const item=writerCompanionCatalog().find(item=>item.id===id),action=item?.actions.find(action=>action.id===actionId);
  if(!action||!writerCompanionActionAvailable(plugin,item,action))return false;
+ if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
+  new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
+ }
  if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id){
   new Notice(writerUi('Selecione este provedor de sincronização primeiro.','Select this synchronization provider first.'));return false;
  }

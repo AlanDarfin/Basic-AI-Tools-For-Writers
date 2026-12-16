@@ -35,6 +35,21 @@ const WRITER_COMPANION_NOTES=[
   ]
  },
  {
+  id:'companion',name:'Companion',repository:'https://github.com/rizerphe',
+  revision:'installed-1.8.0',license:'not-stated',version:'1.8.0',
+  settingsTabId:'companion',mobile:true,viewTypes:[],
+  descriptionPt:'Conclusão de texto com IA no editor. O Basic apenas abre comandos existentes; não lê chaves, presets ou estado do plugin.',
+  descriptionEn:'AI text completion in the editor. Basic only opens existing commands; it never reads keys, presets or plugin state.',
+  notesPt:'Desligado por padrão. Ative somente se quiser usar os comandos do Companion; configure modelos e credenciais nas configurações dele.',
+  notesEn:'Off by default. Enable only to use Companion commands; configure models and credentials in its own settings.',
+  actions:[
+   {id:'toggle',pt:'Ativar ou desativar conclusão',en:'Toggle completion',command:'companion:toggle',effect:'inspect'},
+   {id:'suggest',pt:'Gerar conclusão',en:'Generate completion',command:'companion:suggest',effect:'ai',requiresEditor:true},
+   {id:'accept',pt:'Aceitar conclusão',en:'Accept completion',command:'companion:accept',effect:'write',requiresEditor:true},
+   {id:'presets',pt:'Carregar preset',en:'Load preset',command:'companion:load-preset',effect:'inspect'}
+  ]
+ },
+ {
   id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],

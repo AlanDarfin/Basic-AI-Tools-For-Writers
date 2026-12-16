@@ -219,6 +219,13 @@ function writerV10RegisterToolbox(plugin){
  * Basic-owned command selector. This does not re-order Obsidian's native palette;
  * it improves Basic's command binding workflow and preserves custom command IDs.
  */
+function writerV1044PickerStep(key,shift,active,length){
+ if(!length)return active;
+ if(key==='Home')return 0;
+ if(key==='End')return length-1;
+ const forward=key==='ArrowDown'||(key==='Tab'&&!shift);
+ return (active+(forward?1:-1)+length)%length;
+}
 function writerV1044FormatCommandFilter(plugin,command){
  const prefix=(plugin?.manifest?.id||'basic-ai-tool-for-writers')+':';
  const id=String(command?.id||'');
@@ -277,12 +284,11 @@ function writerV1044CommandPicker(plugin,selected,filter){
  input.addEventListener('input',render);
  input.addEventListener('keydown',event=>{
   const key=event.key;
-  if(!['ArrowDown','ArrowUp','Home','End','Enter'].includes(key))return;
+  if(!['ArrowDown','ArrowUp','Home','End','Enter','Tab'].includes(key))return;
   if(event.altKey||event.ctrlKey||event.metaKey||!visible.length)return;
   event.preventDefault();
   if(key==='Enter'){choose(visible[active]);return;}
-  active=key==='Home'?0:key==='End'?visible.length-1:
-   (active+(key==='ArrowDown'?1:-1)+visible.length)%visible.length;
+  active=writerV1044PickerStep(key,event.shiftKey,active,visible.length);
   updateActive(true);
  });
  // Preserve support for commands not yet registered in the application.

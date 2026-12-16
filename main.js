@@ -13030,7 +13030,7 @@ function writerV8HomeTitleClean(value){
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'')
   .slice(0,80);
 }
-const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','calendar','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
+const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','calendar','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
 function writerV8HomeNormalizeFrames(raw,allowed){
  const clean={};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return clean;
@@ -14381,7 +14381,17 @@ function writerV83StudySettings(plugin,panel){
 // v3 module: src/v8/writing-home.js
 /* Lightweight local-first writing dashboard, inspired by Harbor Tab + Genkan. */
 const WRITER_V8_HOME_VIEW='writer-writing-home';
-const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+function writerV8HomeActiveSession(settings,today=new Date().toDateString()){
+ const data=settings?.projectsData;
+ if(!data||typeof data!=='object'||Array.isArray(data))return null;
+ for(const [projectPath,prefs] of Object.entries(data)){
+  const session=prefs?.session;
+  if(session?.active&&session.day===today&&!session.pausedAt)return {projectPath,prefs,session,status:'active'};
+  if(session?.active&&session.day===today&&session.pausedAt)return {projectPath,prefs,session,status:'paused'};
+ }
+ return null;
+}
 const WRITER_V8_HOME_ORIGINAL_QUOTES=[
  ['Cada parágrafo é uma porta para uma história que ainda não existe.',''],
  ['Uma boa ideia cresce quando ganha espaço na página.',''],
@@ -14431,6 +14441,7 @@ const WRITER_V8_HOME_CATALOG={
  random:['shuffle','Nota surpresa','Surprise note','Descubra uma nota aleatória do cofre','Discover a random vault note'],
  tags:['tags','Tags frequentes','Popular tags','Tags mais usadas nas notas','Most-used note tags'],
  goal:['target','Meta de palavras','Word target','Progresso de uma nota recente','Progress for a recent note'],
+ sessions:['timer','Sessão de escrita','Writing session','Sessão ativa do projeto e meta diária','Active project session and daily goal'],
  gallery:['images','Galeria do cofre','Vault gallery','Foto aleatória dos arquivos locais','A random image from your local vault'],
  quotes:['quote','Citação do dia','Random quote','Citação diferente ao abrir a homepage','A fresh quote every time you open home'],
  today:['calendar-check','Editadas hoje','Edited today','Notas modificadas durante o dia','Notes modified today'],
@@ -14708,6 +14719,7 @@ class WriterV8HomeView extends ItemView{
    random:p=>this.renderRandom(p,markdownFiles()),
    tags:p=>this.renderTags(p,markdownFiles()),
    goal:p=>this.renderGoal(p),
+   sessions:p=>this.renderSessions(p),
    gallery:p=>this.renderGallery(p),
    quotes:p=>this.renderQuotes(p),
    today:p=>this.renderToday(p,markdownFiles()),
@@ -15769,6 +15781,39 @@ class WriterV8HomeView extends ItemView{
    foot.setText(file.path);
   }).catch(()=>{if(current())foot.setText(writerUi('Não foi possível ler a nota.','Could not read note.'));});
  }
+ renderSessions(parent){
+  const box=this.card(parent,'sessions','Sessão de escrita','Writing session');
+  const found=writerV8HomeActiveSession(this.plugin.settings);
+  const viewType=typeof PROJECT_VIEW!=='undefined'?PROJECT_VIEW:'basic-ai-projects';
+  const actions=box.createDiv({cls:'writer-v903-widget-actions'});
+  const open=actions.createEl('button',{text:writerUi('Abrir projeto','Open project'),attr:{type:'button'}});
+  open.addEventListener('click',()=>void this.plugin.openProjects('project'));
+  if(!found){
+   box.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('Nenhuma sessão ativa hoje.','No active session today.')});
+   return;
+  }
+  const {projectPath,prefs,session,status}=found;
+  const name=String(projectPath.split('/').pop()||'').replace(/\.md$/i,'');
+  box.createEl('p',{cls:'writer-v8-home-session-project',text:name,attr:{title:projectPath}});
+  const badge=box.createEl('span',{cls:'writer-v8-home-session-status',text:status==='paused'?writerUi('Pausada','Paused'):writerUi('Ativa','Active')});
+  badge.dataset.status=status;
+  const elapsed=typeof lfSessionElapsed==='function'?lfSessionElapsed(session):0;
+  const minutes=Math.floor(elapsed/60000);
+  box.createEl('p',{cls:'writer-v8-home-session-time',text:writerUi('Tempo: ','Time: ')+minutes+' '+writerUi('min','min')});
+  const goal=Math.max(0,Number(prefs.dailyGoal)||0);
+  box.createEl('p',{text:writerUi('Palavras: ','Words: ')+Math.max(0,Number(session.words)||0)+(goal?' / '+goal:'')});
+  const view=()=>this.plugin.app.workspace?.getLeavesOfType?.(viewType)?.[0]?.view;
+  const project=()=>view()?.indexes?.().find(item=>item.file.path===projectPath);
+  const run=method=>{
+   const target=project();
+   if(!target)return void new Notice(writerUi('Abra o projeto para controlar a sessão.','Open the project to control the session.'));
+   void Promise.resolve(target[method](target)).catch(error=>new Notice(String(error.message||error)));
+  };
+  const control=actions.createEl('button',{text:status==='paused'?writerUi('Retomar','Resume'):writerUi('Pausar','Pause'),attr:{type:'button'}});
+  control.addEventListener('click',()=>run(status==='paused'?'resumeWritingSession':'pauseWritingSession'));
+  const stop=actions.createEl('button',{text:writerUi('Encerrar','End'),attr:{type:'button'}});
+  stop.addEventListener('click',()=>run('stopWritingSession'));
+ }
 
 }
 function cfgStar(list,path){return list.includes(path);}
@@ -15793,6 +15838,15 @@ function writerV161HomeMoveNotePaths(cfg,from,to){
   changed=true;
  }
  return changed;
+}
+function writerV8HomeRefresh(workspace){
+ let refreshed=0;
+ for(const leaf of workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)||[]){
+  if(!leaf?.view)continue;
+  leaf.view.homeQuote=null;leaf.view.homeGalleryImage=null;
+  leaf.view.render?.();leaf.updateHeader?.();refreshed++;
+ }
+ return refreshed;
 }
 async function writerV8HomeOpenIn(workspace,mode){
  const leaf=mode==='replace'?workspace.getLeaf?.(false):workspace.getLeaf?.('tab');
@@ -15824,6 +15878,16 @@ function writerV8RegisterHome(plugin){
  plugin.addCommand({id:'v8-open-writing-home',name:writerUi('Início: abrir painel de escrita','Home: open writing dashboard'),callback:()=>void open()});
  plugin.addCommand({id:'home-open-new-tab',name:writerUi('Início: abrir em nova aba','Home: open in new tab'),callback:()=>void Promise.resolve(writerV8HomeOpenIn(workspace,'tab')).catch(error=>console.warn('[Basic] home tab failed:',error))});
  plugin.addCommand({id:'home-replace-current-tab',name:writerUi('Início: substituir aba atual','Home: replace current tab'),callback:()=>void Promise.resolve(writerV8HomeOpenIn(workspace,'replace')).catch(error=>console.warn('[Basic] home tab failed:',error))});
+ plugin.addCommand({id:'home-refresh',name:writerUi('Início: atualizar widgets','Home: refresh widgets'),callback:()=>{
+  const count=writerV8HomeRefresh(workspace);
+  if(!count)new Notice(writerUi('Nenhuma homepage aberta.','No homepage is open.'));
+ }});
+ plugin.addCommand({id:'home-toggle-pin',name:writerUi('Início: fixar ou desafixar aba','Home: pin or unpin tab'),checkCallback:checking=>{
+  const leaf=workspace.getLeavesOfType?.(WRITER_V8_HOME_VIEW)?.[0];
+  if(!leaf||typeof leaf.setPinned!=='function')return false;
+  if(!checking){const pinned=!Boolean(leaf.pinned);leaf.setPinned(pinned);new Notice(pinned?writerUi('Homepage fixada.','Homepage pinned.'):writerUi('Homepage desafixada.','Homepage unpinned.'));}
+  return true;
+ }});
  plugin.addCommand({id:'home-reopen-recent-note',name:writerUi('Início: reabrir nota recente','Home: reopen recent note'),checkCallback:checking=>{
   if(!active()||!writerModuleOn(plugin,'writingHome'))return false;
   const file=writerV161HomeRecentNote(plugin,workspace.activeLeaf?.view?.file?.path);
@@ -25636,6 +25700,13 @@ function writerV10RegisterToolbox(plugin){
  * Basic-owned command selector. This does not re-order Obsidian's native palette;
  * it improves Basic's command binding workflow and preserves custom command IDs.
  */
+function writerV1044PickerStep(key,shift,active,length){
+ if(!length)return active;
+ if(key==='Home')return 0;
+ if(key==='End')return length-1;
+ const forward=key==='ArrowDown'||(key==='Tab'&&!shift);
+ return (active+(forward?1:-1)+length)%length;
+}
 function writerV1044FormatCommandFilter(plugin,command){
  const prefix=(plugin?.manifest?.id||'basic-ai-tool-for-writers')+':';
  const id=String(command?.id||'');
@@ -25694,12 +25765,11 @@ function writerV1044CommandPicker(plugin,selected,filter){
  input.addEventListener('input',render);
  input.addEventListener('keydown',event=>{
   const key=event.key;
-  if(!['ArrowDown','ArrowUp','Home','End','Enter'].includes(key))return;
+  if(!['ArrowDown','ArrowUp','Home','End','Enter','Tab'].includes(key))return;
   if(event.altKey||event.ctrlKey||event.metaKey||!visible.length)return;
   event.preventDefault();
   if(key==='Enter'){choose(visible[active]);return;}
-  active=key==='Home'?0:key==='End'?visible.length-1:
-   (active+(key==='ArrowDown'?1:-1)+visible.length)%visible.length;
+  active=writerV1044PickerStep(key,event.shiftKey,active,visible.length);
   updateActive(true);
  });
  // Preserve support for commands not yet registered in the application.
@@ -39609,6 +39679,13 @@ function writerV13ProviderFor(settings,mode){
  return settings.provider;
 }
 
+function writerV13AILogPush(log,entry){
+ if(!Array.isArray(log))return [];
+ const safe={at:String(entry?.at||new Date().toISOString()),mode:String(entry?.mode||'definition').slice(0,40),
+  provider:String(entry?.provider||'').slice(0,60),status:String(entry?.status||'').slice(0,20),
+  chars:Math.max(0,Math.trunc(Number(entry?.chars)||0))};
+ log.push(safe);while(log.length>50)log.shift();return log;
+}
 function writerV13CaptureAISettings(settings){
  return {...settings,aiKeys:{...settings.aiKeys},aiModels:{...settings.aiModels},translationKeys:{...settings.translationKeys},prompts:{...settings.prompts}};
 }
@@ -40936,6 +41013,21 @@ const WRITER_COMPANION_NOTES=[
   ]
  },
  {
+  id:'companion',name:'Companion',repository:'https://github.com/rizerphe',
+  revision:'installed-1.8.0',license:'not-stated',version:'1.8.0',
+  settingsTabId:'companion',mobile:true,viewTypes:[],
+  descriptionPt:'Conclusão de texto com IA no editor. O Basic apenas abre comandos existentes; não lê chaves, presets ou estado do plugin.',
+  descriptionEn:'AI text completion in the editor. Basic only opens existing commands; it never reads keys, presets or plugin state.',
+  notesPt:'Desligado por padrão. Ative somente se quiser usar os comandos do Companion; configure modelos e credenciais nas configurações dele.',
+  notesEn:'Off by default. Enable only to use Companion commands; configure models and credentials in its own settings.',
+  actions:[
+   {id:'toggle',pt:'Ativar ou desativar conclusão',en:'Toggle completion',command:'companion:toggle',effect:'inspect'},
+   {id:'suggest',pt:'Gerar conclusão',en:'Generate completion',command:'companion:suggest',effect:'ai',requiresEditor:true},
+   {id:'accept',pt:'Aceitar conclusão',en:'Accept completion',command:'companion:accept',effect:'write',requiresEditor:true},
+   {id:'presets',pt:'Carregar preset',en:'Load preset',command:'companion:load-preset',effect:'inspect'}
+  ]
+ },
+ {
   id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],
@@ -41787,7 +41879,7 @@ function writerCompanionConfig(plugin){
  const old=plugin.settings.companionCompatibility;
  const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
  if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=true;
+ for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=item.id!=='companion';
  if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
  if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
  if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
@@ -41829,6 +41921,9 @@ function writerCompanionEditorContext(plugin){
 async function writerCompanionRun(plugin,id,actionId,context){
  const item=writerCompanionCatalog().find(item=>item.id===id),action=item?.actions.find(action=>action.id===actionId);
  if(!action||!writerCompanionActionAvailable(plugin,item,action))return false;
+ if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
+  new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
+ }
  if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id){
   new Notice(writerUi('Selecione este provedor de sincronização primeiro.','Select this synchronization provider first.'));return false;
  }
@@ -45487,7 +45582,18 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       ['save-note-snapshot',msg('Salvar versão da nota atual','Save note snapshot'),async()=>{const file=this.app.workspace.getActiveFile();if(!(file instanceof TFile))return new Notice(msg('Abra uma nota Markdown.','Open a Markdown note.'));await this.writerSnapshots.create(file,'Manual');new Notice(msg('Versão salva.','Snapshot saved.'));}],
       ['open-note-snapshots',msg('Abrir histórico de versões','Open snapshot history'),async()=>{const file=this.app.workspace.getActiveFile();if(file)await this.writerSnapshots.showHistory(file);}],
       ['open-variants-tools',msg('Abrir variantes na barra lateral','Open variants in sidebar'),()=>this.openWritingTools('variants')],
-      ['open-snapshots-tools',msg('Abrir versões na barra lateral','Open snapshots in sidebar'),()=>this.openWritingTools('snapshots')]
+      ['open-snapshots-tools',msg('Abrir versões na barra lateral','Open snapshots in sidebar'),()=>this.openWritingTools('snapshots')],
+      ['show-ai-activity',msg('Mostrar atividade de IA','Show AI activity'),()=>{
+       const modal=new Modal(this.app);
+       modal.setTitle(msg('Atividade de IA','AI activity'));
+       modal.onOpen=()=>{
+        const root=modal.contentEl;root.empty();
+        const log=(this._aiActivity||[]).slice(-30).reverse();
+        if(!log.length){root.createEl('p',{text:msg('Nenhuma solicitação registrada nesta sessão.','No requests recorded in this session.')});return;}
+        for(const item of log)root.createEl('p',{text:item.at+' · '+item.mode+' · '+item.provider+' · '+item.status+' · '+item.chars+' '+msg('caracteres','chars')});
+       };
+       modal.open();
+      }]
     ];
     for(const [id,name,callback] of v3Commands)this.addCommand({id,name:'Basic AI: '+name,callback:async()=>{try{await callback();}catch(e){new Notice(e.message||String(e),7000);}}});
     this.addSettingTab(new DictionarySettings(this.app,this));
@@ -45703,6 +45809,10 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   }
   async lookupAI(term,mode='definition',context='',overrideProvider,settings=this.settings,preserveMarkers=false){
     const id=overrideProvider||writerV13ProviderFor(settings,mode);
+    const activity=this._aiActivity||(this._aiActivity=[]);
+    const logAI=status=>writerV13AILogPush(activity,{at:new Date().toISOString(),mode,provider:id,status,chars:String(term||'').length});
+    logAI('start');
+    try{
     const {key,model,endpoint,problem}=writerV13Connection(settings,id,mode);
     if(problem)throw Error(problem);
     const lang=LANGS[settings.onlineLanguage]||'English';
@@ -45752,7 +45862,9 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const content=id==='gemini'?data?.candidates?.[0]?.content?.parts?.filter(p=>p?.thought!==true).map(p=>p.text||'').join('\n'):
      id==='claude'?data?.content?.map(p=>p.text||'').join('\n'):data?.choices?.[0]?.message?.content;
     if(typeof content!=='string'||!content.trim())throw Error(t('noResult'));
+    logAI('ok');
     return {word:term,definitions:[translation||mode==='writing'||mode==='review'?content:content.slice(0,6000)],source:id};
+    }catch(error){logAI('error');throw error;}
   }
   async upsertEntry(result){
     const entry=writerV13DictionaryEntry(result);

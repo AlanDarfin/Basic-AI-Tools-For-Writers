@@ -58,6 +58,22 @@ test('homepage finds the active writing session without touching other plugin da
  assert.match(source,/sessions:p=>this\.renderSessions\(p\)/);
 });
 
+test('toolbar hides custom buttons whose commands are not registered',()=>{
+ const source=fs.readFileSync('src/editor/context-toolbar.js','utf8');
+ const start=source.indexOf('function writerV1048ToolbarCommandAvailable');
+ const end=source.indexOf('function writerV1048ToolbarProfile',start);
+ const ctx=vm.createContext({console,String,Array});
+ const api=vm.runInContext(source.slice(start,end)+'\n({writerV1048ToolbarCommandAvailable})',ctx);
+ const available=api.writerV1048ToolbarCommandAvailable;
+ const plugin={app:{commands:{commands:{'app:exists':{id:'app:exists'}},listCommands:()=>[{id:'app:listed'}]}}};
+ assert.equal(available(plugin,{type:'format'}),true);
+ assert.equal(available(plugin,{type:'command',command:'app:exists'}),true);
+ assert.equal(available(plugin,{type:'command',command:'app:listed'}),true);
+ assert.equal(available(plugin,{type:'command',command:'app:missing'}),false);
+ assert.equal(available(plugin,{type:'command',command:'bad command'}),false);
+ assert.match(source,/writerV1048ToolbarCommandAvailable\(plugin,item\)/);
+});
+
 test('chat send shortcut keeps Enter default and supports Ctrl/Cmd+Enter',()=>{
  const prefix=fs.readFileSync('scripts/templates/legacy-runtime-prefix.js.in','utf8');
  const start=prefix.indexOf('function writerV13ChatShortcutMatch');

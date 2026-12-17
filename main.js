@@ -16252,6 +16252,15 @@ function writerV9ToolbarMerge(settings){
  cfg.profiles={desktop:normalizeProfile(stored.desktop,false),mobile:normalizeProfile(stored.mobile,true)};
  return cfg;
 }
+function writerV1048ToolbarCommandAvailable(plugin,item){
+ if(!item||item.type==='format')return true;
+ const command=String(item.command||'');
+ if(!/^[\w.:-]{2,180}$/.test(command))return false;
+ const registry=plugin?.app?.commands;
+ if(registry?.commands?.[command])return true;
+ const list=registry?.listCommands?.();
+ return Array.isArray(list)&&list.some(entry=>entry?.id===command);
+}
 function writerV1048ToolbarProfile(plugin,device){
  const cfg=plugin.settings.v9Toolbar||writerV9ToolbarMerge(plugin.settings);
  const key=device|| (writerV8HomeIsMobile(plugin)?'mobile':'desktop');
@@ -16552,7 +16561,7 @@ function writerV1048ToolbarMenu(plugin,group,event){
  const cfg=writerV1048ToolbarProfile(plugin);
  const menu=new Menu(plugin.app),items=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
  for(const id of group.ids){
-  const item=items.get(id);if(!item)continue;
+  const item=items.get(id);if(!item||!writerV1048ToolbarCommandAvailable(plugin,item))continue;
   menu.addItem(entry=>entry.setTitle(writerV1048ToolbarLabel(cfg,item))
    .setIcon(writerV1048ToolbarIcon(cfg,item))
    .onClick(()=>{
@@ -16628,7 +16637,7 @@ function writerV9RegisterToolbar(plugin){
   const groups=writerV1048ToolbarGroups(cfg),shown=new Set();
   for(const id of cfg.actions){
    const item=available.get(id);
-   if(!item)continue;
+   if(!item||!writerV1048ToolbarCommandAvailable(plugin,item))continue;
    const group=groups.get(id);
    if(group){
     if(shown.has(group.id))continue;

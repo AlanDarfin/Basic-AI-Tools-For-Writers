@@ -104,6 +104,8 @@ Use **All sections** to open the category directory. Navigate search results wit
 | **Rewriting & alternatives** | Sentence alternatives and rewrite comparisons. |
 | **Version history** | Local copies, previews and version restoration. |
 
+With text selected, a manual grammar check examines that selection using its exact source offsets; without a selection it keeps the bounded window near the cursor. Automatic checks show one failure notice per note for up to 15 minutes, reset after a successful check, and never suppress cancellation.
+
 ### Reading & study
 
 | Section | What you configure |
@@ -125,7 +127,7 @@ Use **All sections** to open the category directory. Navigate search results wit
 | **AI models** | Model catalog and per-feature choices. |
 | **AI instructions** | Default prompts for definitions, translation and writing. |
 
-**Basic AI: show activity** lists the last 30 requests in the current session: time, function, provider, status and character count. Prompt text, responses and keys are never stored in that log.
+**Basic AI: show activity** lists the last 30 requests in the current session: time, function, provider, status and character count. Prompt text, responses and keys are never stored in that log. Chat can send with Enter (default) or Ctrl/Cmd+Enter; Shift+Enter always inserts a newline. Toolbar buttons whose custom command is no longer registered are hidden instead of producing a dead click.
 
 ## Put the features to work
 

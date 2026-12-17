@@ -104,6 +104,8 @@ Use **Todas as seções** para abrir o índice por categoria. Na busca, use as s
 | **Reescrita e alternativas** | Alternativas de frases e comparação de reescritas. |
 | **Histórico de versões** | Cópias locais, prévias e restauração de versões. |
 
+Com texto selecionado, a revisão gramatical manual verifica apenas a seleção usando offsets exatos do texto; sem seleção, mantém a janela limitada junto ao cursor. Falhas em verificações automáticas mostram um aviso por nota por até 15 minutos, reiniciam após sucesso e nunca suprimem cancelamentos.
+
 ### Leitura e estudo
 
 | Seção | O que configurar |
@@ -125,7 +127,7 @@ Use **Todas as seções** para abrir o índice por categoria. Na busca, use as s
 | **Modelos de IA** | Catálogo de modelos e escolhas por função. |
 | **Instruções da IA** | Prompts padrão para definições, tradução e escrita. |
 
-**Basic AI: mostrar atividade** lista as últimas 30 solicitações da sessão: hora, função, provedor, estado e quantidade de caracteres. Texto de prompt, respostas e chaves nunca entram nesse registro.
+**Basic AI: mostrar atividade** lista as últimas 30 solicitações da sessão: hora, função, provedor, estado e quantidade de caracteres. Texto de prompt, respostas e chaves nunca entram nesse registro. O chat pode enviar com Enter (padrão) ou Ctrl/Cmd+Enter; Shift+Enter sempre insere quebra de linha. Botões da barra cujo comando personalizado não está mais registrado são ocultados, em vez de gerar um clique sem efeito.
 
 ## Use os recursos no seu trabalho
 

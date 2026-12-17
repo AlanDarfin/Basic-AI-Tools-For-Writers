@@ -1,5 +1,9 @@
 'use strict';
 const {Plugin, ItemView, PluginSettingTab, Setting, Notice, MarkdownRenderer, MarkdownView, TFile, TFolder, getLanguage, setIcon, Modal, FuzzySuggestModal, EditorSuggest, Menu, requestUrl, parseYaml, stringifyYaml} = require('obsidian');
+function writerV13ChatShortcutMatch(shortcut,event){
+ if(!event||event.key!=='Enter'||event.isComposing||event.shiftKey)return false;
+ return shortcut==='modenter'?Boolean(event.ctrlKey||event.metaKey):!event.ctrlKey&&!event.metaKey&&!event.altKey;
+}
 const VIEW = 'offline-dictionary-view';
 const PROJECT_VIEW='basic-ai-projects';
 function getLocale(){
@@ -1992,7 +1996,7 @@ function meaningfulGrammarMatch(source,match){
 }
 
 const msg=(pt,en)=>getLocale()==='pt'?pt:en;
-const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true};
+const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter'};
 const normalize = (s, accents=true) => (accents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') : s).toLocaleLowerCase().trim();
 function parseDictionary(text) {
   const entries=[]; let word=null, lines=[],fence=null;
@@ -5142,6 +5146,23 @@ class WriterV4Extras{
 // v3 module: src/v4/auto-grammar.js
 /* Opt-in-while-reviewing LanguageTool checks. Manual review remains available. */
 const WRITER_AUTO_GRAMMAR_DEFAULTS={enabled:true,delayMs:3500,minIntervalMs:9000,maxWindowChars:12000};
+const WRITER_GRAMMAR_ERROR_COOLDOWN=900000;
+function writerV101GrammarErrorNotice(state,path,now=Date.now(),cooldown=WRITER_GRAMMAR_ERROR_COOLDOWN){
+ if(!state||typeof state!=='object')return false;
+ if(state.path===path&&Number(state.until||0)>now)return false;
+ state.path=String(path||'');state.until=now+cooldown;return true;
+}
+function writerV101GrammarErrorReset(state){
+ if(!state||typeof state!=='object')return;
+ state.path='';state.until=0;
+}
+function writerV101GrammarSelectionWindow(grammarText,editor,maxChars=16000){
+ const selected=editor?.getSelection?.();
+ if(typeof selected!=='string'||!selected.trim()||selected.length>maxChars)return null;
+ const from=editor.posToOffset?.(editor.getCursor?.('from'));
+ if(!Number.isInteger(from)||from<0||from+selected.length>String(grammarText||'').length)return null;
+ return {text:String(grammarText).slice(from,from+selected.length),from,to:from+selected.length,partial:false,scoped:true};
+}
 function writerAutoGrammarSettings(settings){
  const old=settings.autoGrammar&&typeof settings.autoGrammar==='object'&&!Array.isArray(settings.autoGrammar)?settings.autoGrammar:{};
  const cfg=settings.autoGrammar=Object.assign(old,{...WRITER_AUTO_GRAMMAR_DEFAULTS,...old});
@@ -5417,7 +5438,7 @@ function writerGrammarPreserveOutside(matches,oldScope,delta){
   .map(m=>({...m,offset:m.offset>=oldScope.to?m.offset+delta:m.offset}));
 }
 class WriterAutoGrammar{
- constructor(plugin){this.plugin=plugin;this.timer=null;this.lastRun=0;this.pendingPath=null;this.destroyed=false;this.revision=0;}
+ constructor(plugin){this.plugin=plugin;this.timer=null;this.lastRun=0;this.pendingPath=null;this.destroyed=false;this.revision=0;this.autoError={path:'',until:0};}
  get config(){return this.plugin.settings.autoGrammar;}
  reviewView(path=''){
   if(!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external')return null;
@@ -5508,8 +5529,10 @@ class WriterAutoGrammar{
      if(stale&&revision===this.revision)this.schedule(file,{delay:1000});
     }else await view.reviewFile(file,{automatic:true});
    }else await view.reviewFile(file,{automatic:true});
+   writerV101GrammarErrorReset(this.autoError);
   }catch(error){
-   if(revision===this.revision&&!this.destroyed&&this.reviewView(path)===view&&error?.code!=='WRITER_GRAMMAR_CANCELLED')
+   if(revision===this.revision&&!this.destroyed&&this.reviewView(path)===view&&error?.code!=='WRITER_GRAMMAR_CANCELLED'&&
+    writerV101GrammarErrorNotice(this.autoError,path))
     view.reviewStatus?.setText?.(writerUi('Não foi possível atualizar a revisão automática.','Could not update automatic review.'));
   }
   if(this.pendingPath&&!this.timer){
@@ -16248,6 +16271,15 @@ function writerV9ToolbarMerge(settings){
  cfg.profiles={desktop:normalizeProfile(stored.desktop,false),mobile:normalizeProfile(stored.mobile,true)};
  return cfg;
 }
+function writerV1048ToolbarCommandAvailable(plugin,item){
+ if(!item||item.type==='format')return true;
+ const command=String(item.command||'');
+ if(!/^[\w.:-]{2,180}$/.test(command))return false;
+ const registry=plugin?.app?.commands;
+ if(registry?.commands?.[command])return true;
+ const list=registry?.listCommands?.();
+ return Array.isArray(list)&&list.some(entry=>entry?.id===command);
+}
 function writerV1048ToolbarProfile(plugin,device){
  const cfg=plugin.settings.v9Toolbar||writerV9ToolbarMerge(plugin.settings);
  const key=device|| (writerV8HomeIsMobile(plugin)?'mobile':'desktop');
@@ -16548,7 +16580,7 @@ function writerV1048ToolbarMenu(plugin,group,event){
  const cfg=writerV1048ToolbarProfile(plugin);
  const menu=new Menu(plugin.app),items=new Map(writerV1048ToolbarItems(cfg).map(item=>[item.id,item]));
  for(const id of group.ids){
-  const item=items.get(id);if(!item)continue;
+  const item=items.get(id);if(!item||!writerV1048ToolbarCommandAvailable(plugin,item))continue;
   menu.addItem(entry=>entry.setTitle(writerV1048ToolbarLabel(cfg,item))
    .setIcon(writerV1048ToolbarIcon(cfg,item))
    .onClick(()=>{
@@ -16624,7 +16656,7 @@ function writerV9RegisterToolbar(plugin){
   const groups=writerV1048ToolbarGroups(cfg),shown=new Set();
   for(const id of cfg.actions){
    const item=available.get(id);
-   if(!item)continue;
+   if(!item||!writerV1048ToolbarCommandAvailable(plugin,item))continue;
    const group=groups.get(id);
    if(group){
     if(shown.has(group.id))continue;
@@ -35374,6 +35406,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "assistant",
+  "titlePt": "Enviar mensagem com",
+  "titleEn": "Send message with",
+  "descriptionPt": "Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.",
+  "descriptionEn": "Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines."
+ },
+ {
+  "id": "assistant",
   "titlePt": "Enviar temperatura à API",
   "titleEn": "Send temperature to API"
  },
@@ -44082,7 +44121,7 @@ class DictionaryView extends ItemView{
   this.chatStop.addEventListener('click',()=>this.stopChat());
   this.setChatBusy(false);
   this.chatInput.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();void this.sendChat();}
+   if(writerV13ChatShortcutMatch(this.plugin.settings.chatSendShortcut,e)){e.preventDefault();void this.sendChat();}
   });
   const reviewHead=review.createDiv({cls:'writer-review-header'});
   reviewHead.createEl('strong',{text:msg('Revisor de escrita','Writing reviewer')});
@@ -44423,7 +44462,9 @@ class DictionaryView extends ItemView{
       const grammarText=prepareGrammarText(source);
       const editor=writerActiveEditor(this.plugin,file);
       const offset=editor?.posToOffset?.(editor.getCursor?.())||0;
-      const window=writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
+      const scoped=!automatic&&typeof writerV101GrammarSelectionWindow==='function'?
+       writerV101GrammarSelectionWindow(grammarText,editor,16000):null;
+      const window=scoped||writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
       const hasProse=Boolean(window.text.trim());
       const rawMatches=hasProse?await this.plugin.checkGrammar(window.text):[];
       if(!current())return;
@@ -44445,7 +44486,7 @@ class DictionaryView extends ItemView{
       this.plugin.showReviewMarks(file,matches);
       const summary=hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
        msg('sugestões encontradas','suggestions found')):msg('Nenhum texto para revisar','No text to review');
-      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):''));
+      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):'')+(window.scoped?msg(' (seleção)',' (selection)'):''));
       if(matches.length||(hasProse&&!window.partial))this.renderGrammarResults(file,source,matches);
       else this.reviewResults.empty();
     }else{
@@ -45223,6 +45264,16 @@ class DictionarySettings extends PluginSettingTab{
         .setDesc(msg('Controla a variação das respostas, de 0 a 2. Alguns modelos não aceitam este parâmetro; nesse caso, desative-o.','Controls response variation from 0 to 2. Some models reject this parameter; disable it if needed.'));
       tempSetting.addSlider(x=>x.setLimits(0,2,0.1).setDynamicTooltip().setValue(Number.isFinite(Number(this.plugin.settings.assistantTemperature))?Number(this.plugin.settings.assistantTemperature):0.7).onChange(async v=>{this.plugin.settings.assistantTemperature=v;await this.plugin.saveSettings();}));
       new Setting(panel).setName(msg('Enviar temperatura à API','Send temperature to API')).addToggle(x=>x.setValue(this.plugin.settings.assistantSendTemperature!==false).onChange(async v=>{this.plugin.settings.assistantSendTemperature=v;await this.plugin.saveSettings();}));
+      new Setting(panel).setName(msg('Enviar mensagem com','Send message with'))
+        .setDesc(msg('Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.','Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines.'))
+        .addDropdown(d=>{
+         d.addOption('enter',msg('Enter','Enter'));
+         d.addOption('modenter',msg('Ctrl/Cmd+Enter','Ctrl/Cmd+Enter'));
+         d.setValue(this.plugin.settings.chatSendShortcut||'enter').onChange(async v=>{
+          if(!['enter','modenter'].includes(v))return;
+          this.plugin.settings.chatSendShortcut=v;await this.plugin.saveSettings();
+         });
+        });
       new Setting(panel).setName(msg('Prompt do assistente','Assistant system prompt'))
         .setDesc(msg('Deixe vazio para usar Escrita em Instruções da IA. {language} usa o idioma de resposta configurado.','Leave blank to use Writing in AI instructions. {language} uses the configured response language.'))
         .addTextArea(x=>{x.inputEl.rows=6;x.inputEl.addClass('dictionary-prompt-editor');x.setPlaceholder(msg('Herdar das instruções de Escrita','Inherit Writing instructions')).setValue(this.plugin.settings.assistantPrompt||'').onChange(async v=>{this.plugin.settings.assistantPrompt=v;await this.plugin.saveSettings();});});

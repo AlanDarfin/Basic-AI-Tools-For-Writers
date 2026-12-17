@@ -1,3 +1,13 @@
+## 17.4.0 — Chat, toolbar e revisão gramatical
+
+- Atalho de envio do chat configurável: Enter ou Ctrl/Cmd+Enter; Shift+Enter continua inserindo uma nova linha.
+- Botões personalizados da toolbar e de grupos são exibidos somente quando o comando ainda está registrado no Obsidian.
+- Revisão gramatical manual respeita a seleção atual e seus offsets exatos; sem seleção, mantém a janela limitada próxima ao cursor.
+- Avisos de falha na revisão automática são limitados a um por nota a cada 15 minutos, reiniciam após uma verificação bem-sucedida e não ocultam cancelamentos.
+- Guias em português e inglês sincronizados. Configurações existentes e IDs de comandos preservados.
+
+[Notas completas em português e inglês](docs/releases/17.4.0.md)
+
 ## 17.3.0 — IA, navegação e homepage
 
 - Histórico local de atividade da IA limitado a 50 entradas; exibe hora, função, provedor, estado e quantidade de caracteres, sem armazenar prompts, respostas ou chaves.

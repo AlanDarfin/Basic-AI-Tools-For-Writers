@@ -79,6 +79,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "assistant",
+  "titlePt": "Enviar mensagem com",
+  "titleEn": "Send message with",
+  "descriptionPt": "Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.",
+  "descriptionEn": "Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines."
+ },
+ {
+  "id": "assistant",
   "titlePt": "Enviar temperatura à API",
   "titleEn": "Send temperature to API"
  },

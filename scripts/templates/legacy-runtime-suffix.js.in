@@ -195,7 +195,7 @@ class DictionaryView extends ItemView{
   this.chatStop.addEventListener('click',()=>this.stopChat());
   this.setChatBusy(false);
   this.chatInput.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();void this.sendChat();}
+   if(writerV13ChatShortcutMatch(this.plugin.settings.chatSendShortcut,e)){e.preventDefault();void this.sendChat();}
   });
   const reviewHead=review.createDiv({cls:'writer-review-header'});
   reviewHead.createEl('strong',{text:msg('Revisor de escrita','Writing reviewer')});
@@ -1336,6 +1336,16 @@ class DictionarySettings extends PluginSettingTab{
         .setDesc(msg('Controla a variação das respostas, de 0 a 2. Alguns modelos não aceitam este parâmetro; nesse caso, desative-o.','Controls response variation from 0 to 2. Some models reject this parameter; disable it if needed.'));
       tempSetting.addSlider(x=>x.setLimits(0,2,0.1).setDynamicTooltip().setValue(Number.isFinite(Number(this.plugin.settings.assistantTemperature))?Number(this.plugin.settings.assistantTemperature):0.7).onChange(async v=>{this.plugin.settings.assistantTemperature=v;await this.plugin.saveSettings();}));
       new Setting(panel).setName(msg('Enviar temperatura à API','Send temperature to API')).addToggle(x=>x.setValue(this.plugin.settings.assistantSendTemperature!==false).onChange(async v=>{this.plugin.settings.assistantSendTemperature=v;await this.plugin.saveSettings();}));
+      new Setting(panel).setName(msg('Enviar mensagem com','Send message with'))
+        .setDesc(msg('Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.','Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines.'))
+        .addDropdown(d=>{
+         d.addOption('enter',msg('Enter','Enter'));
+         d.addOption('modenter',msg('Ctrl/Cmd+Enter','Ctrl/Cmd+Enter'));
+         d.setValue(this.plugin.settings.chatSendShortcut||'enter').onChange(async v=>{
+          if(!['enter','modenter'].includes(v))return;
+          this.plugin.settings.chatSendShortcut=v;await this.plugin.saveSettings();
+         });
+        });
       new Setting(panel).setName(msg('Prompt do assistente','Assistant system prompt'))
         .setDesc(msg('Deixe vazio para usar Escrita em Instruções da IA. {language} usa o idioma de resposta configurado.','Leave blank to use Writing in AI instructions. {language} uses the configured response language.'))
         .addTextArea(x=>{x.inputEl.rows=6;x.inputEl.addClass('dictionary-prompt-editor');x.setPlaceholder(msg('Herdar das instruções de Escrita','Inherit Writing instructions')).setValue(this.plugin.settings.assistantPrompt||'').onChange(async v=>{this.plugin.settings.assistantPrompt=v;await this.plugin.saveSettings();});});

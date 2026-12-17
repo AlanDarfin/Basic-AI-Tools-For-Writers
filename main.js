@@ -1,5 +1,9 @@
 'use strict';
 const {Plugin, ItemView, PluginSettingTab, Setting, Notice, MarkdownRenderer, MarkdownView, TFile, TFolder, getLanguage, setIcon, Modal, FuzzySuggestModal, EditorSuggest, Menu, requestUrl, parseYaml, stringifyYaml} = require('obsidian');
+function writerV13ChatShortcutMatch(shortcut,event){
+ if(!event||event.key!=='Enter'||event.isComposing||event.shiftKey)return false;
+ return shortcut==='modenter'?Boolean(event.ctrlKey||event.metaKey):!event.ctrlKey&&!event.metaKey&&!event.altKey;
+}
 const VIEW = 'offline-dictionary-view';
 const PROJECT_VIEW='basic-ai-projects';
 function getLocale(){
@@ -1992,7 +1996,7 @@ function meaningfulGrammarMatch(source,match){
 }
 
 const msg=(pt,en)=>getLocale()==='pt'?pt:en;
-const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true};
+const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter'};
 const normalize = (s, accents=true) => (accents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') : s).toLocaleLowerCase().trim();
 function parseDictionary(text) {
   const entries=[]; let word=null, lines=[],fence=null;
@@ -35374,6 +35378,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "assistant",
+  "titlePt": "Enviar mensagem com",
+  "titleEn": "Send message with",
+  "descriptionPt": "Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.",
+  "descriptionEn": "Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines."
+ },
+ {
+  "id": "assistant",
   "titlePt": "Enviar temperatura à API",
   "titleEn": "Send temperature to API"
  },
@@ -44082,7 +44093,7 @@ class DictionaryView extends ItemView{
   this.chatStop.addEventListener('click',()=>this.stopChat());
   this.setChatBusy(false);
   this.chatInput.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();void this.sendChat();}
+   if(writerV13ChatShortcutMatch(this.plugin.settings.chatSendShortcut,e)){e.preventDefault();void this.sendChat();}
   });
   const reviewHead=review.createDiv({cls:'writer-review-header'});
   reviewHead.createEl('strong',{text:msg('Revisor de escrita','Writing reviewer')});
@@ -45223,6 +45234,16 @@ class DictionarySettings extends PluginSettingTab{
         .setDesc(msg('Controla a variação das respostas, de 0 a 2. Alguns modelos não aceitam este parâmetro; nesse caso, desative-o.','Controls response variation from 0 to 2. Some models reject this parameter; disable it if needed.'));
       tempSetting.addSlider(x=>x.setLimits(0,2,0.1).setDynamicTooltip().setValue(Number.isFinite(Number(this.plugin.settings.assistantTemperature))?Number(this.plugin.settings.assistantTemperature):0.7).onChange(async v=>{this.plugin.settings.assistantTemperature=v;await this.plugin.saveSettings();}));
       new Setting(panel).setName(msg('Enviar temperatura à API','Send temperature to API')).addToggle(x=>x.setValue(this.plugin.settings.assistantSendTemperature!==false).onChange(async v=>{this.plugin.settings.assistantSendTemperature=v;await this.plugin.saveSettings();}));
+      new Setting(panel).setName(msg('Enviar mensagem com','Send message with'))
+        .setDesc(msg('Enter envia sem Shift; Ctrl/Cmd+Enter evita quebras acidentais.','Enter sends without Shift; Ctrl/Cmd+Enter avoids accidental newlines.'))
+        .addDropdown(d=>{
+         d.addOption('enter',msg('Enter','Enter'));
+         d.addOption('modenter',msg('Ctrl/Cmd+Enter','Ctrl/Cmd+Enter'));
+         d.setValue(this.plugin.settings.chatSendShortcut||'enter').onChange(async v=>{
+          if(!['enter','modenter'].includes(v))return;
+          this.plugin.settings.chatSendShortcut=v;await this.plugin.saveSettings();
+         });
+        });
       new Setting(panel).setName(msg('Prompt do assistente','Assistant system prompt'))
         .setDesc(msg('Deixe vazio para usar Escrita em Instruções da IA. {language} usa o idioma de resposta configurado.','Leave blank to use Writing in AI instructions. {language} uses the configured response language.'))
         .addTextArea(x=>{x.inputEl.rows=6;x.inputEl.addClass('dictionary-prompt-editor');x.setPlaceholder(msg('Herdar das instruções de Escrita','Inherit Writing instructions')).setValue(this.plugin.settings.assistantPrompt||'').onChange(async v=>{this.plugin.settings.assistantPrompt=v;await this.plugin.saveSettings();});});

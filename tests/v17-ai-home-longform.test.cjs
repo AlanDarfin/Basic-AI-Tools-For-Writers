@@ -58,6 +58,23 @@ test('homepage finds the active writing session without touching other plugin da
  assert.match(source,/sessions:p=>this\.renderSessions\(p\)/);
 });
 
+test('chat send shortcut keeps Enter default and supports Ctrl/Cmd+Enter',()=>{
+ const prefix=fs.readFileSync('scripts/templates/legacy-runtime-prefix.js.in','utf8');
+ const start=prefix.indexOf('function writerV13ChatShortcutMatch');
+ const end=prefix.indexOf("const VIEW =",start);
+ const ctx=vm.createContext({console,Boolean});
+ const api=vm.runInContext(prefix.slice(start,end)+'\n({writerV13ChatShortcutMatch})',ctx);
+ const match=api.writerV13ChatShortcutMatch;
+ assert.equal(match('enter',{key:'Enter'}),true);
+ assert.equal(match('enter',{key:'Enter',shiftKey:true}),false);
+ assert.equal(match('enter',{key:'Enter',ctrlKey:true}),false);
+ assert.equal(match('modenter',{key:'Enter',ctrlKey:true}),true);
+ assert.equal(match('modenter',{key:'Enter'}),false);
+ const suffix=fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8');
+ assert.match(suffix,/writerV13ChatShortcutMatch\(this\.plugin\.settings\.chatSendShortcut,e\)/);
+ assert.match(suffix,/addOption\('modenter'/);
+});
+
 test('AI activity log is bounded and stores no prompt content',()=>{
  const source=fs.readFileSync('src/writing/core-workflows.js','utf8');
  const start=source.indexOf('function writerV13AILogPush');

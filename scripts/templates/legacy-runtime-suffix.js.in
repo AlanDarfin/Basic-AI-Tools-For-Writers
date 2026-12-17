@@ -536,7 +536,9 @@ class DictionaryView extends ItemView{
       const grammarText=prepareGrammarText(source);
       const editor=writerActiveEditor(this.plugin,file);
       const offset=editor?.posToOffset?.(editor.getCursor?.())||0;
-      const window=writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
+      const scoped=!automatic&&typeof writerV101GrammarSelectionWindow==='function'?
+       writerV101GrammarSelectionWindow(grammarText,editor,16000):null;
+      const window=scoped||writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
       const hasProse=Boolean(window.text.trim());
       const rawMatches=hasProse?await this.plugin.checkGrammar(window.text):[];
       if(!current())return;
@@ -558,7 +560,7 @@ class DictionaryView extends ItemView{
       this.plugin.showReviewMarks(file,matches);
       const summary=hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
        msg('sugestões encontradas','suggestions found')):msg('Nenhum texto para revisar','No text to review');
-      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):''));
+      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):'')+(window.scoped?msg(' (seleção)',' (selection)'):''));
       if(matches.length||(hasProse&&!window.partial))this.renderGrammarResults(file,source,matches);
       else this.reviewResults.empty();
     }else{

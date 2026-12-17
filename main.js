@@ -5146,6 +5146,23 @@ class WriterV4Extras{
 // v3 module: src/v4/auto-grammar.js
 /* Opt-in-while-reviewing LanguageTool checks. Manual review remains available. */
 const WRITER_AUTO_GRAMMAR_DEFAULTS={enabled:true,delayMs:3500,minIntervalMs:9000,maxWindowChars:12000};
+const WRITER_GRAMMAR_ERROR_COOLDOWN=900000;
+function writerV101GrammarErrorNotice(state,path,now=Date.now(),cooldown=WRITER_GRAMMAR_ERROR_COOLDOWN){
+ if(!state||typeof state!=='object')return false;
+ if(state.path===path&&Number(state.until||0)>now)return false;
+ state.path=String(path||'');state.until=now+cooldown;return true;
+}
+function writerV101GrammarErrorReset(state){
+ if(!state||typeof state!=='object')return;
+ state.path='';state.until=0;
+}
+function writerV101GrammarSelectionWindow(grammarText,editor,maxChars=16000){
+ const selected=editor?.getSelection?.();
+ if(typeof selected!=='string'||!selected.trim()||selected.length>maxChars)return null;
+ const from=editor.posToOffset?.(editor.getCursor?.('from'));
+ if(!Number.isInteger(from)||from<0||from+selected.length>String(grammarText||'').length)return null;
+ return {text:String(grammarText).slice(from,from+selected.length),from,to:from+selected.length,partial:false,scoped:true};
+}
 function writerAutoGrammarSettings(settings){
  const old=settings.autoGrammar&&typeof settings.autoGrammar==='object'&&!Array.isArray(settings.autoGrammar)?settings.autoGrammar:{};
  const cfg=settings.autoGrammar=Object.assign(old,{...WRITER_AUTO_GRAMMAR_DEFAULTS,...old});
@@ -5421,7 +5438,7 @@ function writerGrammarPreserveOutside(matches,oldScope,delta){
   .map(m=>({...m,offset:m.offset>=oldScope.to?m.offset+delta:m.offset}));
 }
 class WriterAutoGrammar{
- constructor(plugin){this.plugin=plugin;this.timer=null;this.lastRun=0;this.pendingPath=null;this.destroyed=false;this.revision=0;}
+ constructor(plugin){this.plugin=plugin;this.timer=null;this.lastRun=0;this.pendingPath=null;this.destroyed=false;this.revision=0;this.autoError={path:'',until:0};}
  get config(){return this.plugin.settings.autoGrammar;}
  reviewView(path=''){
   if(!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external')return null;
@@ -5512,8 +5529,10 @@ class WriterAutoGrammar{
      if(stale&&revision===this.revision)this.schedule(file,{delay:1000});
     }else await view.reviewFile(file,{automatic:true});
    }else await view.reviewFile(file,{automatic:true});
+   writerV101GrammarErrorReset(this.autoError);
   }catch(error){
-   if(revision===this.revision&&!this.destroyed&&this.reviewView(path)===view&&error?.code!=='WRITER_GRAMMAR_CANCELLED')
+   if(revision===this.revision&&!this.destroyed&&this.reviewView(path)===view&&error?.code!=='WRITER_GRAMMAR_CANCELLED'&&
+    writerV101GrammarErrorNotice(this.autoError,path))
     view.reviewStatus?.setText?.(writerUi('Não foi possível atualizar a revisão automática.','Could not update automatic review.'));
   }
   if(this.pendingPath&&!this.timer){
@@ -44443,7 +44462,9 @@ class DictionaryView extends ItemView{
       const grammarText=prepareGrammarText(source);
       const editor=writerActiveEditor(this.plugin,file);
       const offset=editor?.posToOffset?.(editor.getCursor?.())||0;
-      const window=writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
+      const scoped=!automatic&&typeof writerV101GrammarSelectionWindow==='function'?
+       writerV101GrammarSelectionWindow(grammarText,editor,16000):null;
+      const window=scoped||writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
       const hasProse=Boolean(window.text.trim());
       const rawMatches=hasProse?await this.plugin.checkGrammar(window.text):[];
       if(!current())return;
@@ -44465,7 +44486,7 @@ class DictionaryView extends ItemView{
       this.plugin.showReviewMarks(file,matches);
       const summary=hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
        msg('sugestões encontradas','suggestions found')):msg('Nenhum texto para revisar','No text to review');
-      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):''));
+      this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):'')+(window.scoped?msg(' (seleção)',' (selection)'):''));
       if(matches.length||(hasProse&&!window.partial))this.renderGrammarResults(file,source,matches);
       else this.reviewResults.empty();
     }else{

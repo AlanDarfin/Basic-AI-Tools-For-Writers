@@ -19,7 +19,9 @@ function format(action,selection=''){
 }
 
 test('editorial block actions are discoverable in the formatting catalog',()=>{
- for(const id of ['scene-break','epigraph','letter','verse'])assert.match(source,new RegExp("['"]"+id+"['"]"));
+ for(const id of ['scene-break','epigraph','letter','verse']){
+  assert.ok(source.includes("'"+id+"'")||source.includes('"'+id+'"'),id+' must be registered');
+ }
 });
 
 test('scene break inserts a clean Markdown divider',()=>{

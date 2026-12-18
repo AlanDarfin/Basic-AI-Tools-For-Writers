@@ -1,4 +1,4 @@
-name: Publish Basic release
+name: Publish Basic 12.0.5
 on:
   push:
     branches: [main]
@@ -17,30 +17,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-      - name: Read release version
+      - name: Verify release version
         id: version
         shell: bash
         run: |
           set -euo pipefail
           current="$(node -p "require('./manifest.json').version")"
-          echo "version=$current" >> "$GITHUB_OUTPUT"
-          echo "notes=docs/releases/$current.md" >> "$GITHUB_OUTPUT"
+          if [[ "$current" == "12.0.5" ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping v12.0.5 release: current manifest version is $current"
+          fi
       - name: Set up Node
+        if: steps.version.outputs.eligible == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
       - name: Install pinned dependencies
+        if: steps.version.outputs.eligible == 'true'
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Rebuild distributable assets
+        if: steps.version.outputs.eligible == 'true'
         run: npm run build
       - name: Complete regression and consistency validation
+        if: steps.version.outputs.eligible == 'true'
         run: npm run check
       - name: Verify metadata and bundle assets
+        if: steps.version.outputs.eligible == 'true'
         shell: bash
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-          NOTES: ${{ steps.version.outputs.notes }}
         run: |
           set -euo pipefail
           node <<'NODE'
@@ -49,29 +55,27 @@ jobs:
           const lock=require('./package-lock.json');
           const manifest=require('./manifest.json');
           const versions=require('./versions.json');
-          const v=process.env.VERSION;
-          if(pkg.version!==v||lock.version!==v||lock.packages[''].version!==v||manifest.version!==v||versions[v]!==manifest.minAppVersion)
+          if(pkg.version!=='12.0.5'||lock.version!==pkg.version||lock.packages[''].version!==pkg.version||manifest.version!==pkg.version||versions[pkg.version]!==manifest.minAppVersion)
             throw Error('Release version mismatch');
-          for(const f of ['main.js','manifest.json','styles.css',process.env.NOTES])
-            if(!fs.existsSync(f)||!fs.statSync(f).size)throw Error('Missing/empty '+f);
+          for(const f of ['main.js','manifest.json','styles.css','docs/RELEASE_V12_0_5.md'])
+            if(!fs.statSync(f).size)throw Error('Missing/empty '+f);
           NODE
-          zip -j "basic-$VERSION.zip" main.js manifest.json styles.css
-          unzip -t "basic-$VERSION.zip"
+          zip -j basic-12.0.5.zip main.js manifest.json styles.css
+          unzip -t basic-12.0.5.zip
       - name: Publish GitHub release
+        if: steps.version.outputs.eligible == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          NOTES: ${{ steps.version.outputs.notes }}
         run: |
           set -euo pipefail
-          if gh release view "$VERSION" >/dev/null 2>&1; then
-            echo "Basic $VERSION release already exists; no duplicate created."
+          if gh release view 12.0.5 >/dev/null 2>&1; then
+            echo "Basic 12.0.5 release already exists; no duplicate created."
             exit 0
           fi
-          gh release create "$VERSION" \
-            main.js manifest.json styles.css "basic-$VERSION.zip" \
-            --title "Basic $VERSION" \
-            --notes-file "$NOTES" \
+          gh release create 12.0.5 \
+            main.js manifest.json styles.css basic-12.0.5.zip \
+            --title "Basic 12.0.5 · Native Surfing and Resizable Widgets" \
+            --notes-file docs/RELEASE_V12_0_5.md \
             --target "$GITHUB_SHA" \
             --latest

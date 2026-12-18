@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 17.5.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 17.6.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -11,6 +11,10 @@ O Basic reúne escrita de capítulos, planejamento de histórias, edição, uma 
 A busca de tarefas exclui checkboxes dentro de propriedades, comentários e blocos de código e mostra quanto do cofre foi examinado. Leituras de voz pendentes são canceladas ao parar, desligar a leitura ou mudar a nota ou o provedor. O título e a logo da página inicial ganham destaque, preservando o layout de painéis estreitos.
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
+
+**17.6.0:** Quatro formatos editoriais reutilizáveis em Markdown: quebra de cena, epígrafe com autoria, modelo de carta e versos/poesia. [Notas da versão](releases/17.6.0.md).
+
+**17.5.0:** Controles avançados do LanguageTool, preferências gramaticais por nota, seleção de integração, sugestões responsivas e diagnósticos. [Notas da versão](releases/17.5.0.md).
 
 **17.3.0:** Histórico de atividade da IA, navegação aprimorada por teclado, homepage atualizável e fixável, widget de sessão de escrita e integração opcional com Companion. [Notas da versão](releases/17.3.0.md).
 

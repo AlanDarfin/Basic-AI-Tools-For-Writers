@@ -16261,7 +16261,11 @@ const WRITER_V9_FORMAT_ACTIONS=[
  ['justify','align-justify','Justificar','Justify'],
  ['dropcap','type','Capitular','Drop cap'],
  ['text-color','palette','Cor do texto','Text color'],
- ['background-color','paint-bucket','Cor de destaque','Background color']
+ ['background-color','paint-bucket','Cor de destaque','Background color'],
+ ['scene-break','separator-horizontal','Quebra de cena','Scene break'],
+ ['epigraph','quote','Epígrafe','Epigraph'],
+ ['letter','mail','Carta','Letter'],
+ ['verse','align-left','Versos / poesia','Verse / poetry']
 ];
 const WRITER_V9_FORMAT_IDS=WRITER_V9_FORMAT_ACTIONS.map(x=>x[0]);
 const WRITER_V9_EXTENDED_ACTIONS={
@@ -16476,6 +16480,19 @@ function writerV9Format(editor,action,options={}){
  case 'dropcap':{
   if(typeof writerV102ToggleDropcap!=='function')return false;
   writerV102ToggleDropcap(editor);break;
+ }
+ case 'scene-break':editor.replaceSelection('\n\n* * *\n\n');break;
+ case 'epigraph':{
+  const body=selected||writerUi('Texto da epígrafe','Epigraph text');
+  editor.replaceSelection('> '+body.replace(/\n/g,'\n> ')+'\n> — '+writerUi('Autoria','Attribution')+'\n');break;
+ }
+ case 'letter':{
+  const body=selected||writerUi('Corpo da carta','Letter body');
+  editor.replaceSelection('**'+writerUi('Remetente','From')+':** [ ]\n\n**'+writerUi('Destinatário','To')+':** [ ]\n\n**'+writerUi('Data','Date')+':** [ ]\n\n'+body+'\n');break;
+ }
+ case 'verse':{
+  const body=selected||writerUi('Primeiro verso','First verse');
+  editor.replaceSelection(body.split('\n').map(line=>line.replace(/[ \t]+$/,'')+'  ').join('\n')+'\n');break;
  }
  default:return false;
  }

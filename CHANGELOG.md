@@ -1,3 +1,13 @@
+## 17.5.0 — LanguageTool avançado e refinamento da revisão
+
+- Controles avançados do LanguageTool, incluindo modo rigoroso, filtros de regras/categorias, idiomas e variantes regionais.
+- Preferências por nota via Frontmatter, incluindo `lt-ignore` e exclusões de caminhos.
+- Seleção explícita entre integrações LanguageTool instaladas e melhor compatibilidade com configurações nativas.
+- Sugestões e popovers responsivos, diagnósticos e refinamentos visuais.
+- Preservadas as configurações existentes e os dicionários locais.
+
+[Notas completas em português e inglês](docs/releases/17.5.0.md)
+
 ## 17.4.0 — Chat, toolbar e revisão gramatical
 
 - Atalho de envio do chat configurável: Enter ou Ctrl/Cmd+Enter; Shift+Enter continua inserindo uma nova linha.

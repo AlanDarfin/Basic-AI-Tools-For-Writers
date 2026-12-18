@@ -1,3 +1,12 @@
+## 17.6.0 — Blocos editoriais reutilizáveis
+
+- Novos formatos Markdown na barra de edição e no menu de contexto: quebra de cena, epígrafe com autoria, modelo de carta e versos/poesia.
+- Preservação de seleções multilinha e das quebras de linha em epígrafes e poemas.
+- Conteúdo portátil, sem HTML personalizado ou dependências externas.
+- Configurações, dicionários locais, backups e IDs de comandos existentes preservados.
+
+[Notas completas em português e inglês](docs/releases/17.6.0.md)
+
 ## 17.5.0 — LanguageTool avançado e refinamento da revisão
 
 - Controles avançados do LanguageTool, incluindo modo rigoroso, filtros de regras/categorias, idiomas e variantes regionais.

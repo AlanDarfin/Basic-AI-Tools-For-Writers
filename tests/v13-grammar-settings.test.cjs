@@ -36,7 +36,7 @@ function runtime(initial={},language='en'){
   addButton(register){return this.control('button',register);}
  }
  const source=fs.readFileSync('src/writing/auto-grammar.js','utf8')+'\n'+fs.readFileSync('src/settings/grammar-settings.js','utf8');
- const api=vm.runInNewContext(source+'\n({writerAutoGrammarSettings,writerGrammarEndpoint,writerGrammarRequest,writerGrammarCancel,WriterAutoGrammar,writerV137GrammarSettings,writerV137GrammarWords,writerV137GrammarRules})',{
+ const api=vm.runInNewContext(source+'\n({writerAutoGrammarSettings,writerGrammarEndpoint,writerGrammarRequest,writerGrammarCancel,writerGrammarList,writerGrammarLanguages,writerGrammarFileOptions,writerGrammarEffectiveSettings,writerGrammarPathExcluded,WriterAutoGrammar,writerV137GrammarSettings,writerV137GrammarWords,writerV137GrammarRules})',{
   Setting,URL,URLSearchParams,VIEW:'offline-dictionary-view',Date,console,
   writerUi:(pt,en)=>language==='pt'?pt:en,
   writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
@@ -186,6 +186,40 @@ test('grammar requests send configured language and optional account fields with
  assert.equal(body.has('reviewCustomWords'),false);assert.equal(h.saves.length,0);
 });
 
+test('LanguageTool frontmatter overrides are isolated per note and can skip ignored notes',async()=>{
+ const h=runtime({reviewLanguage:'pt-BR',reviewPickyMode:false,reviewIgnoreRules:'BASE_RULE',reviewCustomWords:['BaseWord']});
+ const file={path:'Drafts/Chapter.md',extension:'md'};
+ const frontmatter={'lt-language':'en-GB','lt-picky':true,'lt-autoCheck':false,'lt-disabledRules':['NOTE_RULE','NOTE_RULE'],
+  'lt-disabledCategories':'STYLE, STYLE','lt-dictionary':['NoteWord','BaseWord']};
+ h.plugin.app.metadataCache={getFileCache:target=>target===file?{frontmatter}:null};
+ const effective=h.api.writerGrammarEffectiveSettings(h.plugin,file);
+ assert.equal(effective.reviewLanguage,'en-GB');assert.equal(effective.reviewPickyMode,true);
+ assert.equal(effective.reviewAutoCheckOverride,false);assert.equal(effective.reviewIgnoreRules,'BASE_RULE, NOTE_RULE');
+ assert.equal(effective.reviewDisabledCategories,'STYLE');assert.deepEqual(Array.from(effective.reviewCustomWords),['BaseWord','NoteWord']);
+ assert.equal(h.settings.reviewLanguage,'pt-BR');assert.equal(h.settings.reviewPickyMode,false);
+ h.send(async()=>response([]));await h.api.writerGrammarRequest(h.plugin,'Text.',{file});
+ const body=new URLSearchParams(h.requests[0].body);assert.equal(body.get('language'),'en-GB');
+ assert.equal(body.get('level'),'picky');assert.equal(body.get('disabledRules'),'BASE_RULE,NOTE_RULE');
+ frontmatter['lt-ignore']=true;assert.equal(h.api.writerGrammarEffectiveSettings(h.plugin,file).reviewIgnored,true);
+ const count=h.requests.length;await h.api.writerGrammarRequest(h.plugin,'Text.',{file});assert.equal(h.requests.length,count);
+});
+
+test('LanguageTool request supports rule categories, auto-language options and path exclusions',async()=>{
+ const h=runtime({reviewLanguage:'auto',reviewPickyMode:true,reviewMotherTongue:'pt-BR',reviewEnabledRules:'ENABLED_ONE',
+  reviewEnabledCategories:'GRAMMAR',reviewDisabledCategories:'STYLE',reviewPreferredLanguages:'pt, en-US, invalid',
+  reviewLanguageVariety:{en:'en-GB',pt:'pt-PT'},reviewOtherLanguages:'force'});
+ h.send(async()=>({status:200,json:{matches:[{offset:0,length:4,message:'test'}],language:{code:'en-US'}}}));
+ const matches=await h.api.writerGrammarRequest(h.plugin,'Text.');assert.equal(matches.length,1);
+ const body=new URLSearchParams(h.requests[0].body);
+ assert.equal(body.get('level'),'picky');assert.equal(body.get('motherTongue'),'pt-BR');
+ assert.equal(body.get('enabledRules'),'ENABLED_ONE');assert.equal(body.get('enabledCategories'),'GRAMMAR');
+ assert.equal(body.get('disabledCategories'),'STYLE');assert.equal(body.get('preferredVariants'),'en-GB,pt-PT');
+ assert.equal(body.get('preferredLanguages'),'pt,en');assert.equal(body.get('forcePreferredLanguages'),'true');
+ assert.equal(h.api.writerGrammarPathExcluded('Drafts/Secret.md','^Drafts/\\nSecret'),false);
+ assert.equal(h.api.writerGrammarPathExcluded('Drafts/Secret.md','^Drafts/Secret\\.md$'),true);
+ assert.equal(h.api.writerGrammarPathExcluded('Drafts/Secret.md','['),false);
+});
+
 test('disabled review, external mode, invalid endpoints and oversized passages never send requests',async()=>{
  for(const settings of [{visibleModules:{review:false}},{reviewEngine:'external'},
   {reviewEndpoint:'http://example.org/check'},{reviewEndpoint:'https://user:secret@example.org/check'}]){
@@ -246,6 +280,20 @@ test('a cancelled connection test reports cancellation and enables retry',async(
  assert.equal(button.disabled,false);
 });
 
+test('advanced LanguageTool settings render bilingually and persist without sending requests',async()=>{
+ for(const language of ['en','pt']){
+  const h=runtime({},language);h.render();
+  const names=language==='en'?['Picky mode','Mother tongue','Enable specific rules','Disable categories','Preferred languages',
+   'Check when opening a note','Notify about long checks','Paths excluded from automatic checking']:
+   ['Modo rigoroso (picky)','Língua materna','Ativar regras específicas','Desativar categorias','Idiomas preferidos',
+    'Verificar ao abrir a nota','Avisar sobre verificações longas','Caminhos excluídos da verificação automática'];
+  for(const name of names)assert.ok(h.rows.some(row=>row.name===name),name);
+  const picky=h.control(names[0],'toggle');await picky.change(true);assert.equal(h.settings.reviewPickyMode,true);
+  const paths=h.control(names[7],'textarea');await paths.change('Private/.*');assert.equal(h.settings.reviewExcludedPaths,'Private/.*');
+  assert.equal(h.requests.length,0);
+ }
+});
+
 test('manual mode and reviewer controls keep valid choices through repeated normalization',async()=>{
  const h=runtime({autoGrammar:{enabled:true,delayMs:3500,minIntervalMs:9000,maxWindowChars:12000}});
  let cancellations=0;h.plugin.autoGrammar.cancelPending=()=>{cancellations++;};h.render();
@@ -291,6 +339,24 @@ function reviewer(h,path='Novel.md'){
  h.plugin.app.vault={getAbstractFileByPath:()=>file};
  return {file,view,manager:new h.api.WriterAutoGrammar(h.plugin)};
 }
+
+test('opening the same note can force a check without another edit',()=>{
+ const h=runtime({autoGrammar:{enabled:true,delayMs:3500,minIntervalMs:9000,maxWindowChars:12000},reviewCheckOnOpen:true});
+ let opened;h.plugin.app.workspace.on=(name,callback)=>{if(name==='file-open')opened=callback;return {};};
+ h.plugin.registerEvent=()=>{};h.plugin.register=()=>{};
+ const {file,manager}=reviewer(h,'Novel.md');manager.register();opened(file);
+ assert.equal(manager.pendingPath,file.path);assert.equal(h.timers.size,1);manager.stop();
+});
+
+test('automatic checking respects note overrides and excluded paths',()=>{
+ const h=runtime({autoGrammar:{enabled:true,delayMs:3500,minIntervalMs:9000,maxWindowChars:12000},reviewExcludedPaths:'^Archive/'});
+ const excluded=reviewer(h,'Archive/Old.md');assert.equal(excluded.manager.schedule(excluded.file),false);
+ const current=reviewer(h,'Novel.md');h.plugin.app.metadataCache={getFileCache:()=>({frontmatter:{'lt-autoCheck':false}})};
+ assert.equal(current.manager.schedule(current.file),false);assert.equal(h.timers.size,0);
+ h.plugin.app.metadataCache={getFileCache:()=>({frontmatter:{'lt-autoCheck':true}})};
+ assert.equal(current.manager.schedule(current.file),true);assert.equal(h.timers.size,1);
+ current.manager.stop();
+});
 
 test('automatic review does not start after the module is disabled during a note read',async()=>{
  const h=runtime(),pending=deferred();h.read(()=>pending.promise);

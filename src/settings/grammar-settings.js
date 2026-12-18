@@ -130,6 +130,61 @@ function writerV137GrammarSettings(plugin,panel){
   .addDropdown(d=>d.addOption('grammar',writerUi('Gramática','Grammar')).addOption('style',writerUi('Estilo com IA','Style with AI'))
    .addOption('beta',writerUi('Leitura beta com IA','Beta reading with AI')).setValue(settings.reviewMode||'grammar')
    .onChange(async value=>{settings.reviewMode=value;await save();}));
+ const advanced=section('Opções avançadas do LanguageTool','Advanced LanguageTool options');
+ advanced.createEl('p',{cls:'setting-item-description',text:writerUi(
+  'Parâmetros do corretor integrado. Nas propriedades da nota, lt-language, lt-picky, lt-autoCheck, lt-dictionary, lt-disabledRules e lt-disabledCategories podem substituir estas preferências; a tag lt-ignore dispensa a verificação.',
+  'Built-in checker options. Note properties lt-language, lt-picky, lt-autoCheck, lt-dictionary, lt-disabledRules and lt-disabledCategories can override these preferences; the lt-ignore tag skips checking.')});
+ new Setting(advanced).setName(writerUi('Modo rigoroso (picky)','Picky mode'))
+  .setDesc(writerUi('Inclui sugestões adicionais de estilo e gramática.','Includes additional style and grammar suggestions.'))
+  .addToggle(t=>remember(t).setValue(settings.reviewPickyMode===true).onChange(async value=>{settings.reviewPickyMode=value;await changed();}));
+ new Setting(advanced).setName(writerUi('Língua materna','Mother tongue'))
+  .setDesc(writerUi('Ajuda a escolher variantes quando o idioma é detectado automaticamente.','Helps choose variants when language is detected automatically.'))
+  .addText(t=>remember(t).setValue(settings.reviewMotherTongue||'').onChange(async value=>{
+   settings.reviewMotherTongue=value.trim().replace(/[^A-Za-z-]/g,'').slice(0,20);await changed();}));
+ const advancedText=(name,description,key,rows,normalize)=>new Setting(advanced).setName(writerUi(name[0],name[1]))
+  .setDesc(writerUi(description[0],description[1])).addTextArea(t=>{
+   remember(t);t.inputEl.rows=rows;
+   t.setValue(typeof settings[key]==='string'?settings[key]:Array.isArray(settings[key])?settings[key].join(', '):'')
+    .onChange(async value=>{settings[key]=normalize?normalize(value):value;await changed();});
+  });
+ advancedText(['Ativar regras específicas','Enable specific rules'],
+  ['IDs separados por vírgula, espaço ou linha.','Rule IDs separated by commas, spaces or lines.'],
+  'reviewEnabledRules',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ advancedText(['Desativar categorias','Disable categories'],
+  ['IDs separados por vírgula, espaço ou linha.','Category IDs separated by commas, spaces or lines.'],
+  'reviewDisabledCategories',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ advancedText(['Ativar categorias específicas','Enable specific categories'],
+  ['IDs separados por vírgula, espaço ou linha.','Category IDs separated by commas, spaces or lines.'],
+  'reviewEnabledCategories',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ new Setting(advanced).setName(writerUi('Idiomas preferidos','Preferred languages'))
+  .setDesc(writerUi('Códigos separados por vírgula, por exemplo pt, en. Usados com detecção automática.','Comma-separated language codes, such as pt, en. Used with automatic detection.'))
+  .addText(t=>remember(t).setValue(settings.reviewPreferredLanguages||'').onChange(async value=>{
+   settings.reviewPreferredLanguages=value.slice(0,300);await changed();}));
+ for(const [code,label] of [['en','English'],['de','Deutsch'],['pt','Português'],['ca','Català'],['es','Español']]){
+  const varieties=[['','Padrão'],['en-US','en-US'],['en-GB','en-GB'],['en-CA','en-CA'],['en-AU','en-AU'],['en-NZ','en-NZ'],
+   ['de-DE','de-DE'],['de-AT','de-AT'],['de-CH','de-CH'],['pt-BR','pt-BR'],['pt-PT','pt-PT'],['pt-AO','pt-AO'],['pt-MZ','pt-MZ'],
+   ['ca-ES','ca-ES'],['ca-ES-valencia','ca-ES-valencia'],['es','es'],['es-ES','es-ES'],['es-AR','es-AR']];
+  new Setting(advanced).setName(writerUi('Variedade: ','Variety: ')+label).addDropdown(d=>{
+   remember(d);const values=varieties.filter(([value])=>!value||value.startsWith(code+'-')||(code==='es'&&value==='es'));
+   const current=String(settings.reviewLanguageVariety?.[code]||'');
+   for(const [value,name] of values)d.addOption(value,value?name:writerUi('Padrão','Default'));
+   d.setValue(current).onChange(async value=>{settings.reviewLanguageVariety={...(settings.reviewLanguageVariety||{}),[code]:value};await changed();});
+  });
+ }
+ new Setting(advanced).setName(writerUi('Texto em outros idiomas','Text in other languages'))
+  .addDropdown(d=>remember(d).addOption('check',writerUi('Verificar no próprio idioma','Check in its own language'))
+   .addOption('ignore',writerUi('Ignorar','Leave it unchecked')).addOption('force',writerUi('Forçar idioma preferido','Force a preferred language'))
+   .setValue(settings.reviewOtherLanguages||'check').onChange(async value=>{settings.reviewOtherLanguages=value;await changed();}));
+ for(const [key,pt,en,descPt,descEn] of [
+  ['reviewCheckOnOpen','Verificar ao abrir a nota','Check when opening a note',
+   'Com o painel Revisão aberto em Gramática, verifica a nota mesmo sem edições.','With Review open in Grammar mode, checks a note even without edits.'],
+  ['reviewLongCheckNotification','Avisar sobre verificações longas','Notify about long checks',
+   'Mostra um aviso durante verificações manuais de trechos grandes.','Shows a notice during manual checks of large passages.']
+ ])new Setting(advanced).setName(writerUi(pt,en)).setDesc(writerUi(descPt,descEn))
+  .addToggle(t=>remember(t).setValue(settings[key]!==false).onChange(async value=>{settings[key]=value;await save();}));
+ advancedText(['Caminhos excluídos da verificação automática','Paths excluded from automatic checking'],
+  ['Um regex por linha; notas correspondentes não serão enviadas ao corretor automático.','One regex per line; matching notes are not sent to automatic checking.'],
+  'reviewExcludedPaths',4);
  if(typeof writerLanguageToolSettings==='function')writerLanguageToolSettings(plugin,root);
  const editor=section('Sugestões no editor','Editor suggestions');
  for(const [key,pt,en,descPt,descEn] of [

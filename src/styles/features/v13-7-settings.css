@@ -9,11 +9,38 @@
 .writer-v13-settings .writer-v137-settings-favorite{
  display:inline-flex;align-items:center;justify-content:center;
  flex:0 0 36px;width:36px;height:36px;padding:8px;
- border:1px solid var(--background-modifier-border);box-shadow:none;
+ border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);box-shadow:none;
  color:var(--text-muted);background:var(--background-primary);
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.writer-v13-settings .writer-v137-settings-favorite:hover{
+ background:var(--background-modifier-hover);color:var(--text-normal);
 }
 .writer-v13-settings .writer-v137-settings-favorite.is-active{
- color:var(--text-accent);background:var(--background-secondary);
+ color:var(--text-accent);border-color:color-mix(in srgb,var(--interactive-accent) 45%,var(--background-modifier-border));
+ background:color-mix(in srgb,var(--interactive-accent) 12%,var(--background-secondary));
+}
+.writer-v13-settings .dictionary-settings-tabs.writer-sidebar-tabs{
+ gap:2px;padding:0;border-bottom:1px solid var(--background-modifier-border);
+}
+.writer-v13-settings .dictionary-settings-tabs.writer-sidebar-tabs>button{
+ flex:0 0 auto;padding:7px 11px;border-radius:var(--radius-s) var(--radius-s) 0 0;
+}
+.writer-v13-settings .dictionary-settings-subtabs.writer-sidebar-tabs{
+ gap:5px;padding:5px 0 7px;margin-block:0 8px;
+}
+.writer-v13-settings .dictionary-settings-subtabs.writer-sidebar-tabs>button{
+ flex:0 0 auto;min-height:30px;padding:4px 11px;
+ border:1px solid var(--background-modifier-border);border-radius:999px;
+ background:var(--background-secondary);color:var(--text-muted);
+}
+.writer-v13-settings .dictionary-settings-subtabs.writer-sidebar-tabs>button:hover{
+ background:var(--background-modifier-hover);color:var(--text-normal);
+}
+.writer-v13-settings .dictionary-settings-subtabs.writer-sidebar-tabs>button.is-active{
+ border-color:var(--interactive-accent);
+ background:color-mix(in srgb,var(--interactive-accent) 14%,var(--background-primary));
+ color:var(--text-accent);font-weight:var(--font-semibold);
 }
 .writer-v13-settings .writer-v137-settings-favorite svg{width:18px;height:18px}
 .writer-v13-settings .writer-v137-settings-description{
@@ -44,11 +71,18 @@
 }
 .writer-v13-settings .writer-v137-settings-recent[open]>.writer-v137-settings-shortcut-group{margin-top:6px}
 .writer-v13-settings .writer-v137-settings-shortcut-group>button{
- height:auto;min-height:30px;padding:5px 8px;font-size:var(--font-ui-smaller);
+ height:auto;min-height:28px;padding:4px 10px;font-size:var(--font-ui-smaller);
  white-space:normal;line-height:1.35;box-shadow:none;
+ border:1px solid var(--background-modifier-border);border-radius:999px;
+ background:var(--background-secondary);
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.writer-v13-settings .writer-v137-settings-shortcut-group>button:hover{
+ background:var(--background-modifier-hover);
 }
 .writer-v13-settings .writer-v137-settings-shortcut-group>button.is-active{
- color:var(--text-accent);background:var(--background-secondary);
+ color:var(--text-accent);border-color:var(--interactive-accent);
+ background:color-mix(in srgb,var(--interactive-accent) 12%,var(--background-primary));
 }
 .writer-v13-settings .writer-v137-settings-shortcuts button:focus-visible,
 .writer-v137-quick-start-modal :is(button,input,select):focus-visible{

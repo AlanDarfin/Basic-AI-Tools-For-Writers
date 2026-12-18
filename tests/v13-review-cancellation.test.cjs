@@ -14,7 +14,7 @@ function harness(){
   TFile,writerModuleOn:(plugin,key)=>plugin.settings.visibleModules?.[key]!==false,
   writerCurrentText:async()=>text,prepareGrammarText:value=>value,writerActiveEditor:()=>null,
   writerAutoGrammarWindow:value=>({text:value,from:0,partial:false}),writerGrammarMatchIsSafe:()=>true,
-  writerReviewIsAcceptedWord:()=>false,meaningfulGrammarMatch:()=>true,msg:(_pt,en)=>en
+  writerReviewIsAcceptedWord:()=>false,writerGrammarEffectiveSettings:plugin=>plugin.settings,meaningfulGrammarMatch:()=>true,msg:(_pt,en)=>en
  });
  const plugin={settings:{visibleModules:{review:true},reviewAutoOpenNote:false},
   checkGrammar:()=>{const job=deferred();requests.push(job);return job.promise;},

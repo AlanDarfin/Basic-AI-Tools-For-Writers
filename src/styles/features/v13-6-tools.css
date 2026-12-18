@@ -29,16 +29,17 @@ body :is(.writer-tool-root .writer-tool-tabs.writer-tool-tabs,.writer-project-ro
 }
 body .writer-tool-root .writer-tool-tabs.writer-sidebar-tabs>button[hidden]{display:none}
 body .dictionary-view-content.writer-tool-root .writer-tool-tabs.writer-sidebar-tabs{
- gap:4px;padding:4px;margin:0;overflow-x:auto;
- border:1px solid var(--background-modifier-border);border-radius:var(--radius-m);
- background:var(--background-secondary);
+ gap:2px;padding:0 2px;margin:0;overflow-x:auto;
+ border:0;border-bottom:1px solid var(--background-modifier-border);border-radius:0;
+ background:transparent;
 }
 body .dictionary-view-content.writer-tool-root .writer-tool-tabs.writer-sidebar-tabs>button{
- min-height:var(--writer-tools-control-size);padding:4px 5px;
- border-radius:var(--radius-s);border-bottom-color:transparent;
+ min-height:var(--writer-tools-control-size);padding:5px 6px;
+ border-radius:var(--radius-s) var(--radius-s) 0 0;border-bottom-color:transparent;
+ transition:background-color .14s ease,color .14s ease,border-color .14s ease;
 }
 body .dictionary-view-content.writer-tool-root .writer-tool-tabs.writer-sidebar-tabs>button.is-active{
- background:var(--background-modifier-hover);border-bottom-color:var(--interactive-accent);
+ background:color-mix(in srgb,var(--interactive-accent) 10%,transparent);border-bottom-color:var(--interactive-accent);
  color:var(--text-accent);font-weight:var(--font-semibold,600);
 }
 body.is-mobile .writer-sidebar-tabs{--writer-sidebar-touch-height:44px}
@@ -129,7 +130,7 @@ body .dictionary-view-content.writer-tool-root>.writer-tool-panel.writer-chat-pa
 }
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-chat-header{
  display:flex;flex:0 0 auto;align-items:center;
- gap:5px;min-width:0;padding:5px 8px 2px;border:0;
+ gap:5px;min-width:0;padding:8px 10px 6px;border:0;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-header strong{
  flex:1;min-width:0;line-height:1.3;overflow-wrap:break-word;
@@ -138,12 +139,13 @@ body .dictionary-view-content.writer-tool-root>.writer-tool-panel.writer-chat-pa
  display:flex;flex:0 0 auto;gap:3px;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-basic-route{
- padding:0 9px 7px;border-bottom:1px solid var(--background-modifier-border);
+ padding:5px 10px 7px;border-bottom:1px solid var(--background-modifier-border);
+ background:var(--background-secondary);
  font-size:var(--font-ui-smaller);line-height:1.4;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-chat-messages{
  flex:1 1 0;min-height:0;max-height:none;overflow:auto;
- padding:6px 8px;gap:12px;overscroll-behavior:contain;
+ padding:12px 10px;gap:10px;overscroll-behavior:contain;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-messages:not(:empty){min-height:64px}
 .dictionary-view-content.writer-tool-root .writer-chat-composer>.writer-chat-attachments{
@@ -153,27 +155,34 @@ body .dictionary-view-content.writer-tool-root>.writer-tool-panel.writer-chat-pa
 .writer-tool-root .writer-attachment-chip>.writer-basic-chat-filename{min-width:0}
 .writer-tool-root .writer-attachment-chip>.writer-basic-chat-button{flex:none}
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-file-status:not(:empty){
- flex:0 0 auto;padding:5px 9px;line-height:1.4;
+ flex:0 0 auto;padding:5px 10px;line-height:1.4;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-file-status:empty{display:none}
 .dictionary-view-content.writer-tool-root .writer-chat-panel>.writer-chat-composer{
  display:flex;flex:0 0 auto;flex-direction:column;flex-wrap:nowrap;
- align-items:stretch;gap:7px;padding:8px;
+ align-items:stretch;gap:8px;padding:10px;
+ background:var(--background-secondary);border-top:1px solid var(--background-modifier-border);
 }
 .dictionary-view-content.writer-tool-root .writer-chat-composer textarea{
- flex:none;width:100%;min-width:0;height:62px;min-height:52px;max-height:160px;
- padding:7px 9px;line-height:1.4;
+ flex:none;width:100%;min-width:0;height:64px;min-height:52px;max-height:160px;
+ padding:8px 10px;line-height:1.45;
+ background:var(--background-primary);border:1px solid var(--background-modifier-border);
+ border-radius:var(--radius-m);transition:border-color .14s ease;
+}
+.dictionary-view-content.writer-tool-root .writer-chat-composer textarea:focus{
+ border-color:var(--interactive-accent);
 }
 .writer-tool-root .writer-basic-chat-composer-actions{
- display:flex;align-items:center;justify-content:space-between;gap:5px;min-width:0;
+ display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;
 }
 .writer-tool-root .writer-basic-chat-submit{display:flex;flex:0 1 auto;margin-inline-start:auto;min-width:0}
 .dictionary-view-content.writer-tool-root .writer-chat-panel button.writer-basic-chat-button{
  display:inline-flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;
  width:auto;min-width:var(--writer-tools-control-size);max-width:100%;
- min-height:var(--writer-tools-control-size);height:auto;margin:0;padding:4px 8px;
+ min-height:var(--writer-tools-control-size);height:auto;margin:0;padding:4px 9px;
  border:1px solid transparent;border-radius:var(--radius-s);box-shadow:none;
  font-size:var(--font-ui-smaller);line-height:1.2;white-space:normal;
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease;
 }
 .dictionary-view-content.writer-tool-root .writer-chat-panel button.writer-basic-chat-button:not(.mod-cta){
  color:var(--text-muted);background:transparent;
@@ -184,6 +193,9 @@ body .dictionary-view-content.writer-tool-root>.writer-tool-panel.writer-chat-pa
 .dictionary-view-content.writer-tool-root .writer-chat-panel :is(.writer-basic-chat-presets,.writer-basic-chat-submit)>button.writer-basic-chat-button:not(.mod-cta){
  border-color:var(--background-modifier-border);background:var(--background-primary);color:var(--text-normal);
 }
+.dictionary-view-content.writer-tool-root .writer-chat-panel .writer-basic-chat-presets>button.writer-basic-chat-button{
+ flex:1 1 auto;min-height:28px;padding:4px 10px;border-radius:999px;
+}
 .dictionary-view-content.writer-tool-root .writer-chat-panel :is(button.writer-basic-chat-button,.writer-chat-attachments)[hidden]{display:none}
 .dictionary-view-content.writer-tool-root .writer-chat-panel .writer-basic-chat-button .writer-v901-nav-icon{flex:none}
 .dictionary-view-content.writer-tool-root .writer-chat-panel .writer-basic-chat-button .writer-v901-nav-icon svg{display:block;width:16px;height:16px}
@@ -192,7 +204,6 @@ body .dictionary-view-content.writer-tool-root>.writer-tool-panel.writer-chat-pa
 .writer-tool-root .writer-basic-chat-presets{
  display:flex;flex-wrap:wrap;gap:5px;min-width:0;
 }
-.dictionary-view-content.writer-tool-root .writer-basic-chat-presets>button.writer-basic-chat-button{flex:1 1 auto;padding-inline:5px}
 .writer-tool-root .writer-basic-chat-presets .writer-basic-chat-button-label{overflow-wrap:normal}
 @media (hover:hover){
  body .dictionary-view-content.writer-tool-root .writer-tool-tabs.writer-sidebar-tabs>button:hover,
@@ -342,3 +353,6 @@ body.writer-v102-prose-layout .markdown-preview-view p.writer-v102-dropcap:not(.
 .writer-capture-form > p{margin:0;overflow-wrap:anywhere;}
 .writer-capture-form > button{justify-self:end;}
 .is-mobile .writer-capture-form > button{min-height:44px;}
+@media(prefers-reduced-motion:reduce){
+ .dictionary-view-content.writer-tool-root :is(.writer-tool-tabs.writer-sidebar-tabs>button,.writer-chat-composer textarea,button.writer-basic-chat-button){transition:none;}
+}

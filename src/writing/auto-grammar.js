@@ -28,6 +28,75 @@ function writerAutoGrammarSettings(settings){
  return cfg;
 }
 const WRITER_GRAMMAR_ENDPOINT='https://api.languagetool.org/v2/check';
+function writerGrammarList(value){
+ const values=Array.isArray(value)?value:String(value||'').split(/[\s,;]+/);
+ const seen=new Set(),rules=[];
+ for(const token of values){
+  const rule=String(token||'').trim().toUpperCase();
+  if(!/^[A-Z][A-Z0-9_:.-]{0,119}$/.test(rule)||seen.has(rule))continue;
+  seen.add(rule);rules.push(rule);
+ }
+ return rules;
+}
+function writerGrammarLanguages(value){
+ const seen=new Set(),languages=[];
+ for(const token of String(value||'').split(/[\s,;]+/)){
+  const code=token.trim().toLocaleLowerCase('en-US').split(/[-_]/)[0];
+  if(!/^[a-z]{2,3}$/.test(code)||seen.has(code))continue;
+  seen.add(code);languages.push(code);
+ }
+ return languages;
+}
+function writerGrammarFrontmatter(plugin,file){
+ const metadata=plugin?.app?.metadataCache?.getFileCache?.(file)?.frontmatter;
+ const fm=metadata||file?.frontmatter;
+ return fm&&typeof fm==='object'&&!Array.isArray(fm)?fm:null;
+}
+function writerGrammarTruthy(value){return value===true||value===1||['1','true','yes'].includes(String(value).toLowerCase());}
+function writerGrammarFalsy(value){return value===false||value===0||['0','false','no'].includes(String(value).toLowerCase());}
+function writerGrammarFileOptions(plugin,file){
+ const fm=writerGrammarFrontmatter(plugin,file),options={};if(!fm)return options;
+ const first=keys=>{for(const key of keys)if(Object.hasOwn(fm,key)&&fm[key]!=null)return fm[key];return undefined;};
+ const language=first(['lt-language','lt_language','language','lang']);
+ if(typeof language==='string'&&/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(language.trim().replace('_','-')))
+  options.reviewLanguage=language.trim().replace('_','-');
+ const picky=first(['lt-picky']);if(picky!==undefined)options.reviewPickyMode=writerGrammarTruthy(picky);
+ const auto=first(['lt-autoCheck','lt-autocheck','lt_autoCheck']);
+ if(auto!==undefined&&writerGrammarFalsy(auto))options.reviewAutoCheckOverride=false;
+ const rules=first(['lt-disabledRules','lt-disabled-rules']);
+ if(rules!==undefined)options.reviewDisabledRulesOverride=writerGrammarList(rules);
+ const categories=first(['lt-disabledCategories','lt-disabled-categories']);
+ if(categories!==undefined)options.reviewDisabledCategoriesOverride=writerGrammarList(categories);
+ const dictionary=first(['lt-dictionary']);
+ if(dictionary!==undefined)options.reviewDictionaryOverride=(Array.isArray(dictionary)?dictionary:String(dictionary).split(/[\n,]/))
+  .map(word=>String(word||'').trim().normalize('NFC')).filter(Boolean);
+ const ignore=first(['lt-ignore']);
+ const tags=Array.isArray(fm.tags)?fm.tags.map(String):typeof fm.tags==='string'?fm.tags.split(/[\s,]+/):[];
+ if((ignore!==undefined&&writerGrammarTruthy(ignore))||tags.some(tag=>tag.trim()==='lt-ignore'))options.reviewIgnored=true;
+ return options;
+}
+function writerGrammarEffectiveSettings(plugin,file){
+ const base=plugin?.settings||{},options=writerGrammarFileOptions(plugin,file);
+ if(!Object.keys(options).length)return base;
+ const effective={...base};
+ if(options.reviewLanguage)effective.reviewLanguage=options.reviewLanguage;
+ if(typeof options.reviewPickyMode==='boolean')effective.reviewPickyMode=options.reviewPickyMode;
+ if(options.reviewDisabledRulesOverride?.length)effective.reviewIgnoreRules=[String(base.reviewIgnoreRules||''),...options.reviewDisabledRulesOverride].filter(Boolean).join(', ');
+ if(options.reviewDisabledCategoriesOverride?.length)effective.reviewDisabledCategories=[String(base.reviewDisabledCategories||''),...options.reviewDisabledCategoriesOverride].filter(Boolean).join(', ');
+ if(options.reviewDictionaryOverride?.length){
+  const words=Array.isArray(base.reviewCustomWords)?base.reviewCustomWords.slice():[];
+  effective.reviewCustomWords=[...new Set([...words,...options.reviewDictionaryOverride])].slice(0,2000);
+ }
+ if(options.reviewAutoCheckOverride===false)effective.reviewAutoCheckOverride=false;
+ if(options.reviewIgnored)effective.reviewIgnored=true;
+ return effective;
+}
+function writerGrammarPathExcluded(path,setting){
+ const target=String(path||'');
+ return String(setting||'').split(/\r?\n/).map(pattern=>pattern.trim()).filter(Boolean).some(pattern=>{
+  try{return new RegExp(pattern,'i').test(target);}catch(_){return false;}
+ });
+}
 function writerGrammarEndpoint(value){
  try{
   const url=new URL(String(value||'').trim()||WRITER_GRAMMAR_ENDPOINT);
@@ -149,18 +218,40 @@ function writerLiteraryReviewMatches(source,matches,settings={}){
   .sort((a,b)=>a.offset-b.offset||a.length-b.length);
 }
 
-async function writerGrammarRequest(plugin,text){
- const settings=plugin.settings,epoch=plugin._writerGrammarRequestEpoch||0;
- const key=writerGrammarConnectionKey(settings);
+async function writerGrammarRequest(plugin,text,options={}){
+ const settings=writerGrammarEffectiveSettings(plugin,options.file),epoch=plugin._writerGrammarRequestEpoch||0;
+ const key=writerGrammarConnectionKey(plugin.settings);
  const current=()=>writerModuleOn(plugin,'review')&&plugin.settings.reviewEngine!=='external'&&
   epoch===(plugin._writerGrammarRequestEpoch||0)&&key===writerGrammarConnectionKey(plugin.settings);
  if(!current())throw writerGrammarCancelled();
+ if(settings.reviewIgnored)return [];
  const endpoint=writerGrammarEndpoint(settings.reviewEndpoint);
  if(!endpoint)throw Error(writerUi('Use um endpoint HTTPS válido, sem usuário ou senha na URL.','Use a valid HTTPS endpoint without URL credentials.'));
  const source=String(text||'');
  if(source.length>18000)throw Error(writerUi('Limite de 18 mil caracteres por verificação. Escolha um trecho menor.','18,000-character limit per check. Select a shorter passage.'));
  if(!source.trim())return [];
- const body=new URLSearchParams({text:source,language:settings.reviewLanguage||'pt-BR'});
+ const language=String(settings.reviewLanguage||'pt-BR').trim()||'pt-BR';
+ const body=new URLSearchParams({text:source,language,enabledOnly:'false'});
+ if(settings.reviewPickyMode)body.set('level','picky');
+ const motherTongue=String(settings.reviewMotherTongue||'').trim();
+ if(motherTongue)body.set('motherTongue',motherTongue);
+ const enabledRules=writerGrammarList(settings.reviewEnabledRules);
+ const disabledRules=writerGrammarList(settings.reviewIgnoreRules);
+ const enabledCategories=writerGrammarList(settings.reviewEnabledCategories);
+ const disabledCategories=writerGrammarList(settings.reviewDisabledCategories);
+ if(enabledRules.length)body.set('enabledRules',enabledRules.join(','));
+ if(disabledRules.length)body.set('disabledRules',disabledRules.join(','));
+ if(enabledCategories.length)body.set('enabledCategories',enabledCategories.join(','));
+ if(disabledCategories.length)body.set('disabledCategories',disabledCategories.join(','));
+ const auto=/^auto$/i.test(language);let preferred=[];
+ if(auto){
+  const varieties=settings.reviewLanguageVariety&&typeof settings.reviewLanguageVariety==='object'?settings.reviewLanguageVariety:{};
+  const variants=[...new Set(Object.values(varieties).filter(value=>typeof value==='string'&&value.includes('-')).map(value=>value.trim()))];
+  if(variants.length)body.set('preferredVariants',variants.join(','));
+  preferred=writerGrammarLanguages(settings.reviewPreferredLanguages);
+  if(preferred.length)body.set('preferredLanguages',preferred.join(','));
+  if(settings.reviewOtherLanguages==='force')body.set('forcePreferredLanguages','true');
+ }
  const apiKey=String(settings.reviewApiKey||'').trim(),username=String(settings.reviewUsername||'').trim();
  if(apiKey)body.set('apiKey',apiKey);
  if(username)body.set('username',username);
@@ -184,8 +275,13 @@ async function writerGrammarRequest(plugin,text){
   const message=messages[response.status]||['O servidor do corretor está indisponível. Tente novamente mais tarde.','The checker server is unavailable. Try again later.'];
   throw Error(writerUi(message[0],message[1])+' (HTTP '+response.status+')');
  }
- let matches;
- try{matches=response.json?.matches;}catch(_){}
+ let payload;
+ try{payload=response.json;}catch(_){}
+ const matches=payload?.matches;
+ if(auto&&preferred.length&&settings.reviewOtherLanguages==='ignore'){
+  const detected=String(payload?.language?.code||'').split(/[-_]/)[0].toLocaleLowerCase('en-US');
+  if(detected&&!preferred.includes(detected))return [];
+ }
  if(!Array.isArray(matches))throw Error(writerUi('Resposta inválida do corretor. Confira o endpoint configurado.','Invalid checker response. Check the configured endpoint.'));
  const valid=matches.filter(match=>Number.isInteger(match?.offset)&&Number.isInteger(match.length)&&
   match.offset>=0&&match.length>0&&match.offset+match.length<=source.length)
@@ -312,14 +408,20 @@ class WriterAutoGrammar{
    this.schedule(file);
   }));
   this.plugin.registerEvent(this.plugin.app.workspace.on('file-open',file=>{
-   const view=this.reviewView();
-   if(file?.extension==='md'&&view&&view.reviewFilePath!==file.path&&this.config?.enabled!==false){
-    view.cancelReview?.();
-    view.reviewResults?.empty?.();
+   const view=this.reviewView(),changed=view&&view.reviewFilePath!==file?.path;
+   if(file?.extension!=='md'||!view||this.config?.enabled===false)return;
+   if(changed){
+    view.cancelReview?.();view.reviewResults?.empty?.();
     if(this.plugin.reviewMarkedPath&&this.plugin.reviewMarkedPath!==file.path)this.plugin.clearReviewMarks();
     view.reviewFilePath=file.path;
-    this.schedule(file);
    }
+   const excluded=writerGrammarPathExcluded(file.path,this.plugin.settings.reviewExcludedPaths)||
+    writerGrammarEffectiveSettings(this.plugin,file).reviewAutoCheckOverride===false;
+   if(excluded){
+    if(changed)view.reviewStatus?.setText?.(writerUi('Verificação automática desativada para esta nota.','Automatic checking is disabled for this note.'));
+    return;
+   }
+   if(changed||this.plugin.settings.reviewCheckOnOpen===true)this.schedule(file);
   }));
   // Obsidian Plugin provides register(); minimal testing hosts may not.
   this.plugin.register?.(()=>this.stop());
@@ -327,7 +429,8 @@ class WriterAutoGrammar{
  cancelPending(){this.revision++;clearTimeout(this.timer);this.timer=null;this.pendingPath=null;}
  stop(){this.destroyed=true;this.cancelPending();}
  schedule(file,{delay}={}){
-  if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false||file?.extension!=='md'||this.plugin.grammarCorrectionPaths?.has(file.path))return false;
+  if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false||file?.extension!=='md'||this.plugin.grammarCorrectionPaths?.has(file.path)||
+   writerGrammarPathExcluded(file.path,this.plugin.settings.reviewExcludedPaths)||writerGrammarEffectiveSettings(this.plugin,file).reviewAutoCheckOverride===false)return false;
   const view=this.reviewView(file.path);
   if(!view)return false;
   this.pendingPath=file.path;

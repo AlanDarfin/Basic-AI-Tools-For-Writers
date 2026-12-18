@@ -107,7 +107,9 @@ function writerDiagnostics(plugin){
     settings.autoGrammar?.enabled===false?writerUi('Manual','Manual'):writerUi('Automático quando Revisão está aberta','Automatic while Review is open'))
   :writerUi('Oculto','Hidden')]);
  const endpoint=String(settings.reviewEngine==='external'?
-  (typeof writerLanguageToolInstalled==='function'?writerLanguageToolInstalled(plugin)?.settings?.options?.serverUrl||'':''):
+  (typeof writerLanguageToolActive==='function'&&typeof writerLanguageToolOptions==='function'?
+    (()=>{const active=writerLanguageToolActive(plugin);return writerLanguageToolOptions(active.descriptor,active.instance)?.serverUrl||'';})():
+    typeof writerLanguageToolInstalled==='function'?writerLanguageToolInstalled(plugin)?.settings?.options?.serverUrl||'':''):
   settings.reviewEndpoint||'');
  let safeEndpoint=writerUi('Não configurado','Not configured');
  try{const url=new URL(endpoint);safeEndpoint=url.protocol==='https:'||settings.reviewEngine==='external'&&url.protocol==='http:'?

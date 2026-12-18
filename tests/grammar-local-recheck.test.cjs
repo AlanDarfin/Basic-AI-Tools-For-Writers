@@ -59,7 +59,7 @@ test('one localized request is wired without clearing all cached marks',()=>{
  const main=fs.readFileSync('main.js','utf8');
  const apply=main.slice(main.indexOf('  async applyGrammarReplacement('),main.indexOf('  async createGrammarVariant('));
  const local=main.slice(main.indexOf(' async recheckGrammarCorrection('),main.indexOf(' renderGrammarResults('));
- assert.match(local,/checkGrammar\(masked\.slice\(scopes\.next\.from,scopes\.next\.to\)\)/);
+ assert.match(local,/checkGrammar\(masked\.slice\(scopes\.next\.from,scopes\.next\.to\),\{file\}\)/);
  assert.match(local,/writerGrammarPreserveOutside\(previousMatches,scopes\.old,after\.length-before\.length\)/);
  assert.match(apply,/view\.recheckGrammarCorrection\(/);
  assert.doesNotMatch(apply,/this\.closeReviewPopup\(\);this\.clearReviewMarks\(\);/);
@@ -79,7 +79,7 @@ test('localized review calls the provider once and merges surviving findings int
   writerCurrentText:async()=>source,prepareGrammarText:x=>x,
   writerGrammarMatchIsSafe:(text,masked,m)=>Number.isInteger(m.offset)&&text.slice(m.offset,m.offset+m.length)===masked.slice(m.offset,m.offset+m.length),
   meaningfulGrammarMatch:()=>true,
-  writerReviewIsAcceptedWord:()=>false,
+  writerReviewIsAcceptedWord:()=>false,writerGrammarEffectiveSettings:plugin=>plugin.settings,
   msg:(pt)=>pt
  };
  const methods=vm.runInNewContext(src+'\n({'+method+'})',state);

@@ -54,6 +54,18 @@
 .dictionary-view-content.writer-tool-root .writer-lt-choices>.writer-lt-choice{
  min-width:0;max-width:100%;min-height:36px;height:auto;white-space:normal;overflow-wrap:anywhere;
  line-height:1.4;padding:6px 10px;
+ transition:background-color .14s ease,border-color .14s ease;
+}
+.dictionary-view-content.writer-tool-root .writer-lt-choices>.writer-lt-choice:first-child{
+ background:color-mix(in srgb,var(--interactive-accent) 12%,var(--background-primary));
+ border-color:color-mix(in srgb,var(--interactive-accent) 55%,var(--background-modifier-border));
+ font-weight:var(--font-medium);
+}
+@media(hover:hover){
+ .dictionary-view-content.writer-tool-root .writer-lt-choices>.writer-lt-choice:hover{
+  background:var(--background-modifier-hover);
+  border-color:var(--interactive-accent);
+ }
 }
 .dictionary-view-content.writer-tool-root .writer-lt-result-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:6px;margin-top:10px}
 .dictionary-view-content.writer-tool-root .writer-lt-result-actions>button{min-width:0;max-width:100%;min-height:34px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
@@ -196,7 +208,10 @@ body .dictionary-view-content.writer-tool-root .writer-review-results{
 }
 body .dictionary-view-content.writer-tool-root .writer-review-results .writer-lt-result{
  box-sizing:border-box;min-width:0;gap:5px;margin:0;padding:7px 8px;
- border-inline-start-width:2px;border-radius:var(--radius-s);
+ border-inline-start-width:1px;border-inline-start-color:var(--background-modifier-border);
+ border-radius:var(--radius-m);
+ box-shadow:inset 3px 0 0 var(--writer-lt-underline,var(--interactive-accent));
+ transition:border-color .14s ease;
 }
 body .dictionary-view-content.writer-tool-root .writer-lt-result-heading{
  display:flex;flex-direction:column;gap:1px;align-items:start;
@@ -239,3 +254,6 @@ body.is-mobile .dictionary-view-content.writer-tool-root .writer-lt-result-actio
 }
 body.is-mobile .writer-lt-mobile-modal .modal-content{padding:3px 2px 6px}
 body.is-mobile .writer-lt-mobile-modal h3{margin-bottom:4px}
+@media(prefers-reduced-motion:reduce){
+ .dictionary-view-content.writer-tool-root :is(.writer-lt-choice,.writer-lt-result){transition:none}
+}

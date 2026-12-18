@@ -1652,6 +1652,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
+  "titlePt": "Verificar ao abrir a nota",
+  "titleEn": "Check when opening a note",
+  "descriptionPt": "Com o painel Revisão aberto em Gramática, verifica a nota mesmo sem edições.",
+  "descriptionEn": "With Review open in Grammar mode, checks a note even without edits."
+ },
+ {
+  "id": "review",
   "titlePt": "Modo inicial do painel",
   "titleEn": "Default pane mode",
   "descriptionPt": "Modo usado ao abrir um novo painel de revisão.",
@@ -1716,6 +1723,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
+  "titlePt": "Língua materna",
+  "titleEn": "Mother tongue",
+  "descriptionPt": "Ajuda a escolher variantes quando o idioma é detectado automaticamente.",
+  "descriptionEn": "Helps choose variants when language is detected automatically."
+ },
+ {
+  "id": "review",
   "titlePt": "Avisar sobre verificações longas",
   "titleEn": "Notify about long checks",
   "descriptionPt": "Útil quando o indicador da barra de status não está visível.",
@@ -1739,6 +1753,27 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Personal spelling dictionary",
   "descriptionPt": "Uma palavra por linha, até 2.000. Nomes e termos inventados não gerarão avisos de ortografia.",
   "descriptionEn": "One word per line, up to 2,000. Names and invented terms will not produce spelling warnings."
+ },
+ {
+  "id": "review",
+  "titlePt": "Modo rigoroso (picky)",
+  "titleEn": "Picky mode",
+  "descriptionPt": "Inclui sugestões adicionais de estilo e gramática.",
+  "descriptionEn": "Includes additional style and grammar suggestions."
+ },
+ {
+  "id": "review",
+  "titlePt": "Idiomas preferidos",
+  "titleEn": "Preferred languages",
+  "descriptionPt": "Códigos separados por vírgula, por exemplo pt, en. Usados com detecção automática.",
+  "descriptionEn": "Comma-separated language codes, such as pt, en. Used with automatic detection."
+ },
+ {
+  "id": "review",
+  "titlePt": "Plugin preferido",
+  "titleEn": "Preferred plugin",
+  "descriptionPt": "Escolha qual integração externa o Basic controla neste modo.",
+  "descriptionEn": "Choose which external integration Basic controls in this mode."
  },
  {
   "id": "review",
@@ -1784,6 +1819,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "review",
   "titlePt": "Testar a conexão",
   "titleEn": "Test connection"
+ },
+ {
+  "id": "review",
+  "titlePt": "Texto em outros idiomas",
+  "titleEn": "Text in other languages"
  },
  {
   "id": "review",

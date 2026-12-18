@@ -59,6 +59,23 @@ test('external LanguageTool commands restore the chosen Markdown editor before n
  assert.equal(h.api.writerLanguageToolCommand(h.plugin,'accept-all',h.file),false,'no mass edits in bridge');
 });
 
+test('the installed Advanced variant can be selected and receives only its own commands and settings writes',async()=>{
+ const h=runtime(),writes=[],advanced={manifest:{version:'1.0.3'},settings:{options:{shouldAutoCheck:false,pickyMode:false,staticLanguage:'en-GB'},
+  async update(patch){writes.push(patch);this.options={...this.options,...patch};}},
+  async runDetection(cm){assert.equal(cm,h.cm);return false;}};
+ h.plugin.app.plugins.plugins['language-tool']=advanced;h.plugin.settings.reviewExternalTool='language-tool';h.plugin.saveSettings=async()=>{};
+ for(const action of h.api.WRITER_COMPANION_GRAMMAR[1].actions)h.commands[action.command]={};
+ const state=h.api.writerLanguageToolState(h.plugin);assert.equal(state.id,'language-tool');assert.equal(state.name,'Language Tool Advanced');
+ assert.equal(state.canCheck,true);assert.equal(state.canConfigure,true);
+ assert.equal(h.api.writerLanguageToolCommand(h.plugin,'clear',h.file),true);
+ assert.equal(h.executed.at(-1).command,'language-tool:clear');
+ await h.api.writerLanguageToolUpdate(h.plugin,'pickyMode',true);assert.deepEqual(JSON.parse(JSON.stringify(writes)),[{pickyMode:true}]);
+ assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);assert.match(h.view.status,/No LanguageTool suggestions/);
+ const panel=new Element();h.api.writerLanguageToolSettings(h.plugin,panel);
+ const preferred=h.rows.find(row=>row.name==='Preferred plugin');assert.ok(preferred);
+ await preferred.control.change('languagetool');assert.equal(h.plugin.settings.reviewExternalTool,'languagetool');
+});
+
 test('a native command is never sent to another split of the same note',()=>{
  const h=runtime(),otherSplit={view:{file:h.file,editor:{cm:{state:{doc:{}}}}}};
  h.workspace.setActiveLeaf=()=>{h.workspace.activeLeaf=otherSplit;};

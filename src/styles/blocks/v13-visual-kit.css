@@ -20,14 +20,14 @@
   gap: 6px;
 }
 .qrc-toolbar button {
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
   padding: 4px 9px;
 }
 .qrc-toolbar label {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
 }
 .qrc-toolbar input[type="number"] {
   width: 62px;
@@ -42,12 +42,12 @@
   min-height: 280px;
   height: 52vh;
   overflow: auto;
-  background: #25262b;
+  background: var(--background-secondary-alt, var(--background-secondary));
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
 }
 .qrc-status {
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
 }
 .qrc-editor .canvas-container {

@@ -474,7 +474,17 @@ function writerV91HomeSoundscape(view,parent){
   return card;
  }
  const preview=card.createDiv({cls:'writer-v91-sound-preview'});
+ const art=preview.createSpan({cls:'writer-v91-sound-art',attr:{'aria-hidden':'true'}});
+ require('obsidian').setIcon?.(art,'headphones');
  const thumbnail=preview.createEl('img',{attr:{alt:'',loading:'lazy'}});
+ thumbnail.style.display='none';
+ thumbnail.addEventListener('load',()=>{
+  if(!card.isConnected||!thumbnail.dataset.soundVideo)return;
+  thumbnail.style.display='';art.style.display='none';
+ });
+ thumbnail.addEventListener('error',()=>{
+  thumbnail.style.display='none';art.style.display='';
+ });
  const description=preview.createDiv();
  const heading=description.createEl('strong');const detail=description.createEl('small');
  const controls=card.createDiv({cls:'writer-v91-sound-controls'});
@@ -506,9 +516,14 @@ function writerV91HomeSoundscape(view,parent){
   heading.textContent=player.label;
   detail.textContent=local?writerUi('Arquivos de áudio do cofre','Vault audio files'):writerUi('YouTube no mini player integrado','YouTube in integrated mini player');
   const id=player.videoId;
-  thumbnail.style.display=id?'':'none';
-  if(id&&thumbnail.dataset.soundVideo!==id){
+  if(!id){
+   delete thumbnail.dataset.soundVideo;
+   thumbnail.style.display='none';
+   art.style.display='';
+  }else if(thumbnail.dataset.soundVideo!==id){
    thumbnail.dataset.soundVideo=id;
+   thumbnail.style.display='none';
+   art.style.display='';
    thumbnail.src='https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';
   }
   card.classList.toggle('is-playing',active);

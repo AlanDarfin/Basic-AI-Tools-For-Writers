@@ -267,3 +267,22 @@ test('a temporarily unavailable player still yields a stable widget',()=>{
  assert.equal(card.getAttribute('data-section'),'soundscape');
  assert.match(card.children[0].textContent,/unavailable in this session/i);
 });
+test('soundscapes widget hides broken thumbnails until loaded and falls back to icon art',()=>{
+ const {player,plugin,doc,renderWidget}=mock();
+ plugin.writerV91Sound=player;
+ const view={plugin,card:(_parent,key)=>{const card=doc.body.createDiv();card.setAttribute('data-section',key);return card;}};
+ const card=renderWidget(view,doc.body);
+ const preview=card.children.find(c=>c.classes.has('writer-v91-sound-preview'));
+ assert.ok(preview);
+ const art=preview.children.find(c=>c.classes.has('writer-v91-sound-art'));
+ const img=preview.children.find(c=>c.tagName==='IMG');
+ assert.ok(art&&img);
+ assert.equal(img.style.display,'none','image stays hidden until load succeeds');
+ assert.equal(art.style.display,'','fallback art is visible before load');
+ img.events.load();
+ assert.equal(img.style.display,'','image shows once loaded');
+ assert.equal(art.style.display,'none','fallback art hides once image loads');
+ img.events.error();
+ assert.equal(img.style.display,'none','image hides on network/load error');
+ assert.equal(art.style.display,'','fallback art returns on error');
+});

@@ -1943,7 +1943,7 @@ function writerMappedReviewMark(cm,position,requested){
 function writerGrammarSeverity(match){
  const category=String(match?.rule?.category?.id||'').toUpperCase();
  const rule=String(match?.rule?.id||'').toUpperCase();
- if(category==='TYPOS'||/SPELLING|ORTHOGRAPHY/.test(rule))return 'major';
+ if(category==='TYPOS'||category==='PUNCTUATION'||/SPELLING|ORTHOGRAPHY|SPELLER/.test(rule))return 'major';
  if(['STYLE','REDUNDANCY','COLLOQUIALISMS','SYNONYMS'].includes(category))return 'style';
  return 'minor';
 }
@@ -1996,7 +1996,7 @@ function meaningfulGrammarMatch(source,match){
 }
 
 const msg=(pt,en)=>getLocale()==='pt'?pt:en;
-const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter'};
+const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter',reviewPickyMode:false,reviewMotherTongue:'',reviewEnabledRules:'',reviewEnabledCategories:'',reviewDisabledCategories:'',reviewPreferredLanguages:'',reviewLanguageVariety:{en:'en-US',de:'de-DE',pt:'pt-BR',ca:'ca-ES',es:'es'},reviewOtherLanguages:'check',reviewCheckOnOpen:false,reviewLongCheckNotification:true,reviewExcludedPaths:'',reviewExternalTool:''};
 const normalize = (s, accents=true) => (accents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') : s).toLocaleLowerCase().trim();
 function parseDictionary(text) {
   const entries=[]; let word=null, lines=[],fence=null;
@@ -5173,6 +5173,75 @@ function writerAutoGrammarSettings(settings){
  return cfg;
 }
 const WRITER_GRAMMAR_ENDPOINT='https://api.languagetool.org/v2/check';
+function writerGrammarList(value){
+ const values=Array.isArray(value)?value:String(value||'').split(/[\s,;]+/);
+ const seen=new Set(),rules=[];
+ for(const token of values){
+  const rule=String(token||'').trim().toUpperCase();
+  if(!/^[A-Z][A-Z0-9_:.-]{0,119}$/.test(rule)||seen.has(rule))continue;
+  seen.add(rule);rules.push(rule);
+ }
+ return rules;
+}
+function writerGrammarLanguages(value){
+ const seen=new Set(),languages=[];
+ for(const token of String(value||'').split(/[\s,;]+/)){
+  const code=token.trim().toLocaleLowerCase('en-US').split(/[-_]/)[0];
+  if(!/^[a-z]{2,3}$/.test(code)||seen.has(code))continue;
+  seen.add(code);languages.push(code);
+ }
+ return languages;
+}
+function writerGrammarFrontmatter(plugin,file){
+ const metadata=plugin?.app?.metadataCache?.getFileCache?.(file)?.frontmatter;
+ const fm=metadata||file?.frontmatter;
+ return fm&&typeof fm==='object'&&!Array.isArray(fm)?fm:null;
+}
+function writerGrammarTruthy(value){return value===true||value===1||['1','true','yes'].includes(String(value).toLowerCase());}
+function writerGrammarFalsy(value){return value===false||value===0||['0','false','no'].includes(String(value).toLowerCase());}
+function writerGrammarFileOptions(plugin,file){
+ const fm=writerGrammarFrontmatter(plugin,file),options={};if(!fm)return options;
+ const first=keys=>{for(const key of keys)if(Object.hasOwn(fm,key)&&fm[key]!=null)return fm[key];return undefined;};
+ const language=first(['lt-language','lt_language','language','lang']);
+ if(typeof language==='string'&&/^[a-z]{2,3}(?:-[a-z]{2,4})?$/i.test(language.trim().replace('_','-')))
+  options.reviewLanguage=language.trim().replace('_','-');
+ const picky=first(['lt-picky']);if(picky!==undefined)options.reviewPickyMode=writerGrammarTruthy(picky);
+ const auto=first(['lt-autoCheck','lt-autocheck','lt_autoCheck']);
+ if(auto!==undefined&&writerGrammarFalsy(auto))options.reviewAutoCheckOverride=false;
+ const rules=first(['lt-disabledRules','lt-disabled-rules']);
+ if(rules!==undefined)options.reviewDisabledRulesOverride=writerGrammarList(rules);
+ const categories=first(['lt-disabledCategories','lt-disabled-categories']);
+ if(categories!==undefined)options.reviewDisabledCategoriesOverride=writerGrammarList(categories);
+ const dictionary=first(['lt-dictionary']);
+ if(dictionary!==undefined)options.reviewDictionaryOverride=(Array.isArray(dictionary)?dictionary:String(dictionary).split(/[\n,]/))
+  .map(word=>String(word||'').trim().normalize('NFC')).filter(Boolean);
+ const ignore=first(['lt-ignore']);
+ const tags=Array.isArray(fm.tags)?fm.tags.map(String):typeof fm.tags==='string'?fm.tags.split(/[\s,]+/):[];
+ if((ignore!==undefined&&writerGrammarTruthy(ignore))||tags.some(tag=>tag.trim()==='lt-ignore'))options.reviewIgnored=true;
+ return options;
+}
+function writerGrammarEffectiveSettings(plugin,file){
+ const base=plugin?.settings||{},options=writerGrammarFileOptions(plugin,file);
+ if(!Object.keys(options).length)return base;
+ const effective={...base};
+ if(options.reviewLanguage)effective.reviewLanguage=options.reviewLanguage;
+ if(typeof options.reviewPickyMode==='boolean')effective.reviewPickyMode=options.reviewPickyMode;
+ if(options.reviewDisabledRulesOverride?.length)effective.reviewIgnoreRules=[String(base.reviewIgnoreRules||''),...options.reviewDisabledRulesOverride].filter(Boolean).join(', ');
+ if(options.reviewDisabledCategoriesOverride?.length)effective.reviewDisabledCategories=[String(base.reviewDisabledCategories||''),...options.reviewDisabledCategoriesOverride].filter(Boolean).join(', ');
+ if(options.reviewDictionaryOverride?.length){
+  const words=Array.isArray(base.reviewCustomWords)?base.reviewCustomWords.slice():[];
+  effective.reviewCustomWords=[...new Set([...words,...options.reviewDictionaryOverride])].slice(0,2000);
+ }
+ if(options.reviewAutoCheckOverride===false)effective.reviewAutoCheckOverride=false;
+ if(options.reviewIgnored)effective.reviewIgnored=true;
+ return effective;
+}
+function writerGrammarPathExcluded(path,setting){
+ const target=String(path||'');
+ return String(setting||'').split(/\r?\n/).map(pattern=>pattern.trim()).filter(Boolean).some(pattern=>{
+  try{return new RegExp(pattern,'i').test(target);}catch(_){return false;}
+ });
+}
 function writerGrammarEndpoint(value){
  try{
   const url=new URL(String(value||'').trim()||WRITER_GRAMMAR_ENDPOINT);
@@ -5294,18 +5363,40 @@ function writerLiteraryReviewMatches(source,matches,settings={}){
   .sort((a,b)=>a.offset-b.offset||a.length-b.length);
 }
 
-async function writerGrammarRequest(plugin,text){
- const settings=plugin.settings,epoch=plugin._writerGrammarRequestEpoch||0;
- const key=writerGrammarConnectionKey(settings);
+async function writerGrammarRequest(plugin,text,options={}){
+ const settings=writerGrammarEffectiveSettings(plugin,options.file),epoch=plugin._writerGrammarRequestEpoch||0;
+ const key=writerGrammarConnectionKey(plugin.settings);
  const current=()=>writerModuleOn(plugin,'review')&&plugin.settings.reviewEngine!=='external'&&
   epoch===(plugin._writerGrammarRequestEpoch||0)&&key===writerGrammarConnectionKey(plugin.settings);
  if(!current())throw writerGrammarCancelled();
+ if(settings.reviewIgnored)return [];
  const endpoint=writerGrammarEndpoint(settings.reviewEndpoint);
  if(!endpoint)throw Error(writerUi('Use um endpoint HTTPS válido, sem usuário ou senha na URL.','Use a valid HTTPS endpoint without URL credentials.'));
  const source=String(text||'');
  if(source.length>18000)throw Error(writerUi('Limite de 18 mil caracteres por verificação. Escolha um trecho menor.','18,000-character limit per check. Select a shorter passage.'));
  if(!source.trim())return [];
- const body=new URLSearchParams({text:source,language:settings.reviewLanguage||'pt-BR'});
+ const language=String(settings.reviewLanguage||'pt-BR').trim()||'pt-BR';
+ const body=new URLSearchParams({text:source,language,enabledOnly:'false'});
+ if(settings.reviewPickyMode)body.set('level','picky');
+ const motherTongue=String(settings.reviewMotherTongue||'').trim();
+ if(motherTongue)body.set('motherTongue',motherTongue);
+ const enabledRules=writerGrammarList(settings.reviewEnabledRules);
+ const disabledRules=writerGrammarList(settings.reviewIgnoreRules);
+ const enabledCategories=writerGrammarList(settings.reviewEnabledCategories);
+ const disabledCategories=writerGrammarList(settings.reviewDisabledCategories);
+ if(enabledRules.length)body.set('enabledRules',enabledRules.join(','));
+ if(disabledRules.length)body.set('disabledRules',disabledRules.join(','));
+ if(enabledCategories.length)body.set('enabledCategories',enabledCategories.join(','));
+ if(disabledCategories.length)body.set('disabledCategories',disabledCategories.join(','));
+ const auto=/^auto$/i.test(language);let preferred=[];
+ if(auto){
+  const varieties=settings.reviewLanguageVariety&&typeof settings.reviewLanguageVariety==='object'?settings.reviewLanguageVariety:{};
+  const variants=[...new Set(Object.values(varieties).filter(value=>typeof value==='string'&&value.includes('-')).map(value=>value.trim()))];
+  if(variants.length)body.set('preferredVariants',variants.join(','));
+  preferred=writerGrammarLanguages(settings.reviewPreferredLanguages);
+  if(preferred.length)body.set('preferredLanguages',preferred.join(','));
+  if(settings.reviewOtherLanguages==='force')body.set('forcePreferredLanguages','true');
+ }
  const apiKey=String(settings.reviewApiKey||'').trim(),username=String(settings.reviewUsername||'').trim();
  if(apiKey)body.set('apiKey',apiKey);
  if(username)body.set('username',username);
@@ -5329,8 +5420,13 @@ async function writerGrammarRequest(plugin,text){
   const message=messages[response.status]||['O servidor do corretor está indisponível. Tente novamente mais tarde.','The checker server is unavailable. Try again later.'];
   throw Error(writerUi(message[0],message[1])+' (HTTP '+response.status+')');
  }
- let matches;
- try{matches=response.json?.matches;}catch(_){}
+ let payload;
+ try{payload=response.json;}catch(_){}
+ const matches=payload?.matches;
+ if(auto&&preferred.length&&settings.reviewOtherLanguages==='ignore'){
+  const detected=String(payload?.language?.code||'').split(/[-_]/)[0].toLocaleLowerCase('en-US');
+  if(detected&&!preferred.includes(detected))return [];
+ }
  if(!Array.isArray(matches))throw Error(writerUi('Resposta inválida do corretor. Confira o endpoint configurado.','Invalid checker response. Check the configured endpoint.'));
  const valid=matches.filter(match=>Number.isInteger(match?.offset)&&Number.isInteger(match.length)&&
   match.offset>=0&&match.length>0&&match.offset+match.length<=source.length)
@@ -5457,14 +5553,20 @@ class WriterAutoGrammar{
    this.schedule(file);
   }));
   this.plugin.registerEvent(this.plugin.app.workspace.on('file-open',file=>{
-   const view=this.reviewView();
-   if(file?.extension==='md'&&view&&view.reviewFilePath!==file.path&&this.config?.enabled!==false){
-    view.cancelReview?.();
-    view.reviewResults?.empty?.();
+   const view=this.reviewView(),changed=view&&view.reviewFilePath!==file?.path;
+   if(file?.extension!=='md'||!view||this.config?.enabled===false)return;
+   if(changed){
+    view.cancelReview?.();view.reviewResults?.empty?.();
     if(this.plugin.reviewMarkedPath&&this.plugin.reviewMarkedPath!==file.path)this.plugin.clearReviewMarks();
     view.reviewFilePath=file.path;
-    this.schedule(file);
    }
+   const excluded=writerGrammarPathExcluded(file.path,this.plugin.settings.reviewExcludedPaths)||
+    writerGrammarEffectiveSettings(this.plugin,file).reviewAutoCheckOverride===false;
+   if(excluded){
+    if(changed)view.reviewStatus?.setText?.(writerUi('Verificação automática desativada para esta nota.','Automatic checking is disabled for this note.'));
+    return;
+   }
+   if(changed||this.plugin.settings.reviewCheckOnOpen===true)this.schedule(file);
   }));
   // Obsidian Plugin provides register(); minimal testing hosts may not.
   this.plugin.register?.(()=>this.stop());
@@ -5472,7 +5574,8 @@ class WriterAutoGrammar{
  cancelPending(){this.revision++;clearTimeout(this.timer);this.timer=null;this.pendingPath=null;}
  stop(){this.destroyed=true;this.cancelPending();}
  schedule(file,{delay}={}){
-  if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false||file?.extension!=='md'||this.plugin.grammarCorrectionPaths?.has(file.path))return false;
+  if(this.destroyed||!writerModuleOn(this.plugin,'review')||this.plugin.settings.reviewEngine==='external'||this.config?.enabled===false||file?.extension!=='md'||this.plugin.grammarCorrectionPaths?.has(file.path)||
+   writerGrammarPathExcluded(file.path,this.plugin.settings.reviewExcludedPaths)||writerGrammarEffectiveSettings(this.plugin,file).reviewAutoCheckOverride===false)return false;
   const view=this.reviewView(file.path);
   if(!view)return false;
   this.pendingPath=file.path;
@@ -5651,7 +5754,9 @@ function writerDiagnostics(plugin){
     settings.autoGrammar?.enabled===false?writerUi('Manual','Manual'):writerUi('Automático quando Revisão está aberta','Automatic while Review is open'))
   :writerUi('Oculto','Hidden')]);
  const endpoint=String(settings.reviewEngine==='external'?
-  (typeof writerLanguageToolInstalled==='function'?writerLanguageToolInstalled(plugin)?.settings?.options?.serverUrl||'':''):
+  (typeof writerLanguageToolActive==='function'&&typeof writerLanguageToolOptions==='function'?
+    (()=>{const active=writerLanguageToolActive(plugin);return writerLanguageToolOptions(active.descriptor,active.instance)?.serverUrl||'';})():
+    typeof writerLanguageToolInstalled==='function'?writerLanguageToolInstalled(plugin)?.settings?.options?.serverUrl||'':''):
   settings.reviewEndpoint||'');
  let safeEndpoint=writerUi('Não configurado','Not configured');
  try{const url=new URL(endpoint);safeEndpoint=url.protocol==='https:'||settings.reviewEngine==='external'&&url.protocol==='http:'?
@@ -19776,7 +19881,17 @@ function writerV91HomeSoundscape(view,parent){
   return card;
  }
  const preview=card.createDiv({cls:'writer-v91-sound-preview'});
+ const art=preview.createSpan({cls:'writer-v91-sound-art',attr:{'aria-hidden':'true'}});
+ require('obsidian').setIcon?.(art,'headphones');
  const thumbnail=preview.createEl('img',{attr:{alt:'',loading:'lazy'}});
+ thumbnail.style.display='none';
+ thumbnail.addEventListener('load',()=>{
+  if(!card.isConnected||!thumbnail.dataset.soundVideo)return;
+  thumbnail.style.display='';art.style.display='none';
+ });
+ thumbnail.addEventListener('error',()=>{
+  thumbnail.style.display='none';art.style.display='';
+ });
  const description=preview.createDiv();
  const heading=description.createEl('strong');const detail=description.createEl('small');
  const controls=card.createDiv({cls:'writer-v91-sound-controls'});
@@ -19808,9 +19923,14 @@ function writerV91HomeSoundscape(view,parent){
   heading.textContent=player.label;
   detail.textContent=local?writerUi('Arquivos de áudio do cofre','Vault audio files'):writerUi('YouTube no mini player integrado','YouTube in integrated mini player');
   const id=player.videoId;
-  thumbnail.style.display=id?'':'none';
-  if(id&&thumbnail.dataset.soundVideo!==id){
+  if(!id){
+   delete thumbnail.dataset.soundVideo;
+   thumbnail.style.display='none';
+   art.style.display='';
+  }else if(thumbnail.dataset.soundVideo!==id){
    thumbnail.dataset.soundVideo=id;
+   thumbnail.style.display='none';
+   art.style.display='';
    thumbnail.src='https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';
   }
   card.classList.toggle('is-playing',active);
@@ -36979,6 +37099,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
+  "titlePt": "Verificar ao abrir a nota",
+  "titleEn": "Check when opening a note",
+  "descriptionPt": "Com o painel Revisão aberto em Gramática, verifica a nota mesmo sem edições.",
+  "descriptionEn": "With Review open in Grammar mode, checks a note even without edits."
+ },
+ {
+  "id": "review",
   "titlePt": "Modo inicial do painel",
   "titleEn": "Default pane mode",
   "descriptionPt": "Modo usado ao abrir um novo painel de revisão.",
@@ -37043,6 +37170,13 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
+  "titlePt": "Língua materna",
+  "titleEn": "Mother tongue",
+  "descriptionPt": "Ajuda a escolher variantes quando o idioma é detectado automaticamente.",
+  "descriptionEn": "Helps choose variants when language is detected automatically."
+ },
+ {
+  "id": "review",
   "titlePt": "Avisar sobre verificações longas",
   "titleEn": "Notify about long checks",
   "descriptionPt": "Útil quando o indicador da barra de status não está visível.",
@@ -37066,6 +37200,27 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Personal spelling dictionary",
   "descriptionPt": "Uma palavra por linha, até 2.000. Nomes e termos inventados não gerarão avisos de ortografia.",
   "descriptionEn": "One word per line, up to 2,000. Names and invented terms will not produce spelling warnings."
+ },
+ {
+  "id": "review",
+  "titlePt": "Modo rigoroso (picky)",
+  "titleEn": "Picky mode",
+  "descriptionPt": "Inclui sugestões adicionais de estilo e gramática.",
+  "descriptionEn": "Includes additional style and grammar suggestions."
+ },
+ {
+  "id": "review",
+  "titlePt": "Idiomas preferidos",
+  "titleEn": "Preferred languages",
+  "descriptionPt": "Códigos separados por vírgula, por exemplo pt, en. Usados com detecção automática.",
+  "descriptionEn": "Comma-separated language codes, such as pt, en. Used with automatic detection."
+ },
+ {
+  "id": "review",
+  "titlePt": "Plugin preferido",
+  "titleEn": "Preferred plugin",
+  "descriptionPt": "Escolha qual integração externa o Basic controla neste modo.",
+  "descriptionEn": "Choose which external integration Basic controls in this mode."
  },
  {
   "id": "review",
@@ -37111,6 +37266,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "review",
   "titlePt": "Testar a conexão",
   "titleEn": "Test connection"
+ },
+ {
+  "id": "review",
+  "titlePt": "Texto em outros idiomas",
+  "titleEn": "Text in other languages"
  },
  {
   "id": "review",
@@ -39406,6 +39566,61 @@ function writerV137GrammarSettings(plugin,panel){
   .addDropdown(d=>d.addOption('grammar',writerUi('Gramática','Grammar')).addOption('style',writerUi('Estilo com IA','Style with AI'))
    .addOption('beta',writerUi('Leitura beta com IA','Beta reading with AI')).setValue(settings.reviewMode||'grammar')
    .onChange(async value=>{settings.reviewMode=value;await save();}));
+ const advanced=section('Opções avançadas do LanguageTool','Advanced LanguageTool options');
+ advanced.createEl('p',{cls:'setting-item-description',text:writerUi(
+  'Parâmetros do corretor integrado. Nas propriedades da nota, lt-language, lt-picky, lt-autoCheck, lt-dictionary, lt-disabledRules e lt-disabledCategories podem substituir estas preferências; a tag lt-ignore dispensa a verificação.',
+  'Built-in checker options. Note properties lt-language, lt-picky, lt-autoCheck, lt-dictionary, lt-disabledRules and lt-disabledCategories can override these preferences; the lt-ignore tag skips checking.')});
+ new Setting(advanced).setName(writerUi('Modo rigoroso (picky)','Picky mode'))
+  .setDesc(writerUi('Inclui sugestões adicionais de estilo e gramática.','Includes additional style and grammar suggestions.'))
+  .addToggle(t=>remember(t).setValue(settings.reviewPickyMode===true).onChange(async value=>{settings.reviewPickyMode=value;await changed();}));
+ new Setting(advanced).setName(writerUi('Língua materna','Mother tongue'))
+  .setDesc(writerUi('Ajuda a escolher variantes quando o idioma é detectado automaticamente.','Helps choose variants when language is detected automatically.'))
+  .addText(t=>remember(t).setValue(settings.reviewMotherTongue||'').onChange(async value=>{
+   settings.reviewMotherTongue=value.trim().replace(/[^A-Za-z-]/g,'').slice(0,20);await changed();}));
+ const advancedText=(name,description,key,rows,normalize)=>new Setting(advanced).setName(writerUi(name[0],name[1]))
+  .setDesc(writerUi(description[0],description[1])).addTextArea(t=>{
+   remember(t);t.inputEl.rows=rows;
+   t.setValue(typeof settings[key]==='string'?settings[key]:Array.isArray(settings[key])?settings[key].join(', '):'')
+    .onChange(async value=>{settings[key]=normalize?normalize(value):value;await changed();});
+  });
+ advancedText(['Ativar regras específicas','Enable specific rules'],
+  ['IDs separados por vírgula, espaço ou linha.','Rule IDs separated by commas, spaces or lines.'],
+  'reviewEnabledRules',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ advancedText(['Desativar categorias','Disable categories'],
+  ['IDs separados por vírgula, espaço ou linha.','Category IDs separated by commas, spaces or lines.'],
+  'reviewDisabledCategories',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ advancedText(['Ativar categorias específicas','Enable specific categories'],
+  ['IDs separados por vírgula, espaço ou linha.','Category IDs separated by commas, spaces or lines.'],
+  'reviewEnabledCategories',3,value=>writerV137GrammarRules(value).rules.join(', '));
+ new Setting(advanced).setName(writerUi('Idiomas preferidos','Preferred languages'))
+  .setDesc(writerUi('Códigos separados por vírgula, por exemplo pt, en. Usados com detecção automática.','Comma-separated language codes, such as pt, en. Used with automatic detection.'))
+  .addText(t=>remember(t).setValue(settings.reviewPreferredLanguages||'').onChange(async value=>{
+   settings.reviewPreferredLanguages=value.slice(0,300);await changed();}));
+ for(const [code,label] of [['en','English'],['de','Deutsch'],['pt','Português'],['ca','Català'],['es','Español']]){
+  const varieties=[['','Padrão'],['en-US','en-US'],['en-GB','en-GB'],['en-CA','en-CA'],['en-AU','en-AU'],['en-NZ','en-NZ'],
+   ['de-DE','de-DE'],['de-AT','de-AT'],['de-CH','de-CH'],['pt-BR','pt-BR'],['pt-PT','pt-PT'],['pt-AO','pt-AO'],['pt-MZ','pt-MZ'],
+   ['ca-ES','ca-ES'],['ca-ES-valencia','ca-ES-valencia'],['es','es'],['es-ES','es-ES'],['es-AR','es-AR']];
+  new Setting(advanced).setName(writerUi('Variedade: ','Variety: ')+label).addDropdown(d=>{
+   remember(d);const values=varieties.filter(([value])=>!value||value.startsWith(code+'-')||(code==='es'&&value==='es'));
+   const current=String(settings.reviewLanguageVariety?.[code]||'');
+   for(const [value,name] of values)d.addOption(value,value?name:writerUi('Padrão','Default'));
+   d.setValue(current).onChange(async value=>{settings.reviewLanguageVariety={...(settings.reviewLanguageVariety||{}),[code]:value};await changed();});
+  });
+ }
+ new Setting(advanced).setName(writerUi('Texto em outros idiomas','Text in other languages'))
+  .addDropdown(d=>remember(d).addOption('check',writerUi('Verificar no próprio idioma','Check in its own language'))
+   .addOption('ignore',writerUi('Ignorar','Leave it unchecked')).addOption('force',writerUi('Forçar idioma preferido','Force a preferred language'))
+   .setValue(settings.reviewOtherLanguages||'check').onChange(async value=>{settings.reviewOtherLanguages=value;await changed();}));
+ for(const [key,pt,en,descPt,descEn] of [
+  ['reviewCheckOnOpen','Verificar ao abrir a nota','Check when opening a note',
+   'Com o painel Revisão aberto em Gramática, verifica a nota mesmo sem edições.','With Review open in Grammar mode, checks a note even without edits.'],
+  ['reviewLongCheckNotification','Avisar sobre verificações longas','Notify about long checks',
+   'Mostra um aviso durante verificações manuais de trechos grandes.','Shows a notice during manual checks of large passages.']
+ ])new Setting(advanced).setName(writerUi(pt,en)).setDesc(writerUi(descPt,descEn))
+  .addToggle(t=>remember(t).setValue(settings[key]!==false).onChange(async value=>{settings[key]=value;await save();}));
+ advancedText(['Caminhos excluídos da verificação automática','Paths excluded from automatic checking'],
+  ['Um regex por linha; notas correspondentes não serão enviadas ao corretor automático.','One regex per line; matching notes are not sent to automatic checking.'],
+  'reviewExcludedPaths',4);
  if(typeof writerLanguageToolSettings==='function')writerLanguageToolSettings(plugin,root);
  const editor=section('Sugestões no editor','Editor suggestions');
  for(const [key,pt,en,descPt,descEn] of [
@@ -41384,33 +41599,71 @@ function writerCompanionSyncStatus(plugin,id){
 
 // v3 module: src/v13/grammar-companion.js
 /* Independent bridge to the installed plugin. No LanguageTool source is bundled. */
+const WRITER_LT_ACTIONS=[
+ {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'languagetool:check',requiresEditor:true,effect:'network',module:'review'},
+ {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'languagetool:clear',requiresEditor:true,effect:'inspect',module:'review'},
+ {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
+ {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
+];
 const WRITER_COMPANION_GRAMMAR=[{
  id:'languagetool',name:'LanguageTool',repository:'https://github.com/wrenger/obsidian-languagetool',
  revision:'0d663b6c713ee88eeee35cc128a23c0277c72a69',version:'1.6.0',minAppVersion:'1.13.6',
- license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',
+ license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',settingsKey:'options',actions:WRITER_LT_ACTIONS
+},{
+ id:'language-tool',name:'Language Tool Advanced',repository:'https://github.com/DuckTapeKiller/language-tool-advanced',
+ version:'1.0.3',minAppVersion:'1.13.6',license:'MIT',mobile:false,settingsTabId:'language-tool',settingsKey:'options',
  actions:[
-  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'languagetool:check',requiresEditor:true,effect:'network',module:'review'},
-  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'languagetool:clear',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
+  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'language-tool:check',requiresEditor:true,effect:'network',module:'review'},
+  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'language-tool:clear',requiresEditor:true,effect:'inspect',module:'review'},
+  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'language-tool:next',requiresEditor:true,effect:'inspect',module:'review'},
+  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'language-tool:toggle-auto-check',effect:'setting',module:'review'}
+ ]
+},{
+ id:'obsidian-languagetool-plugin',name:'LanguageTool Integration',repository:'https://github.com/Clemens-E/obsidian-languagetool-plugin',
+ version:'0.5.0',minAppVersion:'1.8.10',license:'MIT',mobile:true,settingsTabId:'obsidian-languagetool-plugin',settingsKey:'',
+ actions:[
+  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'obsidian-languagetool-plugin:ltcheck-text',requiresEditor:true,effect:'network',module:'review'},
+  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'obsidian-languagetool-plugin:ltclear',requiresEditor:true,effect:'inspect',module:'review'},
+  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'obsidian-languagetool-plugin:ltjump-to-next-suggestion',requiresEditor:true,effect:'inspect',module:'review'},
+  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'obsidian-languagetool-plugin:ltautocheck-text',effect:'setting',module:'review'}
  ]
 }];
-function writerLanguageToolInstalled(plugin){return plugin.app?.plugins?.plugins?.languagetool||null;}
+function writerLanguageToolDescriptor(id){return WRITER_COMPANION_GRAMMAR.find(item=>item.id===id)||WRITER_COMPANION_GRAMMAR[0];}
+function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
+function writerLanguageToolPreferredId(plugin){
+ const chosen=String(plugin.settings?.reviewExternalTool||'');
+ if(chosen&&writerLanguageToolDescriptor(chosen).id===chosen&&writerLanguageToolPlugin(plugin,chosen))return chosen;
+ return WRITER_COMPANION_GRAMMAR.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
+}
+function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
+function writerLanguageToolOptions(descriptor,instance){return descriptor?.settingsKey==='options'?instance?.settings?.options:instance?.settings;}
+function writerLanguageToolCanConfigure(descriptor,instance){
+ if(!writerLanguageToolOptions(descriptor,instance))return false;
+ return typeof instance?.settings?.update==='function'||descriptor?.settingsKey!== 'options'&&typeof instance?.saveSettings==='function';
+}
+async function writerLanguageToolSave(descriptor,instance,patch){
+ if(typeof instance?.settings?.update==='function')return instance.settings.update(patch);
+ if(descriptor?.settingsKey!== 'options'&&typeof instance?.saveSettings==='function'){Object.assign(instance.settings,patch);return instance.saveSettings();}
+ throw Error('External settings unavailable');
+}
+function writerLanguageToolInstalled(plugin){return writerLanguageToolPlugin(plugin,'languagetool');}
 function writerLanguageToolEnabled(plugin){
  if(!writerModuleOn(plugin,'review'))return false;
- if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,'languagetool');
+ const id=writerLanguageToolPreferredId(plugin);
+ if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,id);
  return plugin.settings?.v12Toolkit?.enabled!==false&&plugin.settings?.v12Toolkit?.integrations!==false&&
-  plugin.settings?.companionCompatibility?.enabledById?.languagetool!==false&&!!writerLanguageToolInstalled(plugin);
+  plugin.settings?.companionCompatibility?.enabledById?.[id]!==false&&!!writerLanguageToolPlugin(plugin,id);
 }
 function writerLanguageToolState(plugin){
- const instance=writerLanguageToolInstalled(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);
- const options=instance?.settings?.options,commands=plugin.app?.commands?.commands||{};
- return {installed:!!instance,enabled,canCheck:enabled&&typeof instance.runDetection==='function',
-  canConfigure:enabled&&!!options&&typeof instance.settings?.update==='function',
+ const {id,descriptor,instance}=writerLanguageToolActive(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);
+ const options=writerLanguageToolOptions(descriptor,instance),commands=plugin.app?.commands?.commands||{};
+ return {id,name:descriptor.name,descriptor,instance,installed:!!instance,enabled,
+  canCheck:enabled&&typeof instance?.runDetection==='function',
+  canConfigure:enabled&&writerLanguageToolCanConfigure(descriptor,instance),
   automatic:typeof options?.shouldAutoCheck==='boolean'?options.shouldAutoCheck:null,
   language:typeof options?.staticLanguage==='string'?options.staticLanguage:null,
-  version:String(instance?.manifest?.version||''),
-  commands:Object.fromEntries(WRITER_COMPANION_GRAMMAR[0].actions.map(action=>[action.id,enabled&&!!commands[action.command]]))};
+  version:String(instance?.manifest?.version||descriptor.version||''),
+  commands:Object.fromEntries(descriptor.actions.map(action=>[action.id,enabled&&!!commands[action.command]]))};
 }
 function writerLanguageToolEditor(plugin,file){
  if(!file?.path)return null;
@@ -41427,7 +41680,7 @@ function writerLanguageToolEditor(plugin,file){
  return {leaf,editor:leaf.view.editor,cm:leaf.view.editor.cm};
 }
 function writerLanguageToolCommand(plugin,command,file){
- const state=writerLanguageToolState(plugin),action=WRITER_COMPANION_GRAMMAR[0].actions.find(item=>item.id===command);
+ const state=writerLanguageToolState(plugin),action=state.descriptor.actions.find(item=>item.id===command);
  if(!action||!state.commands[command])return false;
  if(action.requiresEditor&&!writerLanguageToolEditor(plugin,file||plugin.app.workspace.getActiveFile?.())){
   new Notice(writerUi('Abra a nota no editor para usar esta ação do LanguageTool.','Open the note in an editor to use this LanguageTool action.'));return false;
@@ -41437,15 +41690,15 @@ function writerLanguageToolCommand(plugin,command,file){
 async function writerLanguageToolReview(plugin,file,view){
  if(!writerLanguageToolEnabled(plugin)||plugin.settings.reviewEngine!=='external'||view?.activeTab!=='review'||
   view.reviewMode?.value!=='grammar'||!file?.path||view.reviewFilePath!==file.path||view.reviewBusy)return false;
- const path=file.path;
- const instance=writerLanguageToolInstalled(plugin);
+ const path=file.path,state=writerLanguageToolState(plugin);
+ const instance=writerLanguageToolPlugin(plugin,state.id);
  if(typeof instance?.runDetection!=='function'){view.updateReviewEngineUI?.();return false;}
  const context=writerLanguageToolEditor(plugin,file);
  if(!context){view.reviewStatus?.setText(writerUi('Abra esta nota no editor para usar o corretor externo.','Open the note in an editor to use the external checker.'));return false;}
  const token=view.reviewToken=(view.reviewToken||0)+1;
  const document=context.cm.state?.doc;
  const current=()=>view.reviewToken===token&&writerLanguageToolEnabled(plugin)&&
-  writerLanguageToolInstalled(plugin)===instance&&plugin.settings.reviewEngine==='external'&&
+  writerLanguageToolActive(plugin).instance===instance&&plugin.settings.reviewEngine==='external'&&
   view.reviewMode?.value==='grammar'&&view.activeTab==='review'&&view.reviewFilePath===path;
  const editorUnchanged=()=>context.leaf.view?.file?.path===path&&context.leaf.view?.editor?.cm===context.cm&&
   context.cm.state?.doc===document;
@@ -41473,20 +41726,20 @@ async function writerLanguageToolReview(plugin,file,view){
  }finally{if(view.reviewToken===token)view.reviewBusy=false;}
 }
 async function writerLanguageToolUpdate(plugin,key,value){
- if(!writerLanguageToolState(plugin).canConfigure)throw Error(writerUi('Configuração externa indisponível.','External settings unavailable.'));
- const options=writerLanguageToolInstalled(plugin).settings.options;
+ const state=writerLanguageToolState(plugin);
+ if(!state.canConfigure)throw Error(writerUi('Configuração externa indisponível.','External settings unavailable.'));
+ const options=writerLanguageToolOptions(state.descriptor,state.instance);
  const booleans=['shouldAutoCheck','pickyMode','longCheckNotification'];
  if(booleans.includes(key)){if(typeof value!=='boolean'||typeof options[key]!=='boolean')throw Error('Invalid LanguageTool option');}
  else if(key==='staticLanguage'){
   if(typeof options.staticLanguage!=='string'||typeof value!=='string'||(value!==''&&!/^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(value)))throw Error('Invalid LanguageTool language');
  }else throw Error('Unsupported LanguageTool option');
- // Its updater serializes writes and preserves dictionaries, secret references
- // and plugin-owned metadata. Never replace or save its settings object.
- await writerLanguageToolInstalled(plugin).settings.update({[key]:value});
+ // Prefer the plugin's serialized updater; never replace its settings object.
+ await writerLanguageToolSave(state.descriptor,state.instance,{[key]:value});
 }
 function writerLanguageToolSettings(plugin,panel){
  const root=panel.createDiv({cls:'writer-grammar-external-settings'}),state=writerLanguageToolState(plugin);
- root.createEl('h4',{text:writerUi('Plugin LanguageTool externo','External LanguageTool plugin')});
+ root.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
  root.createEl('p',{cls:'setting-item-description',attr:{role:'status'},text:!state.installed?
   writerUi('Não instalado ou desativado. O corretor integrado funciona sem este plugin.','Not installed or disabled. The built-in checker works without this plugin.'):
   !state.enabled?writerUi('A integração está desativada em Recursos ou Integrações. O plugin externo mantém seu próprio funcionamento.',
@@ -41495,10 +41748,21 @@ function writerLanguageToolSettings(plugin,panel){
  root.createEl('p',{cls:'setting-item-description',text:writerUi(
   'O idioma, a conta, o dicionário e a verificação automática do plugin externo são independentes dos do Basic. Propriedades lt-language, lt-autoCheck e lt-picky da nota podem substituir as preferências dele.',
   'The external plugin’s language, account, dictionary and automatic checking are independent of Basic. Note properties lt-language, lt-autoCheck and lt-picky can override its preferences.')});
+ const available=WRITER_COMPANION_GRAMMAR.filter(item=>writerLanguageToolPlugin(plugin,item.id));
+ if(available.length)new Setting(root).setName(writerUi('Plugin preferido','Preferred plugin'))
+  .setDesc(writerUi('Escolha qual integração externa o Basic controla neste modo.','Choose which external integration Basic controls in this mode.'))
+  .addDropdown(dropdown=>{
+   dropdown.addOption('',writerUi('Detectar automaticamente','Detect automatically'));
+   for(const item of available)dropdown.addOption(item.id,item.name+' · '+item.version);
+   dropdown.setValue(String(plugin.settings.reviewExternalTool||'')).onChange(async value=>{
+    plugin.settings.reviewExternalTool=value;await plugin.saveSettings();
+    for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[])leaf.view?.updateReviewEngineUI?.();
+   });
+  });
  new Setting(root).setName(writerUi('Configuração completa do plugin','Full plugin settings'))
   .addButton(button=>button.setButtonText(writerUi('Abrir configurações','Open settings')).setDisabled(!state.installed).onClick(()=>{
-   if(!writerLanguageToolInstalled(plugin))return;
-   plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.('languagetool');
+   const active=writerLanguageToolActive(plugin);if(!active.instance)return;
+   plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.(active.descriptor.settingsTabId);
   }));
  if(!state.canConfigure)return root;
  const feedback=root.createEl('p',{cls:'writer-grammar-feedback',attr:{role:'status','aria-live':'polite'}});
@@ -41506,7 +41770,7 @@ function writerLanguageToolSettings(plugin,panel){
   control.setDisabled(true);
   try{await writerLanguageToolUpdate(plugin,key,value);feedback.setText(writerUi('Preferência salva no LanguageTool.','Preference saved in LanguageTool.'));}
   catch(_){
-   const saved=writerLanguageToolInstalled(plugin)?.settings?.options?.[key];
+   const current=writerLanguageToolActive(plugin),saved=writerLanguageToolOptions(current.descriptor,current.instance)?.[key];
    if(typeof saved===typeof value)control.setValue(saved);
    feedback.setText(writerUi('Não foi possível salvar a preferência no LanguageTool.','Could not save the preference in LanguageTool.'));
   }
@@ -41520,16 +41784,16 @@ function writerLanguageToolSettings(plugin,panel){
   ['longCheckNotification','Avisar sobre verificações longas','Notify about long checks',
    'Útil quando o indicador da barra de status não está visível.','Useful when the status bar indicator is not visible.']
  ]){
-  if(typeof writerLanguageToolInstalled(plugin).settings.options[key]!=='boolean')continue;
+  if(typeof writerLanguageToolOptions(state.descriptor,state.instance)[key]!=='boolean')continue;
   new Setting(root).setName(writerUi(pt,en)).setDesc(writerUi(descPt,descEn))
-   .addToggle(control=>control.setValue(writerLanguageToolInstalled(plugin).settings.options[key])
+   .addToggle(control=>control.setValue(writerLanguageToolOptions(state.descriptor,state.instance)[key])
     .onChange(value=>persist(control,key,value)));
  }
- if(typeof writerLanguageToolInstalled(plugin).settings.options.staticLanguage==='string')new Setting(root).setName(writerUi('Idioma do plugin externo','External plugin language'))
+ if(typeof writerLanguageToolOptions(state.descriptor,state.instance).staticLanguage==='string')new Setting(root).setName(writerUi('Idioma do plugin externo','External plugin language'))
   .addDropdown(control=>{
    const languages=[['',writerUi('Detecção automática','Automatic detection')],['pt-BR','Português (Brasil)'],['pt-PT','Português (Portugal)'],
     ['en-US','English (US)'],['en-GB','English (UK)'],['es','Español'],['fr','Français'],['de-DE','Deutsch']];
-   const current=writerLanguageToolInstalled(plugin).settings.options.staticLanguage||'';
+   const current=writerLanguageToolOptions(state.descriptor,state.instance).staticLanguage||'';
    for(const [value,label] of languages)control.addOption(value,label);
    if(!languages.some(([value])=>value===current))control.addOption(current,current);
    control.setValue(current).onChange(value=>persist(control,'staticLanguage',value));
@@ -41539,7 +41803,7 @@ function writerLanguageToolSettings(plugin,panel){
 function writerLanguageToolPanel(view){
  const plugin=view.plugin,state=writerLanguageToolState(plugin);
  const info=view.reviewResults.createDiv({cls:'writer-review-external'});
- info.createEl('h4',{text:writerUi('LanguageTool externo','External LanguageTool')});
+ info.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
  info.createEl('p',{text:state.enabled?writerUi(
   'O plugin externo controla os sublinhados e as sugestões no editor. O Basic usa o idioma e a conta dele neste modo.',
   'The external plugin controls editor underlines and suggestions. Basic uses its language and account in this mode.'):
@@ -41550,7 +41814,7 @@ function writerLanguageToolPanel(view){
   const element=actions.createEl('button',{text:writerUi(pt,en)});element.disabled=!enabled;
   element.addEventListener('click',callback);return element;
  };
- for(const action of WRITER_COMPANION_GRAMMAR[0].actions.filter(item=>item.requiresEditor&&item.id!=='check')){
+ for(const action of state.descriptor.actions.filter(item=>item.requiresEditor&&item.id!=='check')){
   button(action.pt,action.en,state.commands[action.id],()=>{
    const file=view.reviewFilePath?plugin.app.vault.getAbstractFileByPath?.(view.reviewFilePath):plugin.app.workspace.getActiveFile?.();
    if(!file||!writerLanguageToolCommand(plugin,action.id,file))view.reviewStatus.setText(writerUi(
@@ -41583,7 +41847,7 @@ function writerLanguageToolPanel(view){
   });
  }
  button('Configurar LanguageTool','LanguageTool settings',state.installed,()=>{
-  plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.('languagetool');
+  plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.(state.descriptor.settingsTabId);
  });
  view.reviewStatus.setText(state.canCheck?writerUi('Controles do LanguageTool externo disponíveis.','External LanguageTool controls are ready.'):
   writerUi('LanguageTool externo indisponível ou integração desativada.','External LanguageTool unavailable or bridge disabled.'));
@@ -41601,7 +41865,7 @@ function writerLanguageToolRegister(plugin){
   if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
   wasActive=enabled;
   const state=writerLanguageToolState(plugin);
-  const fingerprint=JSON.stringify([state.installed,state.enabled,state.canCheck,state.canConfigure,state.version,state.automatic,state.commands]);
+  const fingerprint=JSON.stringify([state.id,state.installed,state.enabled,state.canCheck,state.canConfigure,state.version,state.automatic,state.commands]);
   if(fingerprint===previous&&!pendingRefresh)return;previous=fingerprint;pendingRefresh=false;
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[]){
    const view=leaf.view;
@@ -44466,16 +44730,21 @@ class DictionaryView extends ItemView{
        writerV101GrammarSelectionWindow(grammarText,editor,16000):null;
       const window=scoped||writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
       const hasProse=Boolean(window.text.trim());
-      const rawMatches=hasProse?await this.plugin.checkGrammar(window.text):[];
+      const effective=writerGrammarEffectiveSettings(this.plugin,file);
+      if(!automatic&&!effective.reviewIgnored&&hasProse&&window.text.trim().length>500&&this.plugin.settings.reviewLongCheckNotification!==false)
+       this.longCheckNotice=new Notice(msg('Verificando ortografia…','Checking spelling…'),30000);
+      const rawMatches=hasProse&&!effective.reviewIgnored?await this.plugin.checkGrammar(window.text,{file}):[];
       if(!current())return;
       // Never publish stale matches from a request that finished after the edit.
       const checkedSource=await writerCurrentText(this.plugin,file);
       if(!current())return;
       if(source!==checkedSource){changed();return;}
-      const ignored=new Set((this.plugin.settings.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
+      const ignored=new Set((effective.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
       const matches=rawMatches.filter(m=>Number.isInteger(m?.offset)&&m.offset>=0&&Number.isInteger(m.length)&&m.offset+m.length<=window.text.length)
        .map(m=>({...m,offset:m.offset+window.from}))
-       .filter(m=>writerGrammarMatchIsSafe(source,grammarText,m)&&!writerReviewIsAcceptedWord(this.plugin.settings,source,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,source,m))&&(!this.plugin.settings.reviewIgnoreWhitespace||meaningfulGrammarMatch(source,m))&&!ignored.has(String(m.rule?.id||'').toUpperCase()));
+       .filter(m=>writerGrammarMatchIsSafe(source,grammarText,m)&&!writerReviewIsAcceptedWord(this.plugin.settings,source,m)&&
+        !writerReviewIsAcceptedWord(effective,source,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,source,m))&&
+        (!effective.reviewIgnoreWhitespace||meaningfulGrammarMatch(source,m))&&!ignored.has(String(m.rule?.id||'').toUpperCase()));
       if(hasProse&&this.plugin.settings.reviewAutoOpenNote!==false)await this.plugin.openReviewNote(file);
       if(!current())return;
       const openedSource=await writerCurrentText(this.plugin,file);
@@ -44484,7 +44753,8 @@ class DictionaryView extends ItemView{
       this.plugin.reviewSource=source;
       this.grammarCheckedPath=file.path;this.grammarCheckedSource=source;
       this.plugin.showReviewMarks(file,matches);
-      const summary=hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
+      const summary=effective.reviewIgnored?msg('verificação ignorada pelas propriedades da nota','checking skipped by note properties'):
+       hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
        msg('sugestões encontradas','suggestions found')):msg('Nenhum texto para revisar','No text to review');
       this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):'')+(window.scoped?msg(' (seleção)',' (selection)'):''));
       if(matches.length||(hasProse&&!window.partial))this.renderGrammarResults(file,source,matches);
@@ -44504,6 +44774,7 @@ class DictionaryView extends ItemView{
    this.reviewStatus.setText(e.code==='WRITER_GRAMMAR_CANCELLED'?msg('Verificação cancelada. Use Revisar para tentar novamente.','Check cancelled. Use Review to try again.'):msg('Falha: ','Failed: ')+(e.message||String(e)));
   }
   finally{
+   this.longCheckNotice?.hide?.();this.longCheckNotice=null;
    if(this.reviewToken===reviewToken){
     this.reviewBusy=false;this.reviewManualPath=null;
     if(current()&&this.plugin.autoGrammar?.pendingPath===file.path&&!this.plugin.autoGrammar.timer)this.plugin.autoGrammar.schedule(file);
@@ -44516,7 +44787,7 @@ class DictionaryView extends ItemView{
   const current=()=>this.reviewToken===reviewToken&&writerModuleOn(this.plugin,'review')&&
    this.plugin.settings.reviewEngine!=='external'&&this.reviewFilePath===file.path&&this.activeTab==='review'&&this.reviewMode?.value==='grammar';
   const scopes=writerGrammarLocalScopes(before,after,start,oldEnd,newEnd,preferParagraph);
-  const masked=prepareGrammarText(after);
+  const masked=prepareGrammarText(after),effective=writerGrammarEffectiveSettings(this.plugin,file);
   const preserved=writerGrammarPreserveOutside(previousMatches,scopes.old,after.length-before.length)
    .filter(match=>writerGrammarMatchIsSafe(after,masked,match));
   this.grammarCheckedPath=null;this.grammarCheckedSource=null;
@@ -44540,17 +44811,17 @@ class DictionaryView extends ItemView{
   publish(preserved,msg('Reanalisando apenas ','Rechecking only ')+
    (scopes.next.kind==='sentence'?msg('a sentença alterada…','the changed sentence…'):msg('o trecho alterado…','the changed passage…')));
   try{
-   const raw=await this.plugin.checkGrammar(masked.slice(scopes.next.from,scopes.next.to));
+   const raw=await this.plugin.checkGrammar(masked.slice(scopes.next.from,scopes.next.to),{file});
    if(!current())return false;
    const checkedSource=await writerCurrentText(this.plugin,file);
    if(!current())return false;
    if(after!==checkedSource)return discardStale();
-   const ignored=new Set((this.plugin.settings.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
+   const ignored=new Set((effective.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
    const revised=raw.map(m=>({...m,offset:m.offset+scopes.next.from}))
     .filter(m=>m.offset>=scopes.next.from&&m.offset+m.length<=scopes.next.to&&
      writerGrammarMatchIsSafe(after,masked,m)&&
-     !writerReviewIsAcceptedWord(this.plugin.settings,after,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,after,m))&&
-     (!this.plugin.settings.reviewIgnoreWhitespace||meaningfulGrammarMatch(after,m))&&
+     !writerReviewIsAcceptedWord(this.plugin.settings,after,m)&&!writerReviewIsAcceptedWord(effective,after,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,after,m))&&
+     (!effective.reviewIgnoreWhitespace||meaningfulGrammarMatch(after,m))&&
      !ignored.has(String(m.rule?.id||'').toUpperCase()));
    const all=[...preserved,...revised].sort((a,b)=>a.offset-b.offset||a.length-b.length);
    const count=all.length+' '+(all.length===1?msg('sugestão','suggestion'):msg('sugestões','suggestions'));
@@ -45426,7 +45697,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         }
       }
     }
-    this.settings=Object.assign({},DEFAULTS,saved);if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
+    this.settings=Object.assign({},DEFAULTS,saved);this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
@@ -45803,7 +46074,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   async reviewWithExternalLanguageTool(file,view){
     return writerLanguageToolReview(this,file,view);
   }
-  async checkGrammar(text){return writerGrammarRequest(this,text);}
+  async checkGrammar(text,options={}){return writerGrammarRequest(this,text,options);}
   async reviewWithAI(text,mode,file){
     const instructions={
       style:'Review this text as a writing editor. Discuss clarity, rhythm, repetition, voice, dialogue, and flow. Identify specific passages and explain why a change might help, then offer 2-3 alternatives. Preserve the author voice. Do not rewrite the full document. Use Markdown.',

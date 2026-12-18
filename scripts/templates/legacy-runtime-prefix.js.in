@@ -53,7 +53,7 @@ function writerMappedReviewMark(cm,position,requested){
 function writerGrammarSeverity(match){
  const category=String(match?.rule?.category?.id||'').toUpperCase();
  const rule=String(match?.rule?.id||'').toUpperCase();
- if(category==='TYPOS'||/SPELLING|ORTHOGRAPHY/.test(rule))return 'major';
+ if(category==='TYPOS'||category==='PUNCTUATION'||/SPELLING|ORTHOGRAPHY|SPELLER/.test(rule))return 'major';
  if(['STYLE','REDUNDANCY','COLLOQUIALISMS','SYNONYMS'].includes(category))return 'style';
  return 'minor';
 }
@@ -106,5 +106,5 @@ function meaningfulGrammarMatch(source,match){
 }
 
 const msg=(pt,en)=>getLocale()==='pt'?pt:en;
-const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter'};
+const DEFAULTS = {dictionaryFileName:'Dicionario.md', onlineMode:'ask', importMode:'confirm', ignoreAccents:true, onlineLanguage:'pt', historyEnabled:false,provider:'openai',yomitanDictionaries:[],aiKeys:{},aiModels:{},customEndpoint:'',customHeaders:'',translationProvider:'openai',translationKeys:{},translationEndpoint:'',translationAzureRegion:'',sourceLanguage:'auto',targetLanguage:'pt',detectionMode:'translate',writerContext:'',ollamaEndpoint:'http://127.0.0.1:11434/v1/chat/completions',prompts:{},assistantProvider:'',assistantModel:'',assistantTemperature:0.7,assistantSendTemperature:true,assistantPrompt:'',reviewLanguage:'pt-BR',reviewEndpoint:'https://api.languagetool.org/v2/check',reviewApiKey:'',reviewProfile:'',reviewMode:'grammar',reviewStylePrompt:'',reviewBetaPrompt:'',reviewExplainPrompt:'',reviewProvider:'',reviewModel:'',reviewMaxChars:14000,reviewIgnoreWhitespace:true,reviewIgnoreRules:'',reviewCustomWords:[],reviewAutoOpenNote:true,reviewPopupEnabled:true,chatSendShortcut:'enter',reviewPickyMode:false,reviewMotherTongue:'',reviewEnabledRules:'',reviewEnabledCategories:'',reviewDisabledCategories:'',reviewPreferredLanguages:'',reviewLanguageVariety:{en:'en-US',de:'de-DE',pt:'pt-BR',ca:'ca-ES',es:'es'},reviewOtherLanguages:'check',reviewCheckOnOpen:false,reviewLongCheckNotification:true,reviewExcludedPaths:'',reviewExternalTool:''};
 const normalize = (s, accents=true) => (accents ? s.normalize('NFD').replace(/[\u0300-\u036f]/g,'') : s).toLocaleLowerCase().trim();

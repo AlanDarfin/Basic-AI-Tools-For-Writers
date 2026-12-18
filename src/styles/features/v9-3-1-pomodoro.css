@@ -14,16 +14,25 @@
  color:var(--basic-ui-muted,var(--text-muted));background:var(--basic-ui-surface,var(--background-secondary));
  border:1px solid var(--basic-ui-border,var(--background-modifier-border));
  border-radius:var(--basic-ui-radius-small,var(--radius-s));cursor:pointer;
+ transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.writer-v931-pomodoro-modes button:hover{
+ background:var(--basic-ui-hover,var(--background-modifier-hover));color:var(--basic-ui-text,var(--text-normal));
 }
 .writer-v931-pomodoro-modes button.is-active{
- color:var(--basic-ui-text,var(--text-normal));border-color:var(--basic-ui-accent,var(--interactive-accent));
- background:var(--basic-ui-hover,var(--background-modifier-hover));
+ color:var(--text-accent);border-color:var(--basic-ui-accent,var(--interactive-accent));
+ background:color-mix(in srgb,var(--basic-ui-accent,var(--interactive-accent)) 12%,var(--basic-ui-bg,var(--background-primary)));
+ font-weight:var(--font-semibold);
 }
 .writer-v931-pomodoro-clock{
  text-align:center;color:var(--basic-ui-text,var(--text-normal));
  font-size:clamp(40px,8vw,68px);
  font-weight:600;line-height:1.15;letter-spacing:.015em;
  font-variant-numeric:tabular-nums;
+ padding:18px 12px;
+ border:1px solid var(--basic-ui-border,var(--background-modifier-border));
+ border-radius:var(--radius-l,12px);
+ background:var(--basic-ui-surface,var(--background-secondary));
 }
 .writer-v931-pomodoro-phase{
  color:var(--basic-ui-muted,var(--text-muted));font-size:var(--font-ui-small);text-align:center;

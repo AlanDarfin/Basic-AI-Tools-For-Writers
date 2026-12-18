@@ -7,23 +7,25 @@
 .writer-grammar-external-settings>h4{margin:0 0 6px;font-size:var(--font-ui-medium)}
 .writer-grammar-external-settings .setting-item-control{min-width:0;max-width:100%}
 .writer-grammar-external-settings select{max-width:100%}
-.writer-grammar-external-compat .cm-tooltip .lt-tooltip{
+.writer-grammar-external-compat .cm-tooltip .lt-tooltip,
+.writer-grammar-external-compat .cm-tooltip .lt-predictions-container,
+.writer-grammar-external-compat .cm-tooltip .lt-predictions-container-glass{
  max-width:calc(100vw - 40px);max-height:calc(70vh - 40px);overflow-y:auto;
  overflow-wrap:anywhere;overscroll-behavior:contain;
 }
-.is-mobile.writer-grammar-external-compat .cm-tooltip .lt-tooltip .lt-buttoncontainer{
+.is-mobile.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-buttoncontainer{
  display:flex;flex-wrap:wrap;gap:4px;
 }
-.is-mobile.writer-grammar-external-compat .cm-tooltip .lt-tooltip .lt-buttoncontainer>button{
+.is-mobile.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-buttoncontainer>button{
  min-height:44px;white-space:normal;max-width:100%;
 }
-.is-mobile.writer-grammar-external-compat .cm-tooltip .lt-tooltip .lt-ignore-container{
+.is-mobile.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) :is(.lt-ignore-container,.lt-ignorecontainer){
  flex-wrap:wrap;gap:4px;
 }
-.is-mobile.writer-grammar-external-compat .cm-tooltip .lt-tooltip .lt-ignore-btn{
+.is-mobile.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-ignore-btn{
  min-height:44px;min-width:80px;
 }
-.is-mobile.writer-grammar-external-compat .cm-tooltip .lt-tooltip .lt-info-button{min-height:44px;min-width:44px}
+.is-mobile.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-info-button{min-height:44px;min-width:44px}
 @media(max-width:600px){
  .writer-grammar-external-settings{padding:10px}
  .writer-grammar-external-settings .setting-item{align-items:stretch}

@@ -540,16 +540,21 @@ class DictionaryView extends ItemView{
        writerV101GrammarSelectionWindow(grammarText,editor,16000):null;
       const window=scoped||writerAutoGrammarWindow(grammarText,offset,automatic?(this.plugin.settings.autoGrammar?.maxWindowChars||12000):16000);
       const hasProse=Boolean(window.text.trim());
-      const rawMatches=hasProse?await this.plugin.checkGrammar(window.text):[];
+      const effective=writerGrammarEffectiveSettings(this.plugin,file);
+      if(!automatic&&!effective.reviewIgnored&&hasProse&&window.text.trim().length>500&&this.plugin.settings.reviewLongCheckNotification!==false)
+       this.longCheckNotice=new Notice(msg('Verificando ortografia…','Checking spelling…'),30000);
+      const rawMatches=hasProse&&!effective.reviewIgnored?await this.plugin.checkGrammar(window.text,{file}):[];
       if(!current())return;
       // Never publish stale matches from a request that finished after the edit.
       const checkedSource=await writerCurrentText(this.plugin,file);
       if(!current())return;
       if(source!==checkedSource){changed();return;}
-      const ignored=new Set((this.plugin.settings.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
+      const ignored=new Set((effective.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
       const matches=rawMatches.filter(m=>Number.isInteger(m?.offset)&&m.offset>=0&&Number.isInteger(m.length)&&m.offset+m.length<=window.text.length)
        .map(m=>({...m,offset:m.offset+window.from}))
-       .filter(m=>writerGrammarMatchIsSafe(source,grammarText,m)&&!writerReviewIsAcceptedWord(this.plugin.settings,source,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,source,m))&&(!this.plugin.settings.reviewIgnoreWhitespace||meaningfulGrammarMatch(source,m))&&!ignored.has(String(m.rule?.id||'').toUpperCase()));
+       .filter(m=>writerGrammarMatchIsSafe(source,grammarText,m)&&!writerReviewIsAcceptedWord(this.plugin.settings,source,m)&&
+        !writerReviewIsAcceptedWord(effective,source,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,source,m))&&
+        (!effective.reviewIgnoreWhitespace||meaningfulGrammarMatch(source,m))&&!ignored.has(String(m.rule?.id||'').toUpperCase()));
       if(hasProse&&this.plugin.settings.reviewAutoOpenNote!==false)await this.plugin.openReviewNote(file);
       if(!current())return;
       const openedSource=await writerCurrentText(this.plugin,file);
@@ -558,7 +563,8 @@ class DictionaryView extends ItemView{
       this.plugin.reviewSource=source;
       this.grammarCheckedPath=file.path;this.grammarCheckedSource=source;
       this.plugin.showReviewMarks(file,matches);
-      const summary=hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
+      const summary=effective.reviewIgnored?msg('verificação ignorada pelas propriedades da nota','checking skipped by note properties'):
+       hasProse?matches.length+' '+(matches.length===1?msg('sugestão encontrada','suggestion found'):
        msg('sugestões encontradas','suggestions found')):msg('Nenhum texto para revisar','No text to review');
       this.reviewStatus.setText(file.path+' · '+summary+(window.partial?msg(' (trecho próximo ao cursor)',' (near cursor)'):'')+(window.scoped?msg(' (seleção)',' (selection)'):''));
       if(matches.length||(hasProse&&!window.partial))this.renderGrammarResults(file,source,matches);
@@ -578,6 +584,7 @@ class DictionaryView extends ItemView{
    this.reviewStatus.setText(e.code==='WRITER_GRAMMAR_CANCELLED'?msg('Verificação cancelada. Use Revisar para tentar novamente.','Check cancelled. Use Review to try again.'):msg('Falha: ','Failed: ')+(e.message||String(e)));
   }
   finally{
+   this.longCheckNotice?.hide?.();this.longCheckNotice=null;
    if(this.reviewToken===reviewToken){
     this.reviewBusy=false;this.reviewManualPath=null;
     if(current()&&this.plugin.autoGrammar?.pendingPath===file.path&&!this.plugin.autoGrammar.timer)this.plugin.autoGrammar.schedule(file);
@@ -590,7 +597,7 @@ class DictionaryView extends ItemView{
   const current=()=>this.reviewToken===reviewToken&&writerModuleOn(this.plugin,'review')&&
    this.plugin.settings.reviewEngine!=='external'&&this.reviewFilePath===file.path&&this.activeTab==='review'&&this.reviewMode?.value==='grammar';
   const scopes=writerGrammarLocalScopes(before,after,start,oldEnd,newEnd,preferParagraph);
-  const masked=prepareGrammarText(after);
+  const masked=prepareGrammarText(after),effective=writerGrammarEffectiveSettings(this.plugin,file);
   const preserved=writerGrammarPreserveOutside(previousMatches,scopes.old,after.length-before.length)
    .filter(match=>writerGrammarMatchIsSafe(after,masked,match));
   this.grammarCheckedPath=null;this.grammarCheckedSource=null;
@@ -614,17 +621,17 @@ class DictionaryView extends ItemView{
   publish(preserved,msg('Reanalisando apenas ','Rechecking only ')+
    (scopes.next.kind==='sentence'?msg('a sentença alterada…','the changed sentence…'):msg('o trecho alterado…','the changed passage…')));
   try{
-   const raw=await this.plugin.checkGrammar(masked.slice(scopes.next.from,scopes.next.to));
+   const raw=await this.plugin.checkGrammar(masked.slice(scopes.next.from,scopes.next.to),{file});
    if(!current())return false;
    const checkedSource=await writerCurrentText(this.plugin,file);
    if(!current())return false;
    if(after!==checkedSource)return discardStale();
-   const ignored=new Set((this.plugin.settings.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
+   const ignored=new Set((effective.reviewIgnoreRules||'').split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(Boolean));
    const revised=raw.map(m=>({...m,offset:m.offset+scopes.next.from}))
     .filter(m=>m.offset>=scopes.next.from&&m.offset+m.length<=scopes.next.to&&
      writerGrammarMatchIsSafe(after,masked,m)&&
-     !writerReviewIsAcceptedWord(this.plugin.settings,after,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,after,m))&&
-     (!this.plugin.settings.reviewIgnoreWhitespace||meaningfulGrammarMatch(after,m))&&
+     !writerReviewIsAcceptedWord(this.plugin.settings,after,m)&&!writerReviewIsAcceptedWord(effective,after,m)&&(typeof writerV101ProjectAcceptedWord!=='function'||!writerV101ProjectAcceptedWord(this.plugin,file,after,m))&&
+     (!effective.reviewIgnoreWhitespace||meaningfulGrammarMatch(after,m))&&
      !ignored.has(String(m.rule?.id||'').toUpperCase()));
    const all=[...preserved,...revised].sort((a,b)=>a.offset-b.offset||a.length-b.length);
    const count=all.length+' '+(all.length===1?msg('sugestão','suggestion'):msg('sugestões','suggestions'));
@@ -1500,7 +1507,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         }
       }
     }
-    this.settings=Object.assign({},DEFAULTS,saved);if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
+    this.settings=Object.assign({},DEFAULTS,saved);this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
@@ -1877,7 +1884,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   async reviewWithExternalLanguageTool(file,view){
     return writerLanguageToolReview(this,file,view);
   }
-  async checkGrammar(text){return writerGrammarRequest(this,text);}
+  async checkGrammar(text,options={}){return writerGrammarRequest(this,text,options);}
   async reviewWithAI(text,mode,file){
     const instructions={
       style:'Review this text as a writing editor. Discuss clarity, rhythm, repetition, voice, dialogue, and flow. Identify specific passages and explain why a change might help, then offer 2-3 alternatives. Preserve the author voice. Do not rewrite the full document. Use Markdown.',

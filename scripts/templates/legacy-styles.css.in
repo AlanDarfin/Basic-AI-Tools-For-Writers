@@ -3826,15 +3826,6 @@ body:not(.is-mobile) .writer-project-root .writer-project-series-row{
  min-width:0;
  overflow-wrap:anywhere;
 }
-.writer-review-external .writer-tools-v3-actions{
- display:flex;
- flex-wrap:wrap;
- gap:6px;
-}
-.writer-review-external .writer-tools-v3-actions>button{
- flex:1 1 130px;
- min-width:0;
-}
 .writer-tools-v3 .writer-tools-v3-tabs.writer-tools-v3-tabs{
  scroll-snap-type:none;
  scroll-behavior:auto;

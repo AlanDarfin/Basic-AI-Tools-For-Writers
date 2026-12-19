@@ -1,3 +1,13 @@
+## 17.7.0 — Revisão, barra de edição e navegação
+
+- Revisão do LanguageTool mostra categoria, trecho contextual destacado e gravidade dos achados; popovers externos mais adequados a telas estreitas.
+- Transformações locais existentes disponíveis como ações opcionais da barra, sem mudar os padrões.
+- Atalhos opcionais e desligados por padrão para Copilot: chat rápido, nova conversa e contexto da seleção; sem comandos autônomos.
+- Nova seção pesquisável Novidades do Basic, categorias nos resultados e hierarquia visível nas configurações.
+- Configurações, conteúdo das notas, dicionários locais e IDs de comandos preservados.
+
+[Notas completas em português e inglês](docs/releases/17.7.0.md)
+
 ## 17.6.0 — Blocos editoriais reutilizáveis
 
 - Novos formatos Markdown na barra de edição e no menu de contexto: quebra de cena, epígrafe com autoria, modelo de carta e versos/poesia.

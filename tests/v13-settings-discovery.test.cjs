@@ -79,6 +79,25 @@ const row=(parent,title)=>{
  const setting=new Setting(parent).setName(title);return {row:setting.row,control:setting.controls.createEl('input',{attr:{type:'text'}})};
 };
 
+test('whats-new cards, section breadcrumb and grouped results are discoverable',()=>{
+ const catalog=read('src/settings/settings-catalog.js');
+ assert.match(catalog,/id:'whatsNew'/);
+ assert.match(catalog,/function writerSettingsGroupOf/);
+ const ui=read('src/core/ui-foundation.js'),search=read('src/workspace/workspace-ux.js');
+ assert.match(ui,/writerSettingsCategoryLabel\(entry\?\.id\)/);
+ assert.match(search,/writer-v1050-result-category/);
+ assert.match(search,/group\.title\+\(category\?' · '\+category:''\)/);
+ const whats=read('src/settings/whats-new.js');
+ assert.match(whats,/Revisão gramatical mais legível/);
+ assert.match(whats,/Integrações ao vivo/);
+ const compiled=read('scripts/templates/legacy-runtime-suffix.js.in')+catalog+ui;
+ assert.ok(compiled.includes('writerSettingsGroupOf'));
+ const styles=read('src/styles/features/v13-7-settings.css');
+ assert.ok(styles.includes('writer-v1050-result-category'));
+ assert.ok(styles.includes('writer-v137-settings-eyebrow'));
+ assert.ok(styles.includes('writer-v18-whats-new-item'));
+});
+
 test('settings are searchable on a fresh page in both languages, including renamed and disabled-feature destinations',()=>{
  for(const language of ['pt','en']){
   const h=fixture(language),sections=h.api.WRITER_SETTINGS_CATALOG.map(item=>[item.id,language==='pt'?item.pt:item.en]);

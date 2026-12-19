@@ -50,6 +50,20 @@ const WRITER_COMPANION_NOTES=[
   ]
  },
  {
+  id:'copilot',name:'Copilot',repository:'https://github.com/logancyang/obsidian-copilot',
+  revision:'installed-4.2.0',license:'not-stated',version:'4.2.0',settingsTabId:'copilot',mobile:true,
+  viewTypes:['copilot-chat-view','copilot-relevant-notes-view'],
+  descriptionPt:'Atalhos para abrir o chat rápido do Copilot e adicionar uma seleção ao contexto. O Basic não acessa modelos, credenciais, agentes ou ferramentas autônomas.',
+  descriptionEn:'Shortcuts to open Copilot Quick Chat and add a selection to its context. Basic does not access models, credentials, agents or autonomous tools.',
+  notesPt:'Desligado por padrão. O texto só é enviado quando você usa o próprio Copilot para enviar a mensagem.',
+  notesEn:'Off by default. Text is sent only when you use Copilot itself to submit a message.',
+  actions:[
+   {id:'open-chat',pt:'Abrir chat rápido do Copilot',en:'Open Copilot Quick Chat',command:'copilot:chat-open-window',effect:'panel'},
+   {id:'new-chat',pt:'Nova conversa rápida do Copilot',en:'New Copilot Quick Chat',command:'copilot:new-chat',effect:'create'},
+   {id:'add-selection',pt:'Adicionar seleção ao contexto do Copilot',en:'Add selection to Copilot context',command:'copilot:add-selection-to-chat-context',effect:'context',requiresEditor:true,requiresSelection:true,desktopOnly:true}
+  ]
+ },
+ {
   id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],

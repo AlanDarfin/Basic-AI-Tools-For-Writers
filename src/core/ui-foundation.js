@@ -150,7 +150,8 @@ function writerV131RankSettings(entries,query,limit=18){
  };
  return (Array.isArray(entries)?entries:[]).map(entry=>{
   const title=writerV13SearchText(entry?.title),context=writerV13SearchText(
-   [entry?.section,entry?.description,entry?.keywords,entry?.id].join(' '));
+   [entry?.section,entry?.description,entry?.keywords,entry?.id].join(' ')+' '+
+   (typeof writerSettingsCategoryLabel==='function'?writerSettingsCategoryLabel(entry?.id):''));
   let score=0;
   for(const term of words){
    const first=writerV131TokenScore(title,term);

@@ -38,6 +38,7 @@ test('catalog uses audited native command namespaces, exposes both languages and
  const {api}=harness(),catalog=api.WRITER_COMPANION_NOTES;
  for(const item of catalog){
   if(item.id==='companion'){assert.equal(item.revision,'installed-1.8.0');assert.equal(item.license,'not-stated');}
+  else if(item.id==='copilot'){assert.equal(item.revision,'installed-4.2.0');assert.equal(item.license,'not-stated');}
   else{assert.match(item.revision,/^[a-f0-9]{40}$/);assert.equal(item.license,'MIT');}
   assert.equal(item.settingsTabId,item.id);
   for(const action of item.actions){assert.ok(action.pt);assert.ok(action.en);assert.ok(action.command.startsWith(item.id+':'));}

@@ -246,10 +246,12 @@ function writerV1050SearchGroups(entries){
  return groups;
 }
 function writerV1050SearchTarget(container,entry,activate){
+ const category=typeof writerSettingsCategoryLabel==='function'?writerSettingsCategoryLabel(entry.id):'';
  const node=container.createDiv({cls:'writer-v1050-result-target',attr:{
   role:'button',tabindex:'0',
-  'aria-label':writerUi('Abrir ','Open ')+entry.title+' · '+entry.section
+  'aria-label':writerUi('Abrir ','Open ')+entry.title+' · '+(category||entry.section)
  }});
+ if(category)node.createSpan({cls:'writer-v1050-result-category',text:category});
  node.createSpan({cls:'writer-v1050-result-target-text',text:entry.section});
  node.addEventListener('click',()=>activate(entry));
  node.addEventListener('keydown',event=>{
@@ -326,7 +328,9 @@ function writerWorkspaceBindSearch(root,sections,onOpen,getPanel,getActive,id='w
   const list=feedback.createDiv({cls:'writer-v1050-result-list',attr:{role:'list'}});
   for(const group of grouped){
    const row=list.createDiv({cls:'writer-v1050-result-group',attr:{role:'listitem'}});
-   row.createDiv({cls:'writer-v1050-result-title',text:group.title});
+   const category=typeof writerSettingsCategoryLabel==='function'?
+    writerSettingsCategoryLabel(group.entries[0]?.id):'';
+   row.createDiv({cls:'writer-v1050-result-title',text:group.title+(category?' · '+category:'')});
    const destinations=row.createDiv({cls:'writer-v1050-result-targets'});
    for(const entry of group.entries)targets.push(writerV1050SearchTarget(destinations,entry,jump));
   }

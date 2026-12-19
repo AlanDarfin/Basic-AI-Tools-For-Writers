@@ -21,7 +21,7 @@ function writerCompanionConfig(plugin){
  const old=plugin.settings.companionCompatibility;
  const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
  if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=item.id!=='companion';
+ for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=!['companion','copilot'].includes(item.id);
  if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
  if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
  if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
@@ -269,6 +269,34 @@ async function writerCompanionOpen(plugin,role){
  modal.refresh=()=>writerCompanionRender(plugin,modal.contentEl,context);
  plugin._writerCompanionSyncModal=modal;modal.open();return true;
 }
+function writerCompanionRegisterCopilotCommands(plugin){
+ if(typeof plugin?.addCommand!=='function')return;
+ const item=writerCompanionCatalog().find(entry=>entry.id==='copilot');
+ const open=item?.actions.find(action=>action.id==='open-chat');
+ const fresh=item?.actions.find(action=>action.id==='new-chat');
+ const selection=item?.actions.find(action=>action.id==='add-selection');
+ const run=action=>{
+  if(action)void writerCompanionRun(plugin,'copilot',action.id);
+ };
+ if(open)plugin.addCommand({id:'v17-copilot-open-quick-chat',name:writerUi('Copilot: abrir chat rápido','Copilot: open Quick Chat'),
+  checkCallback:checking=>{
+   if(!writerCompanionActionAvailable(plugin,item,open))return false;
+   if(!checking)run(open);return true;
+  }});
+ if(fresh)plugin.addCommand({id:'v17-copilot-new-quick-chat',name:writerUi('Copilot: nova conversa rápida','Copilot: new Quick Chat'),
+  checkCallback:checking=>{
+   if(!writerCompanionActionAvailable(plugin,item,fresh))return false;
+   if(!checking)run(fresh);return true;
+  }});
+ if(selection)plugin.addCommand({id:'v17-copilot-add-selection',name:writerUi('Copilot: adicionar seleção ao contexto','Copilot: add selection to context'),
+  editorCheckCallback:(checking,editor)=>{
+   if(!writerCompanionActionAvailable(plugin,item,selection)||!editor?.getSelection?.().trim())return false;
+   const context=writerCompanionEditorContext(plugin);
+   if(!context||context.editor!==editor)return false;
+   if(!checking)void writerCompanionRun(plugin,'copilot',selection.id,context);
+   return true;
+  }});
+}
 function writerCompanionDropLegacyLeaves(plugin){
  const ws=plugin.app.workspace;
  const leaves=new Set(ws.getLeavesOfType(WRITER_COMPANION_VIEW)||[]);
@@ -278,6 +306,7 @@ function writerCompanionDropLegacyLeaves(plugin){
 function writerCompanionRegister(plugin){
  if(plugin._writerCompanionManager)return;
  writerCompanionConfig(plugin);
+ writerCompanionRegisterCopilotCommands(plugin);
  if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(plugin);
  const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
  const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;

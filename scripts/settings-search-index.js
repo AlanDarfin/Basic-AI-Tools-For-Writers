@@ -51,6 +51,8 @@ const routes=[
  ['v9Explorer','v13/native-support-settings','writerNativeExplorerSupportSettings'],
  ['tts','v13/companion-bridge','writerCompanionSpeechSettings'],
  ['review','v13/grammar-companion','writerLanguageToolSettings'],
+ ['whatsNew','v18/whats-new','writerV13RenderWhatsNew'],
+
  ['extendedSyntax','v5/extended-syntax','renderSettings'],
  ['extendedSyntax','v10/inline-alignment','writerV102AlignSettings'],
  ['pandocSyntax','v5/pandoc-syntax','renderSettings'],

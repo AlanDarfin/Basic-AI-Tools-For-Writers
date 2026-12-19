@@ -16,6 +16,7 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'modules',group:'general',pt:'Recursos',en:'Features',descriptionPt:'Escolha quais recursos aparecem nos painéis, menus e comandos.',descriptionEn:'Choose the features shown in panes, menus and commands.',keywords:'módulos modules visibility ocultar hide ativar enabled'},
  {id:'workspaceProfiles',group:'general',pt:'Perfis de escrita',en:'Writing profiles',descriptionPt:'Salve combinações de preferências e desfaça a última aplicação.',descriptionEn:'Save combinations of preferences and undo the last application.'},
  {id:'diagnostics',group:'general',pt:'Diagnóstico e atalhos',en:'Diagnostics & shortcuts',descriptionPt:'Confira o estado local e possíveis conflitos de atalhos.',descriptionEn:'Check local status and possible shortcut conflicts.'},
+ {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot companion toolbar'},
  {id:'compatibility',group:'general',pt:'Compatibilidade',en:'Compatibility',descriptionPt:'Controle o carregamento dos recursos avançados após reiniciar.',descriptionEn:'Control advanced feature loading after restarting.'},
  {id:'homepage',group:'customize',pt:'Página inicial',en:'Homepage',descriptionPt:'Busca, atalhos, widgets e livros na página inicial.',descriptionEn:'Search, shortcuts, widgets and books on the homepage.',modules:['writingHome']},
  {id:'v9Explorer',group:'customize',pt:'Explorador de arquivos',en:'File explorer',descriptionPt:'Ícones, cores, prévias e apresentação das pastas.',descriptionEn:'Icons, colors, previews and folder presentation.',modules:['nativeExplorer']},
@@ -84,6 +85,12 @@ let writerSettingsInstance=0;
 function writerSettingsResolveSection(id){return id==='integrationsV4'?'editorAdvanced':id;}
 function writerSettingsSections(){return WRITER_SETTINGS_CATALOG.map(item=>[item.id,writerUi(item.pt,item.en)]);}
 function writerSettingsGroups(){return WRITER_SETTINGS_GROUPS.map(item=>[item.id,writerUi(item.pt,item.en),WRITER_SETTINGS_CATALOG.filter(section=>section.group===item.id).map(section=>section.id)]);}
+function writerSettingsGroupOf(id){return WRITER_SETTINGS_GROUPS.find(group=>
+ WRITER_SETTINGS_CATALOG.some(section=>section.id===id&&section.group===group.id))||WRITER_SETTINGS_GROUPS[0];}
+function writerSettingsCategoryLabel(id){
+ const group=writerSettingsGroupOf(id);
+ return writerUi(group?.pt||'',group?.en||'');
+}
 function writerSettingsRenderDirectory(heading,root,id,openSection){
  const label=writerUi('Todas as seções','All sections');
  const toggle=heading.createEl('button',{cls:'writer-settings-directory-toggle',attr:{
@@ -153,6 +160,8 @@ function writerSettingsRenderShortcuts(plugin,container,open){
  container.empty();
  const cfg=writerSettingsNavigation(plugin.settings),favorites=cfg.favorites;
  const recent=(plugin.writerRecentSettings||[]).filter(id=>id!==plugin.writerSettingsTab?.activeSettingsTab&&!favorites.includes(id)).slice(0,4);
+ const suggestions=WRITER_SETTINGS_CATALOG.filter(item=>item.id==='whatsNew').map(item=>item.id)
+  .filter(id=>id!==plugin.writerSettingsTab?.activeSettingsTab&&!favorites.includes(id)&&!recent.includes(id));
  const add=(ids,pt,en,collapsible=false)=>{
   if(!ids.length)return;
   let host=container;
@@ -172,7 +181,7 @@ function writerSettingsRenderShortcuts(plugin,container,open){
    button.addEventListener('click',()=>open(id));
   }
  };
- add(favorites,'Favoritos','Favorites');add(recent,'Recentes nesta sessão','Recent this session',true);
+ add(favorites,'Favoritos','Favorites');add(suggestions,'Novidades','What’s new');add(recent,'Recentes nesta sessão','Recent this session',true);
  container.hidden=!container.childElementCount;
 }
 function writerSettingsFinishPanel(panel,id){
@@ -207,7 +216,10 @@ function writerSettingsLabelControls(root){
 function writerSettingsRenderHeader(plugin,panel,id,open,refresh){
  const meta=WRITER_SETTINGS_CATALOG.find(item=>item.id===id);if(!meta)return;
  const header=panel.createDiv({cls:'writer-v137-settings-heading'});
- header.createEl('h3',{text:writerUi(meta.pt,meta.en)});
+ const titles=header.createDiv({cls:'writer-v137-settings-titles'});
+ const group=writerSettingsGroupOf(id);
+ titles.createSpan({cls:'writer-v137-settings-eyebrow',text:writerUi(group.pt,group.en)});
+ titles.createEl('h3',{text:writerUi(meta.pt,meta.en)});
  const favorite=header.createEl('button',{cls:'writer-v137-settings-favorite',attr:{type:'button'}});
  const update=()=>{
   const active=writerSettingsNavigation(plugin.settings).favorites.includes(id);

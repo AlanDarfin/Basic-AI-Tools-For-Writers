@@ -3873,6 +3873,31 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Value"
  },
  {
+  "id": "whatsNew",
+  "titlePt": "Revisão gramatical mais legível",
+  "titleEn": "Clearer grammar review"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Painel mais fácil de navegar",
+  "titleEn": "Easier settings navigation"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Ponte com o LanguageTool",
+  "titleEn": "LanguageTool bridge"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Integrações ao vivo",
+  "titleEn": "Live integrations"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Transformações de texto na barra",
+  "titleEn": "Text transforms in the toolbar"
+ },
+ {
   "id": "workspaceProfiles",
   "titlePt": "Escolher perfil",
   "titleEn": "Choose profile"

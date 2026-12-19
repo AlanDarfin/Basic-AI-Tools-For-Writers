@@ -108,7 +108,8 @@ test('missing methods and exact command capabilities are detected separately',()
  assert.equal(state.canCheck,false);assert.equal(state.commands.clear,true);assert.equal(state.commands.next,false);
  h.api.writerLanguageToolPanel(h.view);
  const buttons=h.view.reviewResults.all().filter(element=>element.tag==='button');
- assert.ok(!buttons.some(button=>button.textContent==='Check note/selection'));
+ assert.ok(buttons.some(button=>button.textContent==='Check note or selection'));
+ assert.equal(buttons.find(button=>button.textContent==='Check note or selection').disabled,false);
  assert.equal(buttons.find(button=>button.textContent==='Clear suggestions').disabled,false);
  assert.equal(buttons.find(button=>button.textContent==='Next suggestion').disabled,true);
 });
@@ -195,6 +196,15 @@ test('a failed settings save displays the stored preference again',async()=>{
  assert.match(section.all().find(element=>element.cls==='writer-grammar-feedback').textContent,/Could not save/);
 });
 
+test('external review panel exposes a manual check action and reports native command outcomes',()=>{
+ const h=runtime();h.api.writerLanguageToolPanel(h.view);
+ const check=h.view.reviewResults.all().find(element=>element.textContent==='Check note or selection');
+ assert.ok(check);check.handlers.click();
+ assert.deepEqual(h.executed,[{command:'languagetool:check',file:h.file.path}]);
+ assert.match(h.view.status,/Check started in the editor/);
+ assert.equal(h.workspace.activeLeaf,h.leaf);
+});
+ 
 test('external suggestion controls avoid the active note when the reviewed path is gone',()=>{
  const h=runtime();h.view.reviewFilePath='Removed.md';h.workspace.activeLeaf=h.otherLeaf;
  h.api.writerLanguageToolPanel(h.view);

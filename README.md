@@ -2,7 +2,7 @@
 
 **A writing workspace for Obsidian: plan, write, revise and organize your work in Markdown.**
 
-**Version:** 17.6.0 · **Requires:** Obsidian 1.11.4+ · **Platforms:** Desktop and Android · **License:** MIT
+**Version:** 17.7.0 · **Requires:** Obsidian 1.11.4+ · **Platforms:** Desktop and Android · **License:** MIT
 
 [Leia em português](docs/README.pt-BR.md) · [Get started](docs/GETTING_STARTED.en.md) · [Feature guide](docs/SUITES_AND_INTEGRATIONS.en.md)
 
@@ -12,7 +12,7 @@ Task scans exclude checkboxes inside note properties, comments and code fences, 
 
 **Drop caps and exports:** append `{dropcap}` (or `{capitular}`) to a paragraph to enlarge its first letter, optionally combined with `{j}`, `{l}`, `{c}` or `{r}` (e.g. `Once upon a time... {j} {dropcap}`). Default prose justification can be disabled under **Text and heading alignment**. Pandoc HTML and EPUB exports include matching Basic CSS; other export formats preserve content and structural markers but may need custom templates for the same appearance.
 
-**17.6.0:** reusable Markdown-native scene breaks, epigraphs, letter templates and verse formatting. [Release notes](docs/releases/17.6.0.md).
+**17.7.0:** clearer LanguageTool review context and severity, optional text transformations in the formatting toolbar, safe Copilot shortcuts and a searchable What's new settings page. [Release notes](docs/releases/17.7.0.md).
 
 **17.5.0:** expanded LanguageTool controls, per-note grammar preferences, integration selection, responsive suggestions and diagnostics. [Release notes](docs/releases/17.5.0.md).
 

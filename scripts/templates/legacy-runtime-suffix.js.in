@@ -1280,6 +1280,8 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='diagnostics'){
       writerRenderDiagnostics(this.plugin,panel);
       writerWorkspaceRenderHotkeys(this.plugin,panel);
+    }else if(id==='whatsNew'){
+      writerV13RenderWhatsNew(this.plugin,panel,showTab);
     }else if(id==='general'){
       writerV13RenderStart(this.plugin,panel,showTab);
       panel.createEl('h3',{text:msg('Preferências gerais','General preferences')});

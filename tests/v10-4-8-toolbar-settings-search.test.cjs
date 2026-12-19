@@ -58,6 +58,26 @@ test('custom toolbar commands use registered Obsidian IDs and do not open URLs',
  assert.deepEqual(calls,['app:open-command-palette']);
  assert.equal(api.writerV1048ToolbarRun(plugin,null,'custom-nonexistent'),false);
 });
+test('Basic text transforms are available as optional toolbar commands without changing defaults',()=>{
+ const api=expose(toolbar,['writerV9ToolbarMerge','writerV1048ToolbarItems','writerV1048ToolbarRun','writerV1048ToolbarCommandAvailable','WRITER_V9_TOOL_COMMAND_IDS']);
+ const settings={v9Toolbar:{actions:['dedupe-lines']}};api.writerV9ToolbarMerge(settings);
+ const items=api.writerV1048ToolbarItems(settings.v9Toolbar);
+ const transform=items.find(item=>item.id==='dedupe-lines');
+ assert.equal(transform.type,'basic-command');
+ assert.equal(transform.command,'basic-ai-tool-for-writers:v107-dedupe');
+ assert.ok(api.WRITER_V9_TOOL_COMMAND_IDS.includes('list-to-table'));
+ const calls=[];
+ const plugin={settings,app:{commands:{commands:{[transform.command]:{}},executeCommandById:id=>{calls.push(id);return true;}}}};
+ assert.equal(api.writerV1048ToolbarCommandAvailable(plugin,transform),true);
+ assert.equal(api.writerV1048ToolbarRun(plugin,null,'dedupe-lines'),true);
+ assert.deepEqual(calls,[transform.command]);
+ settings.v107Editor={enabled:true,textTransforms:false};
+ assert.equal(api.writerV1048ToolbarCommandAvailable(plugin,transform),false,'disabled editor transforms stay hidden');
+ assert.equal(api.writerV1048ToolbarRun(plugin,null,'dedupe-lines'),false);
+ assert.equal(calls.length,1,'no command executed while editor transforms are off');
+ const defaults={};api.writerV9ToolbarMerge(defaults);
+ assert.equal(defaults.v9Toolbar.actions.includes('dedupe-lines'),false,'new controls stay opt-in');
+});
 test('option search finds subscrito from toolbar and syntax without merely showing categories',()=>{
  const toolbarInfo=expose(toolbar,['WRITER_V9_FORMAT_ACTIONS']);
  const api=expose(search,['writerV1048SearchIndex','writerV1048SearchOptions','writerV1048SearchReveal'],{

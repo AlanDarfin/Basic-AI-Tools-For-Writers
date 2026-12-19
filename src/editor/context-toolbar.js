@@ -33,6 +33,18 @@ const WRITER_V9_FORMAT_ACTIONS=[
  ['verse','align-left','Versos / poesia','Verse / poetry']
 ];
 const WRITER_V9_FORMAT_IDS=WRITER_V9_FORMAT_ACTIONS.map(x=>x[0]);
+// Existing local transforms become optional toolbar actions without adding new
+// default buttons or calling the third-party Editing Toolbar plugin.
+const WRITER_V9_TOOL_COMMANDS=[
+ ['dedupe-lines','list-filter','Remover linhas repetidas','Remove duplicate lines','v107-dedupe'],
+ ['trim-lines','align-left','Remover espaços no fim das linhas','Trim line ends','v107-trim'],
+ ['compress-spaces','list-collapse','Reduzir espaços repetidos','Compress repeated spaces','v107-compress'],
+ ['split-sentences','split','Dividir frases em linhas','Split sentences into lines','v107-split'],
+ ['merge-lines','align-justify','Juntar linhas em parágrafos','Merge lines into paragraphs','v107-merge'],
+ ['list-to-table','table','Converter listas em tabelas','Convert lists to tables','v107-list-to-table'],
+ ['table-to-list','list','Converter tabelas em listas','Convert tables to lists','v107-table-to-list']
+];
+const WRITER_V9_TOOL_COMMAND_IDS=WRITER_V9_TOOL_COMMANDS.map(item=>item[0]);
 const WRITER_V9_EXTENDED_ACTIONS={
  underline:['underline','++','++'],superscript:['superscript','^','^',true],
  subscript:['subscript','~','~',true],spoiler:['spoiler','||','||'],
@@ -58,6 +70,7 @@ function writerV1048ToolbarCustomId(id){
 }
 function writerV1048ToolbarItems(cfg){
  return [...WRITER_V9_FORMAT_ACTIONS.map(([id,icon,pt,en])=>({id,icon,pt,en,type:'format'})),
+  ...WRITER_V9_TOOL_COMMANDS.map(([id,icon,pt,en,command])=>({id,icon,pt,en,type:'basic-command',command:'basic-ai-tool-for-writers:'+command})),
   ...(cfg.customButtons||[]).map(b=>({id:b.id,icon:b.icon,pt:b.label,en:b.label,type:'command',command:b.command}))];
 }
 function writerV9ToolbarMerge(settings){
@@ -81,7 +94,7 @@ function writerV9ToolbarMerge(settings){
    icon:writerV1048ToolbarSafeIcon(rawItem.icon||'command')});
  }
  cfg.customButtons=custom;
- const allowed=new Set([...WRITER_V9_FORMAT_IDS,...custom.map(i=>i.id)]);
+ const allowed=new Set([...WRITER_V9_FORMAT_IDS,...WRITER_V9_TOOL_COMMAND_IDS,...custom.map(i=>i.id)]);
  cfg.actions=Array.isArray(cfg.actions)?[...new Set(cfg.actions.filter(id=>allowed.has(id)))]:[...WRITER_V9_TOOLBAR_DEFAULTS.actions];
  const customizations={};
  for(const [id,option] of Object.entries(cfg.customizations||{})){
@@ -125,7 +138,7 @@ function writerV9ToolbarMerge(settings){
    item&&writerV1048ToolbarCustomId(item.id)&&/^[\w.:-]{2,180}$/.test(String(item.command||'')))
    .slice(0,60).map(item=>({id:item.id,command:String(item.command).slice(0,180),
     label:String(item.label||item.command).slice(0,55),icon:writerV1048ToolbarSafeIcon(item.icon)})):[];
-  const allowed=new Set([...WRITER_V9_FORMAT_IDS,...profile.customButtons.map(item=>item.id)]);
+  const allowed=new Set([...WRITER_V9_FORMAT_IDS,...WRITER_V9_TOOL_COMMAND_IDS,...profile.customButtons.map(item=>item.id)]);
   profile.actions=Array.isArray(profile.actions)?[...new Set(profile.actions.filter(id=>allowed.has(id)))]:[...cfg.actions];
   profile.customizations=Object.fromEntries(Object.entries(profile.customizations||{}).filter(([id,value])=>
    allowed.has(id)&&value&&typeof value==='object').map(([id,value])=>[id,{
@@ -147,6 +160,8 @@ function writerV9ToolbarMerge(settings){
 }
 function writerV1048ToolbarCommandAvailable(plugin,item){
  if(!item||item.type==='format')return true;
+ if(item.type==='basic-command'&&(!writerModuleOn(plugin,'editorAdvanced')||
+  plugin.settings?.v107Editor?.enabled===false||plugin.settings?.v107Editor?.textTransforms===false))return false;
  const command=String(item.command||'');
  if(!/^[\w.:-]{2,180}$/.test(command))return false;
  const registry=plugin?.app?.commands;
@@ -440,7 +455,8 @@ function writerV1048ToolbarRun(plugin,editor,id){
  const cfg=writerV1048ToolbarProfile(plugin);
  const item=writerV1048ToolbarItems(cfg).find(entry=>entry.id===id);
  if(!item)return false;
- if(item.type==='command'){
+ if(item.type!=='format'){
+  if(!writerV1048ToolbarCommandAvailable(plugin,item))return false;
   const available=plugin.app.commands?.commands?.[item.command]||
    plugin.app.commands?.listCommands?.().find(c=>c.id===item.command);
   if(!available){

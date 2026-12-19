@@ -299,6 +299,31 @@ test('layout migration detaches only the old Connected plugins pane, including d
  assert.equal(h.dispatches.length,0);
 });
 
+test('Copilot shortcuts are opt-in, use only its chat/context commands and never start an autonomous agent',async()=>{
+ const h=runtime(),item=h.api.writerCompanionCatalog().find(entry=>entry.id==='copilot');
+ assert.ok(item,'Copilot descriptor exists');
+ assert.equal(h.api.writerCompanionConfig(h.plugin).enabledById.copilot,false,'off by default');
+ assert.deepEqual(plain(item.actions.map(action=>action.command)),[
+  'copilot:chat-open-window','copilot:new-chat','copilot:add-selection-to-chat-context'
+ ]);
+ assert.equal(item.actions.some(action=>/agent/i.test(action.command)),false);
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'copilot','open-chat'),false);
+ h.api.writerCompanionConfig(h.plugin).enabledById.copilot=true;
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'copilot','open-chat'),true);
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'copilot','new-chat'),true);
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'copilot','add-selection'),true);
+ assert.deepEqual(h.dispatches,[
+  'copilot:chat-open-window','copilot:new-chat','copilot:add-selection-to-chat-context'
+ ]);
+ const registered=new Map();h.plugin.addCommand=command=>registered.set(command.id,command);
+ h.api.writerCompanionRegister(h.plugin);
+ assert.ok(registered.has('v17-copilot-open-quick-chat'));
+ assert.ok(registered.has('v17-copilot-new-quick-chat'));
+ assert.ok(registered.has('v17-copilot-add-selection'));
+ assert.equal(registered.get('v17-copilot-open-quick-chat').checkCallback(true),true);
+ for(const cleanup of h.cleanups)cleanup();
+});
+
 test('Companion 1.8.0 is opt-in and only its own commands are surfaced',async()=>{
  const h=runtime();
  const item=h.api.writerCompanionCatalog().find(entry=>entry.id==='companion');

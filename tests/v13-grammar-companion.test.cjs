@@ -261,7 +261,12 @@ test('runtime capability refresh waits for an active review and cancels its Basi
  registration.stop();
 });
 
-test('review status announces external LanguageTool and review progress accessibly',()=>{\n const source=fs.readFileSync('main.js','utf8');\n assert.match(source,/this\\.reviewStatus=review\\.createDiv\\(\\{cls:'writer-file-status',attr:\\{role:'status','aria-live':'polite','aria-atomic':'true'\\}\\}\\);/);\n});\n\ntest('mobile tooltip styling and correction scroll guard use only the enabled bridge scope',()=>{
+test('review status announces external LanguageTool and review progress accessibly',()=>{
+ const source=fs.readFileSync('main.js','utf8');
+ assert.match(source,/this\.reviewStatus=review\.createDiv\(\{cls:'writer-file-status',attr:\{role:'status','aria-live':'polite','aria-atomic':'true'\}\}\);/);
+});
+
+test('mobile tooltip styling and correction scroll guard use only the enabled bridge scope',()=>{
  const css=fs.readFileSync('src/styles/compat/v13-8-grammar-compat.css','utf8');
  assert.match(css,/\.is-mobile\.writer-grammar-external-compat/);assert.match(css,/min-height:44px/);
  assert.match(css,/max-width:calc\(100vw - 32px\)/);

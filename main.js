@@ -8059,10 +8059,12 @@ function writerV1050SearchGroups(entries){
  return groups;
 }
 function writerV1050SearchTarget(container,entry,activate){
+ const category=typeof writerSettingsCategoryLabel==='function'?writerSettingsCategoryLabel(entry.id):'';
  const node=container.createDiv({cls:'writer-v1050-result-target',attr:{
   role:'button',tabindex:'0',
-  'aria-label':writerUi('Abrir ','Open ')+entry.title+' · '+entry.section
+  'aria-label':writerUi('Abrir ','Open ')+entry.title+' · '+(category||entry.section)
  }});
+ if(category)node.createSpan({cls:'writer-v1050-result-category',text:category});
  node.createSpan({cls:'writer-v1050-result-target-text',text:entry.section});
  node.addEventListener('click',()=>activate(entry));
  node.addEventListener('keydown',event=>{
@@ -8139,7 +8141,9 @@ function writerWorkspaceBindSearch(root,sections,onOpen,getPanel,getActive,id='w
   const list=feedback.createDiv({cls:'writer-v1050-result-list',attr:{role:'list'}});
   for(const group of grouped){
    const row=list.createDiv({cls:'writer-v1050-result-group',attr:{role:'listitem'}});
-   row.createDiv({cls:'writer-v1050-result-title',text:group.title});
+   const category=typeof writerSettingsCategoryLabel==='function'?
+    writerSettingsCategoryLabel(group.entries[0]?.id):'';
+   row.createDiv({cls:'writer-v1050-result-title',text:group.title+(category?' · '+category:'')});
    const destinations=row.createDiv({cls:'writer-v1050-result-targets'});
    for(const entry of group.entries)targets.push(writerV1050SearchTarget(destinations,entry,jump));
   }
@@ -16268,6 +16272,18 @@ const WRITER_V9_FORMAT_ACTIONS=[
  ['verse','align-left','Versos / poesia','Verse / poetry']
 ];
 const WRITER_V9_FORMAT_IDS=WRITER_V9_FORMAT_ACTIONS.map(x=>x[0]);
+// Existing local transforms become optional toolbar actions without adding new
+// default buttons or calling the third-party Editing Toolbar plugin.
+const WRITER_V9_TOOL_COMMANDS=[
+ ['dedupe-lines','list-filter','Remover linhas repetidas','Remove duplicate lines','v107-dedupe'],
+ ['trim-lines','align-left','Remover espaços no fim das linhas','Trim line ends','v107-trim'],
+ ['compress-spaces','list-collapse','Reduzir espaços repetidos','Compress repeated spaces','v107-compress'],
+ ['split-sentences','split','Dividir frases em linhas','Split sentences into lines','v107-split'],
+ ['merge-lines','align-justify','Juntar linhas em parágrafos','Merge lines into paragraphs','v107-merge'],
+ ['list-to-table','table','Converter listas em tabelas','Convert lists to tables','v107-list-to-table'],
+ ['table-to-list','list','Converter tabelas em listas','Convert tables to lists','v107-table-to-list']
+];
+const WRITER_V9_TOOL_COMMAND_IDS=WRITER_V9_TOOL_COMMANDS.map(item=>item[0]);
 const WRITER_V9_EXTENDED_ACTIONS={
  underline:['underline','++','++'],superscript:['superscript','^','^',true],
  subscript:['subscript','~','~',true],spoiler:['spoiler','||','||'],
@@ -16293,6 +16309,7 @@ function writerV1048ToolbarCustomId(id){
 }
 function writerV1048ToolbarItems(cfg){
  return [...WRITER_V9_FORMAT_ACTIONS.map(([id,icon,pt,en])=>({id,icon,pt,en,type:'format'})),
+  ...WRITER_V9_TOOL_COMMANDS.map(([id,icon,pt,en,command])=>({id,icon,pt,en,type:'basic-command',command:'basic-ai-tool-for-writers:'+command})),
   ...(cfg.customButtons||[]).map(b=>({id:b.id,icon:b.icon,pt:b.label,en:b.label,type:'command',command:b.command}))];
 }
 function writerV9ToolbarMerge(settings){
@@ -16316,7 +16333,7 @@ function writerV9ToolbarMerge(settings){
    icon:writerV1048ToolbarSafeIcon(rawItem.icon||'command')});
  }
  cfg.customButtons=custom;
- const allowed=new Set([...WRITER_V9_FORMAT_IDS,...custom.map(i=>i.id)]);
+ const allowed=new Set([...WRITER_V9_FORMAT_IDS,...WRITER_V9_TOOL_COMMAND_IDS,...custom.map(i=>i.id)]);
  cfg.actions=Array.isArray(cfg.actions)?[...new Set(cfg.actions.filter(id=>allowed.has(id)))]:[...WRITER_V9_TOOLBAR_DEFAULTS.actions];
  const customizations={};
  for(const [id,option] of Object.entries(cfg.customizations||{})){
@@ -16360,7 +16377,7 @@ function writerV9ToolbarMerge(settings){
    item&&writerV1048ToolbarCustomId(item.id)&&/^[\w.:-]{2,180}$/.test(String(item.command||'')))
    .slice(0,60).map(item=>({id:item.id,command:String(item.command).slice(0,180),
     label:String(item.label||item.command).slice(0,55),icon:writerV1048ToolbarSafeIcon(item.icon)})):[];
-  const allowed=new Set([...WRITER_V9_FORMAT_IDS,...profile.customButtons.map(item=>item.id)]);
+  const allowed=new Set([...WRITER_V9_FORMAT_IDS,...WRITER_V9_TOOL_COMMAND_IDS,...profile.customButtons.map(item=>item.id)]);
   profile.actions=Array.isArray(profile.actions)?[...new Set(profile.actions.filter(id=>allowed.has(id)))]:[...cfg.actions];
   profile.customizations=Object.fromEntries(Object.entries(profile.customizations||{}).filter(([id,value])=>
    allowed.has(id)&&value&&typeof value==='object').map(([id,value])=>[id,{
@@ -16382,6 +16399,8 @@ function writerV9ToolbarMerge(settings){
 }
 function writerV1048ToolbarCommandAvailable(plugin,item){
  if(!item||item.type==='format')return true;
+ if(item.type==='basic-command'&&(!writerModuleOn(plugin,'editorAdvanced')||
+  plugin.settings?.v107Editor?.enabled===false||plugin.settings?.v107Editor?.textTransforms===false))return false;
  const command=String(item.command||'');
  if(!/^[\w.:-]{2,180}$/.test(command))return false;
  const registry=plugin?.app?.commands;
@@ -16675,7 +16694,8 @@ function writerV1048ToolbarRun(plugin,editor,id){
  const cfg=writerV1048ToolbarProfile(plugin);
  const item=writerV1048ToolbarItems(cfg).find(entry=>entry.id===id);
  if(!item)return false;
- if(item.type==='command'){
+ if(item.type!=='format'){
+  if(!writerV1048ToolbarCommandAvailable(plugin,item))return false;
   const available=plugin.app.commands?.commands?.[item.command]||
    plugin.app.commands?.listCommands?.().find(c=>c.id===item.command);
   if(!available){
@@ -34296,7 +34316,8 @@ function writerV131RankSettings(entries,query,limit=18){
  };
  return (Array.isArray(entries)?entries:[]).map(entry=>{
   const title=writerV13SearchText(entry?.title),context=writerV13SearchText(
-   [entry?.section,entry?.description,entry?.keywords,entry?.id].join(' '));
+   [entry?.section,entry?.description,entry?.keywords,entry?.id].join(' ')+' '+
+   (typeof writerSettingsCategoryLabel==='function'?writerSettingsCategoryLabel(entry?.id):''));
   let score=0;
   for(const term of words){
    const first=writerV131TokenScore(title,term);
@@ -35243,6 +35264,7 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'modules',group:'general',pt:'Recursos',en:'Features',descriptionPt:'Escolha quais recursos aparecem nos painéis, menus e comandos.',descriptionEn:'Choose the features shown in panes, menus and commands.',keywords:'módulos modules visibility ocultar hide ativar enabled'},
  {id:'workspaceProfiles',group:'general',pt:'Perfis de escrita',en:'Writing profiles',descriptionPt:'Salve combinações de preferências e desfaça a última aplicação.',descriptionEn:'Save combinations of preferences and undo the last application.'},
  {id:'diagnostics',group:'general',pt:'Diagnóstico e atalhos',en:'Diagnostics & shortcuts',descriptionPt:'Confira o estado local e possíveis conflitos de atalhos.',descriptionEn:'Check local status and possible shortcut conflicts.'},
+ {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot companion toolbar'},
  {id:'compatibility',group:'general',pt:'Compatibilidade',en:'Compatibility',descriptionPt:'Controle o carregamento dos recursos avançados após reiniciar.',descriptionEn:'Control advanced feature loading after restarting.'},
  {id:'homepage',group:'customize',pt:'Página inicial',en:'Homepage',descriptionPt:'Busca, atalhos, widgets e livros na página inicial.',descriptionEn:'Search, shortcuts, widgets and books on the homepage.',modules:['writingHome']},
  {id:'v9Explorer',group:'customize',pt:'Explorador de arquivos',en:'File explorer',descriptionPt:'Ícones, cores, prévias e apresentação das pastas.',descriptionEn:'Icons, colors, previews and folder presentation.',modules:['nativeExplorer']},
@@ -35311,6 +35333,12 @@ let writerSettingsInstance=0;
 function writerSettingsResolveSection(id){return id==='integrationsV4'?'editorAdvanced':id;}
 function writerSettingsSections(){return WRITER_SETTINGS_CATALOG.map(item=>[item.id,writerUi(item.pt,item.en)]);}
 function writerSettingsGroups(){return WRITER_SETTINGS_GROUPS.map(item=>[item.id,writerUi(item.pt,item.en),WRITER_SETTINGS_CATALOG.filter(section=>section.group===item.id).map(section=>section.id)]);}
+function writerSettingsGroupOf(id){return WRITER_SETTINGS_GROUPS.find(group=>
+ WRITER_SETTINGS_CATALOG.some(section=>section.id===id&&section.group===group.id))||WRITER_SETTINGS_GROUPS[0];}
+function writerSettingsCategoryLabel(id){
+ const group=writerSettingsGroupOf(id);
+ return writerUi(group?.pt||'',group?.en||'');
+}
 function writerSettingsRenderDirectory(heading,root,id,openSection){
  const label=writerUi('Todas as seções','All sections');
  const toggle=heading.createEl('button',{cls:'writer-settings-directory-toggle',attr:{
@@ -35380,6 +35408,8 @@ function writerSettingsRenderShortcuts(plugin,container,open){
  container.empty();
  const cfg=writerSettingsNavigation(plugin.settings),favorites=cfg.favorites;
  const recent=(plugin.writerRecentSettings||[]).filter(id=>id!==plugin.writerSettingsTab?.activeSettingsTab&&!favorites.includes(id)).slice(0,4);
+ const suggestions=WRITER_SETTINGS_CATALOG.filter(item=>item.id==='whatsNew').map(item=>item.id)
+  .filter(id=>id!==plugin.writerSettingsTab?.activeSettingsTab&&!favorites.includes(id)&&!recent.includes(id));
  const add=(ids,pt,en,collapsible=false)=>{
   if(!ids.length)return;
   let host=container;
@@ -35399,7 +35429,7 @@ function writerSettingsRenderShortcuts(plugin,container,open){
    button.addEventListener('click',()=>open(id));
   }
  };
- add(favorites,'Favoritos','Favorites');add(recent,'Recentes nesta sessão','Recent this session',true);
+ add(favorites,'Favoritos','Favorites');add(suggestions,'Novidades','What’s new');add(recent,'Recentes nesta sessão','Recent this session',true);
  container.hidden=!container.childElementCount;
 }
 function writerSettingsFinishPanel(panel,id){
@@ -35434,7 +35464,10 @@ function writerSettingsLabelControls(root){
 function writerSettingsRenderHeader(plugin,panel,id,open,refresh){
  const meta=WRITER_SETTINGS_CATALOG.find(item=>item.id===id);if(!meta)return;
  const header=panel.createDiv({cls:'writer-v137-settings-heading'});
- header.createEl('h3',{text:writerUi(meta.pt,meta.en)});
+ const titles=header.createDiv({cls:'writer-v137-settings-titles'});
+ const group=writerSettingsGroupOf(id);
+ titles.createSpan({cls:'writer-v137-settings-eyebrow',text:writerUi(group.pt,group.en)});
+ titles.createEl('h3',{text:writerUi(meta.pt,meta.en)});
  const favorite=header.createEl('button',{cls:'writer-v137-settings-favorite',attr:{type:'button'}});
  const update=()=>{
   const active=writerSettingsNavigation(plugin.settings).favorites.includes(id);
@@ -39337,6 +39370,31 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Value"
  },
  {
+  "id": "whatsNew",
+  "titlePt": "Revisão gramatical mais legível",
+  "titleEn": "Clearer grammar review"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Painel mais fácil de navegar",
+  "titleEn": "Easier settings navigation"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Ponte com o LanguageTool",
+  "titleEn": "LanguageTool bridge"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Integrações ao vivo",
+  "titleEn": "Live integrations"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Transformações de texto na barra",
+  "titleEn": "Text transforms in the toolbar"
+ },
+ {
   "id": "workspaceProfiles",
   "titlePt": "Escolher perfil",
   "titleEn": "Choose profile"
@@ -39792,6 +39850,57 @@ function writerV137GrammarSettings(plugin,panel){
  const write=connectionWrite();
  if(write)void write.settled.then(syncAfterWrite);
  refresh();return root;
+}
+
+// v3 module: src/v18/whats-new.js
+/* Cards shown by Basic's What's new settings section. Labels only; no values. */
+function writerWhatsNewCards(){
+ return [
+  ['review','Revisão gramatical mais legível','Clearer grammar review',
+   'Categoria e trecho destacado na dica, cartões com cor de gravidade e popovers externos adaptados a telas estreitas.',
+   'Category and highlighted excerpt in the suggestion, severity-tinted cards and external popovers that fit narrow screens.'],
+  ['editorAdvanced','Transformações de texto na barra','Text transforms in the toolbar',
+   'Remover duplicatas, aparar espaços, dividir/juntar linhas e converter listas/tabelas como botões opcionais da barra de formatação.',
+   'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.'],
+  ['whatsNew','Integrações ao vivo','Live integrations',
+   'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
+   'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.'],
+  ['review','Ponte com o LanguageTool','LanguageTool bridge',
+   'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',
+   'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.'],
+  ['general','Painel mais fácil de navegar','Easier settings navigation',
+   'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
+   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.']
+ ];
+}
+function writerV13RenderWhatsNew(plugin,panel,showTab){
+ panel.createEl('p',{cls:'dictionary-muted',text:writerUi(
+  'Cada cartão abre a seção correspondente. Nenhuma opção é alterada por aqui.',
+  'Each card opens the relevant section. Nothing is changed here.')});
+ const card=(section,pt,en,descPt,descEn)=>{
+  new Setting(panel).setName(writerUi(pt,en)).setDesc(writerUi(descPt,descEn))
+   .addButton(b=>b.setButtonText(writerUi('Abrir','Open')).onClick(()=>showTab(section)));
+ };
+ card('review',
+  'Revisão gramatical mais legível','Clearer grammar review',
+  'Categoria e trecho destacado na dica, cartões com cor de gravidade e popovers externos adaptados a telas estreitas.',
+  'Category and highlighted excerpt in the suggestion, severity-tinted cards and external popovers that fit narrow screens.');
+ card('editorAdvanced',
+  'Transformações de texto na barra','Text transforms in the toolbar',
+  'Remover duplicatas, aparar espaços, dividir/juntar linhas e converter listas/tabelas como botões opcionais da barra de formatação.',
+  'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.');
+ card('whatsNew',
+  'Integrações ao vivo','Live integrations',
+  'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
+  'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.');
+ card('review',
+  'Ponte com o LanguageTool','LanguageTool bridge',
+  'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',
+  'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.');
+ card('general',
+  'Painel mais fácil de navegar','Easier settings navigation',
+  'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
+  'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.');
 }
 
 // v3 module: src/v13/setup-guide.js
@@ -41299,6 +41408,20 @@ const WRITER_COMPANION_NOTES=[
   ]
  },
  {
+  id:'copilot',name:'Copilot',repository:'https://github.com/logancyang/obsidian-copilot',
+  revision:'installed-4.2.0',license:'not-stated',version:'4.2.0',settingsTabId:'copilot',mobile:true,
+  viewTypes:['copilot-chat-view','copilot-relevant-notes-view'],
+  descriptionPt:'Atalhos para abrir o chat rápido do Copilot e adicionar uma seleção ao contexto. O Basic não acessa modelos, credenciais, agentes ou ferramentas autônomas.',
+  descriptionEn:'Shortcuts to open Copilot Quick Chat and add a selection to its context. Basic does not access models, credentials, agents or autonomous tools.',
+  notesPt:'Desligado por padrão. O texto só é enviado quando você usa o próprio Copilot para enviar a mensagem.',
+  notesEn:'Off by default. Text is sent only when you use Copilot itself to submit a message.',
+  actions:[
+   {id:'open-chat',pt:'Abrir chat rápido do Copilot',en:'Open Copilot Quick Chat',command:'copilot:chat-open-window',effect:'panel'},
+   {id:'new-chat',pt:'Nova conversa rápida do Copilot',en:'New Copilot Quick Chat',command:'copilot:new-chat',effect:'create'},
+   {id:'add-selection',pt:'Adicionar seleção ao contexto do Copilot',en:'Add selection to Copilot context',command:'copilot:add-selection-to-chat-context',effect:'context',requiresEditor:true,requiresSelection:true,desktopOnly:true}
+  ]
+ },
+ {
   id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],
@@ -42199,7 +42322,7 @@ function writerCompanionConfig(plugin){
  const old=plugin.settings.companionCompatibility;
  const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
  if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=item.id!=='companion';
+ for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=!['companion','copilot'].includes(item.id);
  if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
  if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
  if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
@@ -42447,6 +42570,34 @@ async function writerCompanionOpen(plugin,role){
  modal.refresh=()=>writerCompanionRender(plugin,modal.contentEl,context);
  plugin._writerCompanionSyncModal=modal;modal.open();return true;
 }
+function writerCompanionRegisterCopilotCommands(plugin){
+ if(typeof plugin?.addCommand!=='function')return;
+ const item=writerCompanionCatalog().find(entry=>entry.id==='copilot');
+ const open=item?.actions.find(action=>action.id==='open-chat');
+ const fresh=item?.actions.find(action=>action.id==='new-chat');
+ const selection=item?.actions.find(action=>action.id==='add-selection');
+ const run=action=>{
+  if(action)void writerCompanionRun(plugin,'copilot',action.id);
+ };
+ if(open)plugin.addCommand({id:'v17-copilot-open-quick-chat',name:writerUi('Copilot: abrir chat rápido','Copilot: open Quick Chat'),
+  checkCallback:checking=>{
+   if(!writerCompanionActionAvailable(plugin,item,open))return false;
+   if(!checking)run(open);return true;
+  }});
+ if(fresh)plugin.addCommand({id:'v17-copilot-new-quick-chat',name:writerUi('Copilot: nova conversa rápida','Copilot: new Quick Chat'),
+  checkCallback:checking=>{
+   if(!writerCompanionActionAvailable(plugin,item,fresh))return false;
+   if(!checking)run(fresh);return true;
+  }});
+ if(selection)plugin.addCommand({id:'v17-copilot-add-selection',name:writerUi('Copilot: adicionar seleção ao contexto','Copilot: add selection to context'),
+  editorCheckCallback:(checking,editor)=>{
+   if(!writerCompanionActionAvailable(plugin,item,selection)||!editor?.getSelection?.().trim())return false;
+   const context=writerCompanionEditorContext(plugin);
+   if(!context||context.editor!==editor)return false;
+   if(!checking)void writerCompanionRun(plugin,'copilot',selection.id,context);
+   return true;
+  }});
+}
 function writerCompanionDropLegacyLeaves(plugin){
  const ws=plugin.app.workspace;
  const leaves=new Set(ws.getLeavesOfType(WRITER_COMPANION_VIEW)||[]);
@@ -42456,6 +42607,7 @@ function writerCompanionDropLegacyLeaves(plugin){
 function writerCompanionRegister(plugin){
  if(plugin._writerCompanionManager)return;
  writerCompanionConfig(plugin);
+ writerCompanionRegisterCopilotCommands(plugin);
  if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(plugin);
  const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
  const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;
@@ -45487,6 +45639,8 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='diagnostics'){
       writerRenderDiagnostics(this.plugin,panel);
       writerWorkspaceRenderHotkeys(this.plugin,panel);
+    }else if(id==='whatsNew'){
+      writerV13RenderWhatsNew(this.plugin,panel,showTab);
     }else if(id==='general'){
       writerV13RenderStart(this.plugin,panel,showTab);
       panel.createEl('h3',{text:msg('Preferências gerais','General preferences')});
@@ -46489,10 +46643,30 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const info=document.createDocumentFragment();
     const block=document.createElement('div');
     block.className='writer-lt-menu-info writer-lt-'+writerGrammarSeverity(match);
+    const category=document.createElement('span');
+    category.className='writer-lt-menu-category';
+    category.textContent=match.rule?.category?.name||msg('LanguageTool','LanguageTool');
+    block.appendChild(category);
     const title=document.createElement('strong');
     title.className='writer-lt-menu-title';
     title.textContent=match.rule?.description||match.shortMessage||msg('Sugestão','Suggestion');
     block.appendChild(title);
+    const matchStart=Number(match.offset),matchEnd=matchStart+Number(match.length);
+    if(Number.isInteger(matchStart)&&Number.isInteger(matchEnd)&&matchStart>=0&&matchEnd>matchStart&&matchEnd<=source.length){
+      let contextStart=Math.max(0,matchStart-38),contextEnd=Math.min(source.length,matchEnd+42);
+      if(contextStart>0&&/[\uDC00-\uDFFF]/.test(source[contextStart]))contextStart--;
+      if(contextEnd<source.length&&/[\uD800-\uDBFF]/.test(source[contextEnd-1]))contextEnd++;
+      const context=document.createElement('div');
+      context.className='writer-lt-menu-context';
+      if(contextStart>0)context.appendChild(document.createTextNode('…'));
+      context.appendChild(document.createTextNode(source.slice(contextStart,matchStart)));
+      const excerpt=document.createElement('mark');
+      excerpt.textContent=source.slice(matchStart,matchEnd);
+      context.appendChild(excerpt);
+      context.appendChild(document.createTextNode(source.slice(matchEnd,contextEnd)));
+      if(contextEnd<source.length)context.appendChild(document.createTextNode('…'));
+      block.appendChild(context);
+    }
     if(match.message){
       const message=document.createElement('div');
       message.className='writer-lt-menu-message';

@@ -112,6 +112,7 @@ const entries=Object.freeze(validateEntries([
  ['src/v13/settings-catalog.js','settings','src/settings/settings-catalog.js'],
  ['src/v13/settings-search-index.js','settings','src/settings/settings-search-index.js'],
  ['src/v13/grammar-settings.js','settings','src/settings/grammar-settings.js'],
+ ['src/v18/whats-new.js','settings','src/settings/whats-new.js'],
  ['src/v13/setup-guide.js','settings','src/settings/setup-guide.js'],
  ['src/v13/core-workflows.js','writing','src/writing/core-workflows.js'],
  ['src/v13/translation-services.js','integrations','src/integrations/translation-services.js'],

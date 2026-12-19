@@ -52,7 +52,15 @@ test('LanguageTool popup and sidebar results stay compact, with touch-sized acti
  assert.match(source,/writer-review-results\{\s*display:flex;flex-direction:column;gap:5px/);
  assert.match(source,/writer-review-results \.writer-lt-result\{[\s\S]*?padding:7px 8px/);
  assert.match(source,/body\.is-mobile \.dictionary-view-content\.writer-tool-root \.writer-lt-choices>\.writer-lt-choice,[\s\S]*?min-height:40px/);
+ assert.match(source,/writer-lt-menu-context/);
+ assert.match(source,/writer-lt-category/);
  assert.ok(css.includes('/* Compact LanguageTool popups'));
+ const runtime=fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8');
+ assert.match(runtime,/writer-lt-menu-category/);
+ assert.match(runtime,/createElement\('mark'\)/);
+ const compatibility=fs.readFileSync('src/styles/compat/v13-8-grammar-compat.css','utf8');
+ assert.match(compatibility,/width:min\(300px,calc\(100vw - 32px\)\)/);
+ assert.match(compatibility,/\.lt-buttoncontainer>button/);
 });
 
 test('jump to LanguageTool passage reveals the editor before scrolling',async()=>{

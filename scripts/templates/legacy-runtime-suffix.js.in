@@ -2282,10 +2282,30 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const info=document.createDocumentFragment();
     const block=document.createElement('div');
     block.className='writer-lt-menu-info writer-lt-'+writerGrammarSeverity(match);
+    const category=document.createElement('span');
+    category.className='writer-lt-menu-category';
+    category.textContent=match.rule?.category?.name||msg('LanguageTool','LanguageTool');
+    block.appendChild(category);
     const title=document.createElement('strong');
     title.className='writer-lt-menu-title';
     title.textContent=match.rule?.description||match.shortMessage||msg('Sugestão','Suggestion');
     block.appendChild(title);
+    const matchStart=Number(match.offset),matchEnd=matchStart+Number(match.length);
+    if(Number.isInteger(matchStart)&&Number.isInteger(matchEnd)&&matchStart>=0&&matchEnd>matchStart&&matchEnd<=source.length){
+      let contextStart=Math.max(0,matchStart-38),contextEnd=Math.min(source.length,matchEnd+42);
+      if(contextStart>0&&/[\uDC00-\uDFFF]/.test(source[contextStart]))contextStart--;
+      if(contextEnd<source.length&&/[\uD800-\uDBFF]/.test(source[contextEnd-1]))contextEnd++;
+      const context=document.createElement('div');
+      context.className='writer-lt-menu-context';
+      if(contextStart>0)context.appendChild(document.createTextNode('…'));
+      context.appendChild(document.createTextNode(source.slice(contextStart,matchStart)));
+      const excerpt=document.createElement('mark');
+      excerpt.textContent=source.slice(matchStart,matchEnd);
+      context.appendChild(excerpt);
+      context.appendChild(document.createTextNode(source.slice(matchEnd,contextEnd)));
+      if(contextEnd<source.length)context.appendChild(document.createTextNode('…'));
+      block.appendChild(context);
+    }
     if(match.message){
       const message=document.createElement('div');
       message.className='writer-lt-menu-message';

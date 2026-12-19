@@ -29,7 +29,8 @@ class FakeMenu {
 }
 const fakeDocument={
  createDocumentFragment:()=>({children:[],appendChild(child){this.children.push(child);}}),
- createElement:tag=>({tag,className:'',textContent:'',children:[],appendChild(child){this.children.push(child);}})
+ createElement:tag=>({tag,className:'',textContent:'',children:[],appendChild(child){this.children.push(child);}}),
+ createTextNode:text=>({tag:'#text',textContent:text})
 };
 
 class FakePlugin{
@@ -184,7 +185,11 @@ async function run(){
  const menu=entry.showReviewSuggestionMenu(new TFile('Book/Chapter.md'),'Ero',finding,{position:{x:80,y:120}});
  assert.ok(menu instanceof FakeMenu);
  assert.deepEqual(menu.position,{x:80,y:120});
- assert.ok(menu.items.some(x=>x.label));
+ const info=menu.items.find(x=>x.label)?.title?.children?.[0];
+ assert.ok(info?.children?.some(node=>node.className==='writer-lt-menu-category'));
+ const excerpt=info?.children?.find(node=>node.className==='writer-lt-menu-context');
+ assert.equal(excerpt?.children?.map(node=>node.textContent).join(''),'Ero');
+ assert.ok(excerpt?.children?.some(node=>node.tag==='mark'));
  assert.ok(menu.items.some(x=>x.title==='Era'));
  assert.ok(menu.items.some(x=>x.title==='Está'));
  assert.ok(menu.items.some(x=>['Criar variante','Create variant'].includes(x.title)));

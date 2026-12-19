@@ -265,6 +265,9 @@ test('mobile tooltip styling and correction scroll guard use only the enabled br
  const css=fs.readFileSync('src/styles/compat/v13-8-grammar-compat.css','utf8');
  assert.match(css,/\.is-mobile\.writer-grammar-external-compat/);assert.match(css,/min-height:44px/);
  assert.match(css,/max-width:calc\(100vw - 32px\)/);
+ assert.match(css,/\.writer-review-external \.writer-tools-v3-actions/);
+ assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/min-height:44px/);
  assert.match(fs.readFileSync('src/integrations/integrations.js','utf8'),/\.writer-grammar-external-compat \.lt-tooltip/);
 });
 

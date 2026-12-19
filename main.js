@@ -44596,7 +44596,7 @@ class DictionaryView extends ItemView{
   this.reviewActiveButton.addEventListener('click',()=>this.reviewActiveFile());
   this.reviewChooseButton=reviewButtons.createEl('button',{text:msg('Escolher nota','Choose note'),attr:{type:'button'}});
   this.reviewChooseButton.addEventListener('click',()=>new MarkdownVaultPicker(this.app,file=>this.reviewFile(file)).open());
-  this.reviewStatus=review.createDiv({cls:'writer-file-status',attr:{role:'status'}});
+  this.reviewStatus=review.createDiv({cls:'writer-file-status',attr:{role:'status','aria-live':'polite','aria-atomic':'true'}});
   this.reviewResults=review.createDiv({cls:'writer-review-results'});
   writerV136DecorateToolPanels(this);
   this.updateReviewEngineUI();

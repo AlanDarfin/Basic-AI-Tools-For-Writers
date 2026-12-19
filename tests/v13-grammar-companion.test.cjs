@@ -261,9 +261,10 @@ test('runtime capability refresh waits for an active review and cancels its Basi
  registration.stop();
 });
 
-test('review status announces external LanguageTool and review progress accessibly',()=>{
- const source=fs.readFileSync('main.js','utf8');
- assert.match(source,/this\.reviewStatus=review\.createDiv\(\{cls:'writer-file-status',attr:\{role:'status','aria-live':'polite','aria-atomic':'true'\}\}\);/);
+test('review status accessibility is retained by the source template and generated bundle',()=>{
+ const markup=/this\.reviewStatus=review\.createDiv\(\{cls:'writer-file-status',attr:\{role:'status','aria-live':'polite','aria-atomic':'true'\}\}\);/;
+ assert.match(fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8'),markup);
+ assert.match(fs.readFileSync('main.js','utf8'),markup);
 });
 
 test('mobile tooltip styling and correction scroll guard use only the enabled bridge scope',()=>{

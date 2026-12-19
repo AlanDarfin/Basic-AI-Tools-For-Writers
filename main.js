@@ -41954,11 +41954,19 @@ function writerLanguageToolPanel(view){
   const element=actions.createEl('button',{text:writerUi(pt,en)});element.disabled=!enabled;
   element.addEventListener('click',callback);return element;
  };
- for(const action of state.descriptor.actions.filter(item=>item.requiresEditor&&item.id!=='check')){
+ for(const action of state.descriptor.actions.filter(item=>item.requiresEditor)){
   button(action.pt,action.en,state.commands[action.id],()=>{
    const file=view.reviewFilePath?plugin.app.vault.getAbstractFileByPath?.(view.reviewFilePath):plugin.app.workspace.getActiveFile?.();
-   if(!file||!writerLanguageToolCommand(plugin,action.id,file))view.reviewStatus.setText(writerUi(
-    'Ação indisponível para a nota atual.','Action unavailable for the current note.'));
+   if(!file||!writerLanguageToolCommand(plugin,action.id,file)){
+    view.reviewStatus.setText(writerUi('Ação indisponível para a nota atual.','Action unavailable for the current note.'));
+    return;
+   }
+   const message=action.id==='check'
+    ?['Verificação iniciada no editor. As sugestões aparecem junto ao texto.','Check started in the editor. Suggestions appear beside the text.']
+    :action.id==='next'
+     ?['Próxima ocorrência selecionada no editor.','Next occurrence selected in the editor.']
+     :['Sugestões externas limpas do editor.','External suggestions cleared from the editor.'];
+   view.reviewStatus.setText(writerUi(message[0],message[1]));
   });
  }
  const automaticLabel=automatic=>automatic?['Desativar verificação automática externa','Turn off external automatic checking']:

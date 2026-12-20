@@ -86,6 +86,19 @@ test('malformed fences and nested variant control syntax are rejected',()=>{
  assert.deepEqual(parse('--- ALTERNATIVE ---\n{{texto|alternativa}}^0'),[]);
 });
 
+test('matching fence markers and lengths are required while valid fenced Markdown survives',()=>{
+ const fence=String.fromCharCode(96);
+ const malformed='--- ALTERNATIVE ---\n'+fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)+'\n~~~\n'+fence.repeat(3);
+ assert.deepEqual(parse(malformed),[]);
+ const valid='--- ALTERNATIVE ---\n'+fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)+'\n'+fence.repeat(4);
+ assert.deepEqual(parse(valid),[fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)]);
+});
+
+test('soft-wrapped unmarked prose stays together',()=>{
+ const response='A primeira linha continua\nna linha seguinte, sem encerrar a frase.';
+ assert.deepEqual(parse(response),[response]);
+});
+
 test('parser enforces the five-alternative and candidate-size limits',()=>{
  const many=Array.from({length:8},(_,i)=>'--- ALTERNATIVE ---\nVersão '+i).join('\n');
  assert.equal(parse(many).length,5);

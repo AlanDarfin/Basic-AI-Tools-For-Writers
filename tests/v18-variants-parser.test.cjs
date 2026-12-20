@@ -91,7 +91,7 @@ test('matching fence markers and lengths are required while valid fenced Markdow
  const malformed='--- ALTERNATIVE ---\n'+fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)+'\n~~~\n'+fence.repeat(3);
  assert.deepEqual(parse(malformed),[]);
  const valid='--- ALTERNATIVE ---\n'+fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)+'\n'+fence.repeat(4);
- assert.deepEqual(parse(valid),[fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)]);
+ assert.deepEqual(parse(valid),[fence.repeat(4)+'js\nconst value = 1;\n'+fence.repeat(3)+'\n'+fence.repeat(4)]);
 });
 
 test('soft-wrapped unmarked prose stays together',()=>{

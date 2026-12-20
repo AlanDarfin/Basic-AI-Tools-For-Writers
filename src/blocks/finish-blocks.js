@@ -121,7 +121,7 @@ function writerV8CaptionProcess(plugin,root){
  if(plugins?.has?.('image-captions')||plugins?.includes?.('image-captions'))return;
  if(!root?.querySelectorAll)return;
  for(const img of root.querySelectorAll('img')){
-  if(img.closest('.writer-v8-block, .writer-v8-caption, figure.image-captions-figure, .writer-v8-home, .writer-v8-media-gallery'))continue;
+  if(img.closest('.writer-v8-block, .writer-v8-caption, figure.image-captions-figure, .writer-v8-home'))continue;
   const parent=img.closest('.image-embed')||img.parentElement;
   if(!parent||parent.classList?.contains('is-resizing'))continue;
   if(img.dataset.writerV8Captioned==='1')continue;

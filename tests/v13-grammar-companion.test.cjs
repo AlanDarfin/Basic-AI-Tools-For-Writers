@@ -217,7 +217,7 @@ test('external review panel exposes a manual check action and reports native com
  assert.ok(check);assert.match(check.cls,/\bmod-cta\b/,'manual check is the primary action');
  check.handlers.click();
  assert.deepEqual(h.executed,[{command:'languagetool:check',file:h.file.path}]);
- assert.match(h.view.status,/Check started in the editor/);
+ assert.match(h.view.status,/Request sent to LanguageTool/);
  assert.equal(h.view.reviewStatus.dataset.state,'requested');
  assert.equal(h.workspace.activeLeaf,h.leaf);
  const clear=h.view.reviewResults.all().find(element=>element.textContent==='Clear suggestions');
@@ -315,6 +315,7 @@ test('mobile tooltip styling and correction scroll guard use only the enabled br
  assert.match(css,/max-height:min\(40dvh,260px\)/);
  assert.match(css,/\.lt-ignore-btn:hover/);
  assert.match(css,/button\.mod-cta/);
+ assert.match(css,/\.writer-file-status\[data-state="requested"\]/);
  assert.match(css,/\.writer-file-status\[data-state="checking"\]/);
  assert.match(css,/writer-lt-status-pulse/);
  assert.match(css,/prefers-reduced-motion:reduce/);

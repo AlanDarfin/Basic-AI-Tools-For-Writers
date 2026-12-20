@@ -13196,8 +13196,36 @@ body.is-mobile .writer-companion-actions>button{min-height:44px;}
  padding:12px;border:1px solid var(--background-modifier-border);
  border-radius:var(--radius-m);background:var(--background-secondary);
 }
-.writer-review-external>h4{margin:0;font-size:var(--font-ui-medium);line-height:1.35;}
+.writer-review-external h4{margin:0;font-size:var(--font-ui-medium);line-height:1.35;}
 .writer-review-external>p{margin:0;color:var(--text-muted);font-size:var(--font-ui-small);line-height:1.5;}
+.writer-review-external-heading{
+ display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;
+}
+.writer-review-external-heading h4{min-width:0;overflow-wrap:anywhere;}
+.writer-review-external-badge{
+ display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;
+ padding:2px 8px;border:1px solid var(--background-modifier-border);border-radius:999px;
+ background:var(--background-primary);color:var(--text-muted);
+ font-size:var(--font-ui-smaller);font-weight:var(--font-medium);line-height:1.4;
+}
+.writer-review-external-badge::before{
+ content:'';width:7px;height:7px;border-radius:50%;background:var(--text-muted);
+}
+.writer-review-external-badge[data-state="ready"]{
+ color:var(--text-success,var(--text-normal));
+ border-color:color-mix(in srgb,var(--text-success,var(--interactive-accent)) 40%,var(--background-modifier-border));
+ background:color-mix(in srgb,var(--text-success,var(--interactive-accent)) 10%,var(--background-primary));
+}
+.writer-review-external-badge[data-state="ready"]::before{background:var(--text-success,var(--interactive-accent));}
+.writer-review-external-more{
+ min-width:0;padding-top:4px;border-top:1px solid var(--background-modifier-border);
+}
+.writer-review-external-more>summary{
+ cursor:var(--cursor);min-height:30px;padding-block:4px;
+ color:var(--text-muted);font-size:var(--font-ui-smaller);line-height:1.4;
+}
+.writer-review-external-more[open]>summary{margin-bottom:6px;}
+.writer-review-external-more .writer-tools-v3-actions{margin-bottom:2px;}
 .writer-review-external .writer-tools-v3-actions{
  display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;min-width:0;
 }

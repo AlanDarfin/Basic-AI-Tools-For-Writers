@@ -41943,29 +41943,39 @@ function writerLanguageToolSettings(plugin,panel){
   });
  return root;
 }
+function writerLanguageToolMark(element,key,value){
+ if(!element)return;
+ if(element.dataset)element.dataset[key]=value;
+ else if(typeof element.setAttribute==='function')element.setAttribute('data-'+key,value);
+}
 function writerLanguageToolStatusState(view,value){
- const status=view?.reviewStatus;
- if(!status)return;
- if(status.dataset)status.dataset.state=value;
- else if(typeof status.setAttribute==='function')status.setAttribute('data-state',value);
+ writerLanguageToolMark(view?.reviewStatus,'state',value);
 }
 function writerLanguageToolPanel(view){
  const plugin=view.plugin,state=writerLanguageToolState(plugin);
  const info=view.reviewResults.createDiv({cls:'writer-review-external'});
- info.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
+ writerLanguageToolMark(info,'state',state.enabled?'ready':'unavailable');
+ const heading=info.createDiv({cls:'writer-review-external-heading'});
+ heading.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
+ const badge=heading.createSpan({cls:'writer-review-external-badge',text:state.enabled?
+  writerUi('Ativo','Active'):writerUi('Indisponível','Unavailable')});
+ writerLanguageToolMark(badge,'state',state.enabled?'ready':'unavailable');
  info.createEl('p',{text:state.enabled?writerUi(
   'O plugin externo controla os sublinhados e as sugestões no editor. O Basic usa o idioma e a conta dele neste modo.',
   'The external plugin controls editor underlines and suggestions. Basic uses its language and account in this mode.'):
   writerUi('Ative o LanguageTool e sua integração. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
    'Enable LanguageTool and its bridge. Basic does not send checks while the external checker is selected.')});
  const actions=info.createDiv({cls:'writer-tools-v3-actions'});
- const button=(pt,en,enabled,callback,primary=false)=>{
-  const element=actions.createEl('button',{text:writerUi(pt,en)});element.disabled=!enabled;
+ const more=info.createEl('details',{cls:'writer-review-external-more'});
+ more.createEl('summary',{text:writerUi('Mais ações','More actions')});
+ const moreActions=more.createDiv({cls:'writer-tools-v3-actions'});
+ const button=(target,pt,en,enabled,callback,primary=false)=>{
+  const element=target.createEl('button',{text:writerUi(pt,en)});element.disabled=!enabled;
   if(primary)element.addClass('mod-cta');
   element.addEventListener('click',callback);return element;
  };
  for(const action of state.descriptor.actions.filter(item=>item.requiresEditor)){
-  button(action.pt,action.en,state.commands[action.id],()=>{
+  button(actions,action.pt,action.en,state.commands[action.id],()=>{
    const file=view.reviewFilePath?plugin.app.vault.getAbstractFileByPath?.(view.reviewFilePath):plugin.app.workspace.getActiveFile?.();
    if(!file||!writerLanguageToolCommand(plugin,action.id,file)){
     view.reviewStatus.setText(writerUi('Ação indisponível para a nota atual.','Action unavailable for the current note.'));
@@ -41985,7 +41995,7 @@ function writerLanguageToolPanel(view){
   ['Ativar verificação automática externa','Turn on external automatic checking'];
  const canSetAutomatic=state.canConfigure&&state.automatic!==null;
  if(canSetAutomatic){
-  const toggle=button(...automaticLabel(state.automatic),true,async()=>{
+  const toggle=button(moreActions,...automaticLabel(state.automatic),true,async()=>{
    if(toggle.disabled)return;
    toggle.disabled=true;
    try{
@@ -42001,12 +42011,12 @@ function writerLanguageToolPanel(view){
    }
   });
  }else{
-  button('Alternar verificação automática','Toggle automatic checking',state.commands['toggle-auto-check'],()=>{
+  button(moreActions,'Alternar verificação automática','Toggle automatic checking',state.commands['toggle-auto-check'],()=>{
    if(!writerLanguageToolCommand(plugin,'toggle-auto-check'))view.reviewStatus.setText(writerUi(
     'A verificação automática externa está indisponível.','External automatic checking is unavailable.'));
   });
  }
- button('Configurar LanguageTool','LanguageTool settings',state.installed,()=>{
+ button(moreActions,'Configurar LanguageTool','LanguageTool settings',state.installed,()=>{
   plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.(state.descriptor.settingsTabId);
  });
  view.reviewStatus.setText(state.canCheck?writerUi('Controles do LanguageTool externo disponíveis.','External LanguageTool controls are ready.'):

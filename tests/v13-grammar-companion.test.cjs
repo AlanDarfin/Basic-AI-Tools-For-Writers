@@ -2,8 +2,9 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 class Element{
- constructor(tag='div',options={}){this.tag=tag;this.textContent=options.text||'';this.cls=options.cls||'';this.children=[];this.attrs=options.attr||{};this.handlers={};}
+ constructor(tag='div',options={}){this.tag=tag;this.textContent=options.text||'';this.cls=options.cls||'';this.children=[];this.attrs=options.attr||{};this.dataset={};this.handlers={};}
  createDiv(options){return this.createEl('div',options);}
+ createSpan(options){return this.createEl('span',options);}
  createEl(tag,options){const element=new Element(tag,options);this.children.push(element);return element;}
  setText(text){this.textContent=text;}
  addClass(name){this.cls=(this.cls?this.cls+' ':'')+name;}
@@ -224,6 +225,23 @@ test('external review panel exposes a manual check action and reports native com
  assert.equal(h.view.reviewStatus.dataset.state,'done');
 });
  
+test('external review card shows availability and groups secondary actions',()=>{
+ const h=runtime();h.api.writerLanguageToolPanel(h.view);
+ const card=h.view.reviewResults.all().find(element=>element.cls==='writer-review-external');
+ assert.ok(card);assert.equal(card.dataset.state,'ready');
+ const badge=card.all().find(element=>element.cls==='writer-review-external-badge');
+ assert.ok(badge);assert.equal(badge.textContent,'Active');assert.equal(badge.dataset.state,'ready');
+ const more=card.all().find(element=>element.tag==='details'&&element.cls==='writer-review-external-more');
+ assert.ok(more,'secondary actions are grouped');
+ assert.ok(more.all().some(element=>element.textContent==='LanguageTool settings'));
+ assert.ok(card.all().some(element=>element.textContent==='Check note or selection'));
+ h.plugin.settings.companionCompatibility={enabledById:{languagetool:false}};
+ h.view.reviewResults=new Element();h.api.writerLanguageToolPanel(h.view);
+ const disabled=h.view.reviewResults.all().find(element=>element.cls==='writer-review-external');
+ assert.equal(disabled.dataset.state,'unavailable');
+ assert.equal(disabled.all().find(element=>element.cls==='writer-review-external-badge').textContent,'Unavailable');
+});
+
 test('external suggestion controls avoid the active note when the reviewed path is gone',()=>{
  const h=runtime();h.view.reviewFilePath='Removed.md';h.workspace.activeLeaf=h.otherLeaf;
  h.api.writerLanguageToolPanel(h.view);

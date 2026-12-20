@@ -180,7 +180,7 @@ Basic supports desktop Obsidian and Android. Keyboard presets, web radio, typing
 
 - [Installation and first steps](docs/GETTING_STARTED.en.md)
 - [Feature, settings and integration guide](docs/SUITES_AND_INTEGRATIONS.en.md)
-- [Markdown block examples](docs/BLOCKS.en.md): tabs, worldbuilding cards, fictional chat, media, columns, timelines and chapter navigation. Existing `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat`, `writer-media-gallery` and `writer-folder-overview` aliases remain supported.
+- [Markdown block examples](docs/BLOCKS.en.md): tabs, worldbuilding cards, fictional chat, columns, timelines and chapter navigation. Existing `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat` and `writer-folder-overview` aliases remain supported.
 - [Release history](CHANGELOG.md) and [older documentation](docs/README_HISTORY.md). Older guides can use previous labels; use the current settings guide for navigation.
 - [Report an issue](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/issues): include Basic/Obsidian versions, platform and reproduction steps. Keep API keys and private manuscripts out of reports.
 - [Contributing](CONTRIBUTING.md) · [Third-party notices and credits](THIRD_PARTY_NOTICES.md) · [MIT license](LICENSE.md)

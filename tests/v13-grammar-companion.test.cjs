@@ -218,7 +218,7 @@ test('external review panel exposes a manual check action and reports native com
  check.handlers.click();
  assert.deepEqual(h.executed,[{command:'languagetool:check',file:h.file.path}]);
  assert.match(h.view.status,/Check started in the editor/);
- assert.equal(h.view.reviewStatus.dataset.state,'checking');
+ assert.equal(h.view.reviewStatus.dataset.state,'requested');
  assert.equal(h.workspace.activeLeaf,h.leaf);
  const clear=h.view.reviewResults.all().find(element=>element.textContent==='Clear suggestions');
  clear.handlers.click();

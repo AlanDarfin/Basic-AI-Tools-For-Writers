@@ -244,12 +244,12 @@ function writerLanguageToolPanel(view){
     return;
    }
    const message=action.id==='check'
-    ?['Verificação iniciada no editor. As sugestões aparecem junto ao texto.','Check started in the editor. Suggestions appear beside the text.']
+    ?['Solicitação enviada ao LanguageTool. As sugestões aparecem junto ao texto.','Request sent to LanguageTool. Suggestions appear beside the text.']
     :action.id==='next'
      ?['Próxima ocorrência selecionada no editor.','Next occurrence selected in the editor.']
      :['Sugestões externas limpas do editor.','External suggestions cleared from the editor.'];
    view.reviewStatus.setText(writerUi(message[0],message[1]));
-   writerLanguageToolStatusState(view,action.id==='check'?'checking':'done');
+   writerLanguageToolStatusState(view,action.id==='check'?'requested':'done');
   },action.id==='check');
  }
  const automaticLabel=automatic=>automatic?['Desativar verificação automática externa','Turn off external automatic checking']:

@@ -1,3 +1,14 @@
+## 18.0.0 — Variantes de escrita e histórico previsível
+
+- Parser de alternativas com IA mais robusto: preserva parágrafos, listas e Markdown, aceita formatos de provedores diferentes e rejeita respostas malformadas, duplicadas ou equivalentes ao original.
+- Sugestões da revisão gramatical podem virar variantes sem descartar o texto original; seleções obsoletas e delimitadores inválidos são recusados.
+- Controles de edição respeitam o módulo Variantes desligado; a geração com IA ganhou um controle independente, sem desativar a edição local.
+- Snapshots explícitos evitam cópias automáticas duplicadas na mesma janela; a restauração mostra uma prévia e informa corretamente se haverá backup.
+- Mantida a proteção de anexos existentes e a compatibilidade das chaves de configuração, comandos e conteúdo Markdown.
+- Novidades e documentação sincronizadas em português e inglês.
+
+[Notas completas em português e inglês](docs/releases/18.0.0.md)
+
 ## 17.8.0 — Revisão integrada com LanguageTool externo
 
 - Painel de revisão oferece verificação manual pelo plugin externo selecionado, com próxima ocorrência, limpeza de sugestões e configurações em ações secundárias.

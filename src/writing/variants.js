@@ -4,36 +4,66 @@ function writerParseAIAlternatives(response,original,limit=5){
  const raw=String(response??'').replace(/\r\n?/g,'\n').trim();
  if(!raw||raw.length>60000)return [];
  let text=raw;
- const tick=String.fromCharCode(96);
- const outerFence=new RegExp('^'+tick+'{3,}[^\\n]*\\n([\\s\\S]*?)\\n'+tick+'{3,}\\s*$').exec(text);
- if(outerFence)text=outerFence[1].trim();
+ // Remove a single wrapper fence used by providers around their whole answer.
+ const outerLines=text.split('\n');
+ const opening=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(outerLines[0]||'');
+ const closing=/^ {0,3}(\x60{3,}|~{3,})([ \t]*)$/.exec(outerLines[outerLines.length-1]||'');
+ if(opening&&closing&&opening[1][0]===closing[1][0]&&closing[1].length>=opening[1].length&&!(opening[1][0]==='\x60'&&opening[2].includes('\x60'))){
+  text=outerLines.slice(1,-1).join('\n').trim();
+ }
  const lines=text.split('\n'),items=[];
- let current=null,explicit=false,mode=null,listIndent=0;
+ let current=null,structured=false,mode=null,listIndent=0;
  const flush=()=>{if(current!==null){items.push(current.trim());current=null;}};
  for(const line of lines){
   if(/^ {0,3}---\s*(?:ALTERNATIVE|ALTERNATIVA|OPTION|OPÇÃO)\s*---\s*$/i.test(line)){
-   flush();current='';explicit=true;mode='section';continue;
+   flush();current='';structured=true;mode='section';continue;
   }
   const label=line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s{0,3}(?:\*\*|__)(.*?)(?:\*\*|__)\s*$/,'$1').trim();
   const named=/^(?:alternative|alternativa|option|opção)\s*#?\s*\d+\s*[:.)-]?\s*(.*)$/i.exec(label);
-  if(named){flush();current=named[1]||'';explicit=true;mode='named';continue;}
+  if(named){flush();current=named[1]||'';structured=true;mode='named';continue;}
   const list=/^( {0,3})(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
   if(list){
    const indent=list[1].length;
    if(current!==null&&(mode!=='list'||indent>listIndent)){
     current+=(current.length?'\n':'')+line;continue;
    }
-   flush();current=list[2];explicit=true;mode='list';listIndent=indent;continue;
+   flush();current=list[2];structured=true;mode='list';listIndent=indent;continue;
   }
   if(current!==null)current+=(current.length?'\n':'')+line;
  }
+ // The final candidate must be committed too; otherwise the last variant vanishes.
+ flush();
+ // Backward compatibility for simple providers that return one complete
+ // sentence per line. Blank-line-separated prose remains a single candidate.
+ if(!structured){
+  const plainLines=text.split('\n');
+  const hasBlank=plainLines.some(line=>!line.trim());
+  const sentenceLines=plainLines.map(line=>line.trim()).filter(Boolean);
+  const standalone=sentenceLines.length>1&&!hasBlank&&sentenceLines.every(line=>/[.!?…]["')\]]?$/.test(line));
+  if(standalone)items.push(...sentenceLines);
+  else items.push(text.trim());
+ }
+ const malformedFence=value=>{
+  let active=null;
+  for(const line of value.split('\n')){
+   const found=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+   if(!found)continue;
+   const marker=found[1],tail=found[2],symbol=marker[0];
+   if(!active){
+    if(symbol==='\x60'&&tail.includes('\x60'))return true;
+    active={symbol,length:marker.length};continue;
+   }
+   if(symbol===active.symbol&&marker.length>=active.length&&/^[ \t]*$/.test(tail))active=null;
+  }
+  return Boolean(active);
+ };
  const normalize=value=>value.normalize('NFC').replace(/\s+/g,' ').trim();
  const source=normalize(String(original??'')),seen=new Set(),result=[];
  const max=Math.max(1,Math.min(5,Number.isFinite(limit)?Math.floor(limit):5));
  for(const candidate of items){
   const value=candidate.trim();
   if(!value||value.length>16000||/^\s*(?:here are|these are|alternatives?:|opções?:|alternativas?:)\b/i.test(value))continue;
-  if((value.match(new RegExp(tick+'{3}|~~~','g'))||[]).length%2!==0)continue;
+  if(malformedFence(value))continue;
   if(/\{\{|\}\}\^\d/.test(value))continue;
   const key=normalize(value);
   if(!key||key===source||seen.has(key))continue;

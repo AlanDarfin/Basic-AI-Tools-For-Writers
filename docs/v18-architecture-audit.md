@@ -77,7 +77,8 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Verified: `npm run build` and `npm run check` pass with 200/200 regression files; the settings search index, bundle and styles were regenerated from their sources.
 - Completed: the bilingual "What's new" cards now surface the safer variants, AI toggle and predictable snapshot history; the catalog and renderer lists stay covered by a regression check.
 - Phase 5 checkpoint recorded in [V18_VALIDATION.md](V18_VALIDATION.md): clean build, 200/200 regressions, synchronized artifacts, no release metadata or dependency changes.
-- Pending: GitHub Actions on an open v18 PR, remaining command/retention consolidation and Obsidian desktop/Android validation.
+- Completed: GitHub Actions on [PR #218](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/218) passed (Full validation, 50s); the PR is open and mergeable.
+- Pending: remaining command/retention consolidation, merge decision and Obsidian desktop/Android validation.
 
 ## v18 work sequence
 

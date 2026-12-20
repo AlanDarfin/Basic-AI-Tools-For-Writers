@@ -7,6 +7,7 @@ Baseline: published `17.8.0` on `main`. Work branch: `feat/v18-writing-variants-
 - `npm run build`: succeeded; settings search index, `main.js` and `styles.css` regenerated from their ordered sources.
 - `npm run check`: exit 0, including source checks, runtime load plan, bundle/CSS synchronization, CSS/JS audits and the full regression suite.
 - Regression suite: **200 passed / 0 failed** (200 files).
+- GitHub Actions on [PR #218](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/218): **Full validation pass** in 50s (run 50690929851). PR is open and mergeable.
 
 New coverage added in this phase:
 

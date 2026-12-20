@@ -178,7 +178,7 @@ O Basic oferece suporte ao Obsidian no computador e no Android. Perfis de teclad
 
 - [Instalação e primeiros passos](GETTING_STARTED.pt-BR.md)
 - [Guia de recursos, configurações e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
-- [Exemplos de blocos Markdown](BLOCKS.pt-BR.md): abas, fichas de universo, chat fictício, mídias, colunas, cronologias e navegação de capítulos. Os aliases existentes `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat`, `writer-media-gallery` e `writer-folder-overview` continuam aceitos.
+- [Exemplos de blocos Markdown](BLOCKS.pt-BR.md): abas, fichas de universo, chat fictício, colunas, cronologias e navegação de capítulos. Os aliases existentes `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat` e `writer-folder-overview` continuam aceitos.
 - [Histórico de versões](../CHANGELOG.md) e [documentação antiga](README_HISTORY.md). Os guias antigos podem usar nomes anteriores; use o guia atual para localizar configurações.
 - [Relatar problema](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/issues): informe versões do Basic/Obsidian, plataforma e passos para reproduzir. Preserve suas chaves de API e manuscritos privados.
 - [Contribuição](../CONTRIBUTING.md) · [Créditos de terceiros](../THIRD_PARTY_NOTICES.md) · [Licença MIT](../LICENSE.md)

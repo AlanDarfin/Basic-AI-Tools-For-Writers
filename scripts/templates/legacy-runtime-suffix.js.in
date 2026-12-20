@@ -1598,7 +1598,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.writerKeyshots=new WriterKeyshots(this);this.writerKeyshots.register();
     this.writerExtendedSyntax=new WriterExtendedSyntax(this);this.writerExtendedSyntax.register();
     writerV8RegisterSocial(this);
-    writerV8RegisterMediaGallery(this);
     writerV8RegisterFinishBlocks(this);
     this.writerInlineAI=new WriterV8InlineAI(this);this.writerInlineAI.register();
     this.writerPandocSyntax=new WriterPandocSyntax(this);this.writerPandocSyntax.register();

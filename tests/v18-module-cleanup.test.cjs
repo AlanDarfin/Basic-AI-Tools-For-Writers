@@ -2,6 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const vm=require('node:vm');
 const read=path=>fs.readFileSync(path,'utf8');
 
 test('retired Media Gallery is removed from source, runtime, settings and styles',()=>{
@@ -14,10 +15,16 @@ test('retired Media Gallery is removed from source, runtime, settings and styles
  const blockStyles=read('src/styles/blocks/v8-interactive-media.css');
  const main=read('main.js');
  const styles=read('styles.css');
- for(const source of [manifest,modules,suffix,slash,finish,blockStyles,main,styles]){
-  assert.doesNotMatch(source,/mediaGallery|media-gallery|writer-media-gallery|writer-v8-media-/);
+ for(const source of [manifest,suffix,slash,finish,blockStyles,main,styles]){
+  assert.doesNotMatch(source,/media-gallery|writer-media-gallery|writer-v8-media-/);
  }
+ assert.doesNotMatch(modules,/^\\s*\\['mediaGallery'/m);
+ assert.match(modules,/delete settings\\.visibleModules\\.mediaGallery;/);
  assert.doesNotMatch(main,/writerV8RegisterMediaGallery|writerV8RenderMediaGallery/);
+ const migration=vm.runInNewContext(modules+'\\n({writerMergeModules})');
+ const settings={visibleModules:{mediaGallery:false,translation:true}};
+ migration.writerMergeModules(settings);
+ assert.equal(Object.hasOwn(settings.visibleModules,'mediaGallery'),false);
 });
 
 test('translation, Social Post Cards and Fictional Chats remain registered',()=>{

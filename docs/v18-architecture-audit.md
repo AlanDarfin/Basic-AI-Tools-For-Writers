@@ -27,6 +27,23 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 5. The snapshot store is deliberately separate from Obsidian's Note Snapshots data and defaults to `.basic-ai-history`.
 6. The project has a large generated runtime bundle. Source modules, manifests, generated bundles, styles, package metadata, and regression registration must stay synchronized.
 7. The release pipeline is version-agnostic and should not be used to publish v18 until feature work and validation are complete.
+8. Snapshot integration is cross-cutting, not limited to the writing workspace. Search results confirm callers in the Linter, database workflow, bulk property editing, media drag-and-drop, heading numbering, editor batch find/replace, story graph, data tables, Longform Studio, and core safe replacement.
+9. Variants are exposed through the writing workspace, editor decorations, review suggestion acceptance, and stable command IDs registered in the legacy runtime template. Preserve all four entry points.
+10. Snapshot defaults are conservative: automatic snapshots are off; the default interval is 300 seconds; attachment capture is off; pre-rewrite and pre-restore snapshots are on; retention is unlimited unless configured.
+11. The snapshot test suite already exercises concurrent creation, per-note queue ordering, failed manifest writes, rename identity, autosnapshot cadence migration, and settings persistence. Restore safety tests cover editor replacement, note rename/delete, concurrent disk edits, multi-pane drafts, and backup failures.
+12. The package validation chain is broad: `npm run check` includes source checks, runtime load-plan tests, bundle/CSS checks, audits, and the complete regression suite. The sequential test script explicitly includes the v3 and v13 snapshot suites, v14 writing foundation, and v17 responsive UI coverage.
+13. `scripts/js-manifest.js` declares the stable source ID `src/v3/variants.js` mapped to `src/writing/variants.js`, and `src/v3/snapshots.js` mapped to `src/persistence/snapshots.js`. Keep these IDs and ordering stable when regenerating the bundle.
+14. The current variants flow parses AI output as one alternative per line and strips simple list prefixes. This is a likely hardening target for multiline paragraphs, numbered prose, Markdown lists, and providers that wrap output in explanations; change only with regression tests.
+15. The review-to-variant bridge checks that the note still matches the review source before accepting a suggestion. Preserve this stale-review guard and test replacements containing control delimiters.
+16. Existing snapshot safety tests are unusually strong. Avoid duplicating their scenarios; add only uncovered edge cases and run the complete project checks before changing release metadata.
+
+## Phase 1 progress
+
+- Completed: caller discovery for the primary variant and snapshot APIs.
+- Completed: traced the main review acceptance bridge, writing workspace entry points, command registration, shared safe-replace path, and source-manifest mapping.
+- Completed: recorded snapshot defaults and existing regression coverage.
+- Pending: inspect the exact settings renderers and module enable/disable gates, trace autosnapshot event registration and cleanup, and run the repository's full validation workflow.
+- No runtime code has been changed in v18 yet. The only v18 commit at this stage is this audit document.
 
 ## v18 work sequence
 

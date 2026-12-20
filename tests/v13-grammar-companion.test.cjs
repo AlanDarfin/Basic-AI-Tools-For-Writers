@@ -2,10 +2,12 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 class Element{
- constructor(tag='div',options={}){this.tag=tag;this.textContent=options.text||'';this.cls=options.cls||'';this.children=[];this.attrs=options.attr||{};this.handlers={};}
+ constructor(tag='div',options={}){this.tag=tag;this.textContent=options.text||'';this.cls=options.cls||'';this.children=[];this.attrs=options.attr||{};this.dataset={};this.handlers={};}
  createDiv(options){return this.createEl('div',options);}
+ createSpan(options){return this.createEl('span',options);}
  createEl(tag,options){const element=new Element(tag,options);this.children.push(element);return element;}
  setText(text){this.textContent=text;}
+ addClass(name){this.cls=(this.cls?this.cls+' ':'')+name;}
  addEventListener(event,callback){this.handlers[event]=callback;}
  all(){return [this,...this.children.flatMap(child=>child.all())];}
 }
@@ -44,7 +46,7 @@ function runtime(lang='en'){
   vault:{getAbstractFileByPath:path=>path===file.path?file:null},commands:{commands,executeCommandById(command){executed.push({command,file:workspace.getActiveFile().path});return true;}},
   setting:{open(){opened.push('open');},openTabById(id){opened.push(id);}}},register:callback=>cleanup.push(callback),registerInterval(){}};
  const view={plugin,activeTab:'review',reviewMode:{value:'grammar'},reviewFilePath:file.path,reviewResults:new Element(),
-  reviewStatus:{setText(text){view.status=text;}},updateReviewEngineUI(){view.refreshes=(view.refreshes||0)+1;},reviewActiveFile(){view.reviews=(view.reviews||0)+1;}};
+  reviewStatus:{setText(text){view.status=text;},dataset:{}},updateReviewEngineUI(){view.refreshes=(view.refreshes||0)+1;},reviewActiveFile(){view.reviews=(view.reviews||0)+1;}};
  return {api,plugin,instance,workspace,file,other,leaf,otherLeaf,cm,view,commands,executed,notices,updates,rows,timers,cleanup,classes,opened};
 }
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
@@ -88,6 +90,7 @@ test('review uses external frontmatter context and never sends a second Basic re
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);
  assert.equal(h.workspace.activeLeaf,h.leaf);assert.equal(h.view.reviewBusy,false);
  assert.match(h.view.status,/Check the editor underlines and LanguageTool notices/);
+ assert.equal(h.view.reviewStatus.dataset.state,'done');
  assert.equal(h.executed.length,0);
 });
 
@@ -108,7 +111,8 @@ test('missing methods and exact command capabilities are detected separately',()
  assert.equal(state.canCheck,false);assert.equal(state.commands.clear,true);assert.equal(state.commands.next,false);
  h.api.writerLanguageToolPanel(h.view);
  const buttons=h.view.reviewResults.all().filter(element=>element.tag==='button');
- assert.ok(!buttons.some(button=>button.textContent==='Check note/selection'));
+ assert.ok(buttons.some(button=>button.textContent==='Check note or selection'));
+ assert.equal(buttons.find(button=>button.textContent==='Check note or selection').disabled,false);
  assert.equal(buttons.find(button=>button.textContent==='Clear suggestions').disabled,false);
  assert.equal(buttons.find(button=>button.textContent==='Next suggestion').disabled,true);
 });
@@ -155,6 +159,18 @@ test('editing a note during an external review clears the working status and all
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);
 });
 
+test('external review status exposes checking, success and error states without leaking text',async()=>{
+ const checking=runtime(),pending=deferred();checking.instance.runDetection=()=>pending.promise;
+ const job=checking.api.writerLanguageToolReview(checking.plugin,checking.file,checking.view);
+ assert.equal(checking.view.reviewStatus.dataset.state,'checking');
+ pending.resolve(true);assert.equal(await job,true);
+ assert.equal(checking.view.reviewStatus.dataset.state,'done');
+ const failed=runtime();failed.instance.runDetection=async()=>{throw Error('SECRET text should not appear');};
+ assert.equal(await failed.api.writerLanguageToolReview(failed.plugin,failed.file,failed.view),false);
+ assert.equal(failed.view.reviewStatus.dataset.state,'error');
+ assert.doesNotMatch(failed.view.status,/SECRET/);
+});
+
 test('external errors do not echo note text or credentials into the Basic pane',async()=>{
  const h=runtime();h.instance.runDetection=async()=>{throw Error('secret-key and private manuscript');};
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),false);
@@ -193,6 +209,37 @@ test('a failed settings save displays the stored preference again',async()=>{
  toggle.value=true;await toggle.change(true);
  assert.equal(toggle.value,false);assert.equal(toggle.disabled,false);
  assert.match(section.all().find(element=>element.cls==='writer-grammar-feedback').textContent,/Could not save/);
+});
+
+test('external review panel exposes a manual check action and reports native command outcomes',()=>{
+ const h=runtime();h.api.writerLanguageToolPanel(h.view);
+ const check=h.view.reviewResults.all().find(element=>element.textContent==='Check note or selection');
+ assert.ok(check);assert.match(check.cls,/\bmod-cta\b/,'manual check is the primary action');
+ check.handlers.click();
+ assert.deepEqual(h.executed,[{command:'languagetool:check',file:h.file.path}]);
+ assert.match(h.view.status,/Request sent to LanguageTool/);
+ assert.equal(h.view.reviewStatus.dataset.state,'requested');
+ assert.equal(h.workspace.activeLeaf,h.leaf);
+ const clear=h.view.reviewResults.all().find(element=>element.textContent==='Clear suggestions');
+ clear.handlers.click();
+ assert.equal(h.view.reviewStatus.dataset.state,'done');
+});
+ 
+test('external review card shows availability and groups secondary actions',()=>{
+ const h=runtime();h.api.writerLanguageToolPanel(h.view);
+ const card=h.view.reviewResults.all().find(element=>element.cls==='writer-review-external');
+ assert.ok(card);assert.equal(card.dataset.state,'ready');
+ const badge=card.all().find(element=>element.cls==='writer-review-external-badge');
+ assert.ok(badge);assert.equal(badge.textContent,'Active');assert.equal(badge.dataset.state,'ready');
+ const more=card.all().find(element=>element.tag==='details'&&element.cls==='writer-review-external-more');
+ assert.ok(more,'secondary actions are grouped');
+ assert.ok(more.all().some(element=>element.textContent==='LanguageTool settings'));
+ assert.ok(card.all().some(element=>element.textContent==='Check note or selection'));
+ h.plugin.settings.companionCompatibility={enabledById:{languagetool:false}};
+ h.view.reviewResults=new Element();h.api.writerLanguageToolPanel(h.view);
+ const disabled=h.view.reviewResults.all().find(element=>element.cls==='writer-review-external');
+ assert.equal(disabled.dataset.state,'unavailable');
+ assert.equal(disabled.all().find(element=>element.cls==='writer-review-external-badge').textContent,'Unavailable');
 });
 
 test('external suggestion controls avoid the active note when the reviewed path is gone',()=>{
@@ -251,10 +298,29 @@ test('runtime capability refresh waits for an active review and cancels its Basi
  registration.stop();
 });
 
+test('review status accessibility is retained by the source template and generated bundle',()=>{
+ const markup=/this\.reviewStatus=review\.createDiv\(\{cls:'writer-file-status',attr:\{role:'status','aria-live':'polite','aria-atomic':'true'\}\}\);/;
+ assert.match(fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8'),markup);
+ assert.match(fs.readFileSync('main.js','utf8'),markup);
+});
+
 test('mobile tooltip styling and correction scroll guard use only the enabled bridge scope',()=>{
  const css=fs.readFileSync('src/styles/compat/v13-8-grammar-compat.css','utf8');
  assert.match(css,/\.is-mobile\.writer-grammar-external-compat/);assert.match(css,/min-height:44px/);
  assert.match(css,/max-width:calc\(100vw - 32px\)/);
+ assert.match(css,/\.writer-review-external \.writer-tools-v3-actions/);
+ assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/min-height:44px/);
+ assert.match(css,/\.cm-tooltip \.lt-info-box/);
+ assert.match(css,/max-height:min\(40dvh,260px\)/);
+ assert.match(css,/\.lt-ignore-btn:hover/);
+ assert.match(css,/button\.mod-cta/);
+ assert.match(css,/\.writer-file-status\[data-state="requested"\]/);
+ assert.match(css,/\.writer-file-status\[data-state="checking"\]/);
+ assert.match(css,/writer-lt-status-pulse/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ const legacyCss=fs.readFileSync('scripts/templates/legacy-styles.css.in','utf8');
+ assert.doesNotMatch(legacyCss,/\.writer-review-external \.writer-tools-v3-actions\s*\{/);
  assert.match(fs.readFileSync('src/integrations/integrations.js','utf8'),/\.writer-grammar-external-compat \.lt-tooltip/);
 });
 

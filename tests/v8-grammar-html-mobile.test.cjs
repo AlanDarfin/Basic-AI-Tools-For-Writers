@@ -93,13 +93,19 @@ test('Android popup exposes native Obsidian modal actions without mouse coordina
  const modal=host.showMobileReviewSuggestionMenu(file,'texto errado',match,'book:6');
  assert.equal(modal,lastModal);assert.equal(modal.opened,true);
  assert.equal(host.reviewPopupKey,'book:6');
- const choices=modal.contentEl.children.find(e=>e.options?.cls==='writer-lt-mobile-choices');
- assert.equal(choices.children.length,1);
  const findClass=(element,cls)=>{
   if(element?.options?.cls?.split(' ').includes(cls))return element;
   for(const child of element?.children||[]){const found=findClass(child,cls);if(found)return found;}
   return null;
  };
+ const heading=findClass(modal.contentEl,'writer-lt-mobile-heading');
+ assert.ok(heading,'the touch popup has a compact heading group');
+ assert.ok(findClass(heading,'writer-lt-menu-category'),'the finding category is shown');
+ const context=findClass(modal.contentEl,'writer-lt-mobile-context');
+ assert.ok(context,'the reviewed excerpt is shown');
+ assert.ok(context.children.some(child=>child.tag==='mark'),'the offending text is highlighted');
+ const choices=modal.contentEl.children.find(e=>e.options?.cls==='writer-lt-mobile-choices');
+ assert.equal(choices.children.length,1);
  const actions=findClass(modal.contentEl,'writer-lt-mobile-actions');
  const footer=findClass(modal.contentEl,'writer-lt-mobile-footer');
  const more=findClass(modal.contentEl,'writer-lt-mobile-extra-details');

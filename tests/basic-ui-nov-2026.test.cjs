@@ -54,9 +54,11 @@ test('LanguageTool popup and sidebar results stay compact, with touch-sized acti
  assert.match(source,/body\.is-mobile \.dictionary-view-content\.writer-tool-root \.writer-lt-choices>\.writer-lt-choice,[\s\S]*?min-height:40px/);
  assert.match(source,/writer-lt-menu-context/);
  assert.match(source,/writer-lt-category/);
+ assert.match(source,/writer-lt-empty/);
  assert.ok(css.includes('/* Compact LanguageTool popups'));
  const runtime=fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8');
  assert.match(runtime,/writer-lt-menu-category/);
+ assert.match(runtime,/cls:'writer-lt-empty'/);
  assert.match(runtime,/createElement\('mark'\)/);
  const compatibility=fs.readFileSync('src/styles/compat/v13-8-grammar-compat.css','utf8');
  assert.match(compatibility,/width:min\(300px,calc\(100vw - 32px\)\)/);

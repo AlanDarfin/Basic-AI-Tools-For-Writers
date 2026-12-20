@@ -650,7 +650,10 @@ class DictionaryView extends ItemView{
   // Reduce DOM work for long notes while keeping every CodeMirror highlight.
   this.reviewResults.empty();
   if(!matches.length){
-   this.reviewResults.createEl('p',{text:msg('Nenhum problema encontrado pelo LanguageTool.','No issues found by LanguageTool.')});
+   const empty=this.reviewResults.createDiv({cls:'writer-lt-empty',attr:{role:'status'}});
+   empty.createSpan({cls:'writer-lt-empty-icon',attr:{'aria-hidden':'true'}});
+   empty.createEl('strong',{text:msg('Nenhum problema encontrado pelo LanguageTool.','No issues found by LanguageTool.')});
+   empty.createEl('span',{cls:'writer-lt-empty-note',text:msg('A nota continua sem alterações.','The note is unchanged.')});
    return;
   }
   const pageSize=24;

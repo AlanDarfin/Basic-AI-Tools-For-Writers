@@ -5797,6 +5797,7 @@ const WRITER_MODULE_DEFAULTS=Object.fromEntries(WRITER_MODULES.map(([id])=>[id,i
 function writerMergeModules(settings){
  const existing=settings.visibleModules;
  settings.visibleModules={...WRITER_MODULE_DEFAULTS,...(existing&&typeof existing==='object'&&!Array.isArray(existing)?existing:{})};
+ delete settings.visibleModules.mediaGallery;
  for(const id of Object.keys(WRITER_MODULE_DEFAULTS))settings.visibleModules[id]=settings.visibleModules[id]!==false;
  return settings.visibleModules;
 }

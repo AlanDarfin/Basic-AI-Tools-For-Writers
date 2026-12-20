@@ -57,8 +57,9 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: `WriterVariants.aiAlternatives` uses the hardened parser instead of splitting on every line break; generated text remains a draft until an explicit commit.
 - Completed: the duplicated/truncated parser insertion was repaired so the source has one parser function and one `WriterVariants` class, and `main.js` was regenerated from the ordered manifest in the same commit.
 - Completed: `tests/v18-variants-parser.test.cjs` and `tests/v18-variant-review.test.cjs` cover provider formatting, multiline Markdown, limits, Unicode (UTF-16) review offsets, stale selections, control delimiters, escaped delimiters and original-text preservation; both are registered in the package runner.
+- Completed: editor and sidebar actions now respect the module toggle. `step`, `commit`, `commitAll` and `replace` refuse to write when variants are disabled; the sidebar hides edit actions, shows an enable hint and refreshes immediately when the toggle changes. Command IDs and the original text are unchanged.
 - Verified: `npm run build` and `npm run check` pass with 199/199 regression files and a synchronized bundle/styles.
-- Pending: editor command and side-panel discoverability when variants are disabled, and snapshot hardening (Phase 3).
+- Pending: snapshot hardening (Phase 3).
 
 ## v18 work sequence
 

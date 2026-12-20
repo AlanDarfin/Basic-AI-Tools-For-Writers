@@ -2,7 +2,7 @@
 
 **Um espaço de escrita no Obsidian: planeje, escreva, revise e organize seu trabalho em Markdown.**
 
-**Versão:** 17.8.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
+**Versão:** 18.0.0 · **Requer:** Obsidian 1.11.4+ · **Plataformas:** Computador e Android · **Licença:** MIT
 
 [Read in English](../README.md) · [Primeiros passos](GETTING_STARTED.pt-BR.md) · [Recursos e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
 
@@ -12,7 +12,7 @@ A busca de tarefas exclui checkboxes dentro de propriedades, comentários e bloc
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
 
-**17.8.0:** controles integrados para revisão com o LanguageTool externo, estados acessíveis e sugestões móveis mais claras. [Notas da versão](releases/17.8.0.md).
+**18.0.0:** variantes de escrita com IA mais seguras, alternativas que preservam Markdown, histórico de revisões mais previsível e prévias antes de restaurar versões. [Notas da versão](releases/18.0.0.md).
 
 **17.5.0:** Controles avançados do LanguageTool, preferências gramaticais por nota, seleção de integração, sugestões responsivas e diagnósticos. [Notas da versão](releases/17.5.0.md).
 

@@ -13320,6 +13320,7 @@ body.is-mobile .writer-companion-actions>button{min-height:44px;}
  content:'';flex:0 0 8px;width:8px;height:8px;border-radius:50%;
  background:var(--text-muted);
 }
+.writer-file-status[data-state="requested"]{color:var(--text-muted);}
 .writer-file-status[data-state="checking"]{color:var(--text-accent);}
 .writer-file-status[data-state="checking"]::before{
  background:var(--interactive-accent);animation:writer-lt-status-pulse 1.2s ease-in-out infinite;

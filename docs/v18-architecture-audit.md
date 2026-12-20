@@ -48,8 +48,17 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: reviewed the current AI variant response parser. It splits only on line breaks, strips simple bullet/number prefixes, and treats each remaining line as a complete alternative. This can fragment multiline paragraphs and mishandle provider preambles or Markdown-wrapped answers; hardening should use explicit output boundaries and reject malformed/duplicate candidates without changing source text before confirmation.
 - Completed: reviewed the LanguageTool bridge. Grammar results are checked against the unchanged source before display; the review action rechecks the current note before adding a variant. The editor also masks Markdown while preserving UTF-16 offsets, so the review integration must retain exact offset mapping and stale-result rejection.
 - Set-aside candidates for v18 scope (not deleted): social post cards (`socialBlocks`), fictional chat blocks (`fictionalChats`), and media gallery blocks (`mediaGallery`). These are presentation/creative-content modules rather than core prose editing, grammar review, or revision recovery. Keep them intact unless the maintainer explicitly approves removal.
-- Pending: run the repository's full validation workflow and inspect the remaining UI behavior in Obsidian, including mobile and light/dark presentation.
-- No runtime code has been changed in v18 yet. The v18 branch currently contains only the audit document; the latest audit expansion is commit `ccffe30`.
+- Pending: inspect the remaining UI behavior in Obsidian, including mobile and light/dark presentation.
+
+## Phase 2 progress
+
+- Completed: the default AI prompt now requests explicit `--- ALTERNATIVE ---` boundaries, paragraph preservation and no numbering or commentary (`src/core/core.js`).
+- Completed: `writerParseAIAlternatives` in `src/writing/variants.js` parses explicit separators, named/list labels and multiline alternatives, strips a single outer Markdown fence, and rejects preambles, malformed fences, nested variant control syntax, oversized/duplicate/original candidates and more than five results.
+- Completed: `WriterVariants.aiAlternatives` uses the hardened parser instead of splitting on every line break; generated text remains a draft until an explicit commit.
+- Completed: the duplicated/truncated parser insertion was repaired so the source has one parser function and one `WriterVariants` class, and `main.js` was regenerated from the ordered manifest in the same commit.
+- Completed: `tests/v18-variants-parser.test.cjs` and `tests/v18-variant-review.test.cjs` cover provider formatting, multiline Markdown, limits, Unicode (UTF-16) review offsets, stale selections, control delimiters, escaped delimiters and original-text preservation; both are registered in the package runner.
+- Verified: `npm run build` and `npm run check` pass with 199/199 regression files and a synchronized bundle/styles.
+- Pending: editor command and side-panel discoverability when variants are disabled, and snapshot hardening (Phase 3).
 
 ## v18 work sequence
 

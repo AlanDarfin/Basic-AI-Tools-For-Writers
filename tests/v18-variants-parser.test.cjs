@@ -41,6 +41,24 @@ test('named alternative headings may put the text on the next line',()=>{
  assert.deepEqual(parse(response),['Primeira versão.\n\nParágrafo dois.','Segunda versão.']);
 });
 
+test('explicit alternatives preserve Markdown lists, including nested list items',()=>{
+ const response=[
+  '--- ALTERNATIVE ---',
+  'A primeira versão apresenta uma lista:',
+  '- item principal',
+  '  - item aninhado',
+  '- segundo item principal',
+  '',
+  'O texto continua depois da lista.',
+  '--- ALTERNATIVE ---',
+  'A segunda versão.'
+ ].join('\n');
+ assert.deepEqual(parse(response),[
+  'A primeira versão apresenta uma lista:\n- item principal\n  - item aninhado\n- segundo item principal\n\nO texto continua depois da lista.',
+  'A segunda versão.'
+ ]);
+});
+
 test('legacy one-line-per-alternative provider output remains supported',()=>{
  assert.deepEqual(parse('Uma versão.\nOutra versão.\nTerceira versão.'),[
   'Uma versão.','Outra versão.','Terceira versão.'

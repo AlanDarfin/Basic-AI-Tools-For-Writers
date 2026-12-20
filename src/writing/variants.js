@@ -8,25 +8,24 @@ function writerParseAIAlternatives(response,original,limit=5){
  const outerFence=new RegExp('^'+tick+'{3,}[^\\n]*\\n([\\s\\S]*?)\\n'+tick+'{3,}\\s*$').exec(text);
  if(outerFence)text=outerFence[1].trim();
  const lines=text.split('\n'),items=[];
- let current=null,explicit=false;
+ let current=null,explicit=false,mode=null,listIndent=0;
  const flush=()=>{if(current!==null){items.push(current.trim());current=null;}};
  for(const line of lines){
   if(/^ {0,3}---\s*(?:ALTERNATIVE|ALTERNATIVA|OPTION|OPÇÃO)\s*---\s*$/i.test(line)){
-   flush();current='';explicit=true;continue;
+   flush();current='';explicit=true;mode='section';continue;
   }
   const label=line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s{0,3}(?:\*\*|__)(.*?)(?:\*\*|__)\s*$/,'$1').trim();
   const named=/^(?:alternative|alternativa|option|opção)\s*#?\s*\d+\s*[:.)-]?\s*(.*)$/i.exec(label);
-  if(named){flush();current=named[1]||'';explicit=true;continue;}
-  const list=/^\s{0,3}(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
-  if(list){flush();current=list[1];explicit=true;continue;}
+  if(named){flush();current=named[1]||'';explicit=true;mode='named';continue;}
+  const list=/^( {0,3})(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
+  if(list){
+   const indent=list[1].length;
+   if(current!==null&&(mode!=='list'||indent>listIndent)){
+    current+=(current.length?'\n':'')+line;continue;
+   }
+   flush();current=list[2];explicit=true;mode='list';listIndent=indent;continue;
+  }
   if(current!==null)current+=(current.length?'\n':'')+line;
- }
- flush();
- if(!explicit){
-  const trimmed=lines.map(line=>line.trim()).filter(Boolean);
-  if(!trimmed.length)return [];
-  if(lines.some(line=>!line.trim()))items.push(text.trim());
-  else items.push(...trimmed);
  }
  const normalize=value=>value.normalize('NFC').replace(/\s+/g,' ').trim();
  const source=normalize(String(original??'')),seen=new Set(),result=[];

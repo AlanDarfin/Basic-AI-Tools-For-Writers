@@ -57,4 +57,3 @@ body.is-mobile .writer-v8-avatar-right{grid-template-columns:minmax(0,1fr) minma
 body.is-mobile .writer-v8-avatar-side>.writer-v8-card-content{padding:12px 9px;}
 body.is-mobile .writer-v8-social-post.is-depth-5{margin-inline-start:45px;}
 body.is-mobile .writer-v8-social-post.is-depth-4{margin-inline-start:38px;}
-body.is-mobile .writer-v8-media-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,115px),1fr));}

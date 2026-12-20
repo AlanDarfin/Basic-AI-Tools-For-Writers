@@ -87,6 +87,35 @@ test('disabled variants never edit the note through editor or panel actions',asy
  assert.ok(h.notices.every(message=>/Enable Variants|Ative Variantes/.test(message)));
 });
 
+test('AI alternatives are refused when the independent AI toggle is off',async()=>{
+ const source='Uma frase.';
+ const h=harness(source);
+ h.variants.options.aiEnabled=false;
+ let called=false;
+ h.variants.plugin.generateWriting=async()=>{called=true;return 'Outra frase.';};
+ h.variants.plugin.app.workspace.getActiveViewOfType=()=>({file:h.file,extension:'md',getMode:()=>'source',
+  editor:{getSelection:()=>h.content(),getValue:()=>h.content(),
+   posToOffset:pos=>pos.ch,getCursor:which=>({line:0,ch:which==='to'?source.length:0}),
+   replaceRange:text=>h.setContent(text)}});
+ await h.variants.aiAlternatives();
+ assert.equal(called,false);
+ assert.equal(h.content(),source);
+ assert.equal(h.notices.length,1);
+ assert.match(h.notices[0],/AI variants are disabled/);
+});
+
+test('AI alternatives still use the hardened parser when enabled',async()=>{
+ const source='Uma frase.';
+ const h=harness(source);
+ h.variants.plugin.generateWriting=async()=>'--- ALTERNATIVE ---\nOutra frase.\n--- ALTERNATIVE ---\nTerceira frase.';
+ h.variants.plugin.app.workspace.getActiveViewOfType=()=>({file:h.file,extension:'md',getMode:()=>'source',
+  editor:{getSelection:()=>h.content(),getValue:()=>h.content(),
+   posToOffset:pos=>pos.ch,getCursor:which=>({line:0,ch:which==='to'?source.length:0}),
+   replaceRange:text=>h.setContent(text)}});
+ await h.variants.aiAlternatives();
+ assert.equal(h.content(),'{{Uma frase.|Outra frase.|Terceira frase.}}^0');
+});
+
 test('enabled variants still commit through the editor action path',async()=>{
  const source='{{era grande|era imensa}}^0';
  const h=harness(source);
@@ -131,6 +160,13 @@ test('variant sidebar hides edit actions while the module is disabled',async()=>
  await Setting.last.toggle.change(true);
  assert.equal(plugin.settings.variants.enabled,true);
  assert.ok(actionPanels()>0);
+ plugin.settings.variants.aiEnabled=false;
+ const aiPanel=new Element('div');
+ view.renderVariants(aiPanel);
+ const labels=aiPanel.children.filter(child=>child.className==='writer-tools-v3-actions')
+  .flatMap(child=>child.children.map(button=>button.textContent));
+ assert.ok(!labels.includes('Generate with AI'));
+ assert.ok(aiPanel.children.some(child=>/AI variants are disabled/.test(child.textContent)));
 });
 
 function plain(value){return JSON.parse(JSON.stringify(value));}

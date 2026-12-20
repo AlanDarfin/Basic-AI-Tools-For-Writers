@@ -177,6 +177,7 @@ class WriterVariants{
  }
  async aiAlternatives(view){
   if(!this.options.enabled)return new Notice(writerUi('Ative Variantes.','Enable Variants.'));
+  if(this.options.aiEnabled===false)return new Notice(writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.'));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const selected=active.editor.getSelection();if(!selected||selected.length>6000)return new Notice(writerUi("Selecione um trecho de até 6000 caracteres.","Select a passage of up to 6000 characters."));
   const from=active.editor.posToOffset(active.editor.getCursor('from')),to=active.editor.posToOffset(active.editor.getCursor('to'));

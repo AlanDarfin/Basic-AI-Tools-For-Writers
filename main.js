@@ -2044,7 +2044,7 @@ class MarkdownVaultPicker extends FuzzySuggestModal{
 const WRITER_V3_DEFAULTS={
  schemaVersion:3,
  complements:{enabled:true,automatic:true,currentFile:true,vault:true,dictionaries:true,internalLinks:true,frontmatter:false,minChars:3,maxResults:8,caseSensitive:false,excludedFolders:'.obsidian,.trash,.note-snapshots,.basic-ai-history',dictionaryPaths:'',useLocalDictionary:false,indexLimit:12000,fileLimit:120000,maxFiles:3000,matchMiddle:false,learnRanking:true,usage:{}},
- variants:{enabled:true,decorate:true,offerInReview:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives. Separate alternatives with a line containing exactly --- ALTERNATIVE ---. Preserve paragraph breaks and Markdown inside each alternative. Do not add introductions, numbering or commentary. Passage:'},
+ variants:{enabled:true,decorate:true,offerInReview:true,aiEnabled:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives. Separate alternatives with a line containing exactly --- ALTERNATIVE ---. Preserve paragraph breaks and Markdown inside each alternative. Do not add introductions, numbering or commentary. Passage:'},
  snapshots:{enabled:true,store:'.basic-ai-history',automatic:false,autoDelaySeconds:300,includeAttachments:false,snapshotBeforeRewrite:true,snapshotBeforeRestore:true,maxPerNote:0,retentionDays:0,identityMap:{},showDiffContext:3}
 };
 function writerMergeV3(settings){
@@ -2683,6 +2683,7 @@ class WriterVariants{
  }
  async aiAlternatives(view){
   if(!this.options.enabled)return new Notice(writerUi('Ative Variantes.','Enable Variants.'));
+  if(this.options.aiEnabled===false)return new Notice(writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.'));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const selected=active.editor.getSelection();if(!selected||selected.length>6000)return new Notice(writerUi("Selecione um trecho de até 6000 caracteres.","Select a passage of up to 6000 characters."));
   const from=active.editor.posToOffset(active.editor.getCursor('from')),to=active.editor.posToOffset(active.editor.getCursor('to'));
@@ -3222,7 +3223,8 @@ class WriterToolsView extends ItemView{
   const actions=panel.createDiv({cls:'writer-tools-v3-actions'});
   this.addButton(actions,writerUi("Criar da seleção","Create from selection"),()=>this.plugin.writerVariants.createFromSelection(this.editorView()),{primary:true});
   this.addButton(actions,writerUi("Editar no cursor","Edit at cursor"),()=>this.plugin.writerVariants.open(this.editorView()));
-  this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  if(opts.aiEnabled!==false)this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  else panel.createEl('p',{cls:'writer-tools-muted',text:writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.')});
   const current=this.plugin.writerVariants.atCaret(this.editorView());
   const selection=panel.createDiv({cls:'writer-tools-v3-preview'});
   if(current){
@@ -3398,6 +3400,7 @@ function writerRenderV3Settings(panel,plugin,id){
   toggle('enabled',writerUi("Ativar variantes","Enable variants"),writerUi('Usa sintaxe compatível com {{texto A|texto B}}^0.','Uses syntax compatible with {{text A|text B}}^0.'));
   toggle('decorate',writerUi('Destacar variantes no editor','Highlight variants in editor'));
   toggle('offerInReview',writerUi('Oferecer variantes na revisão gramatical','Offer variants in grammar review'));
+  toggle('aiEnabled',writerUi('Permitir alternativas com IA','Allow AI alternatives'),writerUi('Desligue para criar e editar variantes apenas localmente.','Turn off to create and edit variants locally only.'));
   toggle('snapshotBeforeCommit',writerUi('Salvar versão antes de confirmar','Save version before confirming'),writerUi('Requer snapshots ativos.','Requires snapshots enabled.'));
   toggle('confirmAll',writerUi('Confirmar antes de aplicar todas','Confirm before applying all'));
   new Setting(panel).setName(writerUi("Instruções da IA para variantes","AI instructions for variants")).addTextArea(t=>{t.inputEl.rows=6;t.setValue(config.aiPrompt||'').onChange(async v=>{config.aiPrompt=v;await plugin.saveSettings();});});
@@ -39276,6 +39279,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "variants",
   "titlePt": "Instruções da IA para variantes",
   "titleEn": "AI instructions for variants"
+ },
+ {
+  "id": "variants",
+  "titlePt": "Permitir alternativas com IA",
+  "titleEn": "Allow AI alternatives"
  },
  {
   "id": "variants",

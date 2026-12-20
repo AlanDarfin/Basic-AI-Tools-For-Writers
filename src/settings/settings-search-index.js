@@ -3718,6 +3718,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "variants",
+  "titlePt": "Permitir alternativas com IA",
+  "titleEn": "Allow AI alternatives"
+ },
+ {
+  "id": "variants",
   "titlePt": "Confirmar antes de aplicar todas",
   "titleEn": "Confirm before applying all"
  },

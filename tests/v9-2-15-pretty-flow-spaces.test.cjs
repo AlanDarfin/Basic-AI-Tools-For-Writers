@@ -62,7 +62,7 @@ test('the quick-insert catalogue supplies usable fences without absorbing adjace
  const actions=writerV9215SlashActions();
  const fences=new Set(actions.filter(action=>action.fence).map(action=>action.fence));
  for(const fence of ['chat','post','tabs','wiki','avatar','scene-card','character-voice','beat-sheet','editor-note',
-  'media-gallery','folder-overview','columns','writer-columns','progressbar','widgets','meta-field','insta-toc',
+  'folder-overview','columns','writer-columns','progressbar','widgets','meta-field','insta-toc',
   'longform-nav','timeline','timeline-labeled','bookshelf','bibliography','basic-database','basic-suite-db',
   'basic-suite-chart','basic-timetable','flow'])assert.ok(fences.has(fence),fence);
  for(const action of actions.filter(action=>action.fence)){

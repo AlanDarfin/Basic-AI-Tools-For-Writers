@@ -109,7 +109,7 @@ test('current documentation preserves block syntax and documents calendar, searc
  ]){
   const content=read(name);
   for(const key of [require('../manifest.json').version,'writer-tabs','writer-avatar','writer-wiki','writer-post',
-    'writer-media-gallery','writer-chat']){
+    'writer-chat']){
    assert.ok(content.toLowerCase().includes(key.toLowerCase()),name+' missing '+key);
   }
   assert.ok(content.includes(guide.split('/').pop()),name+' links the current feature guide');

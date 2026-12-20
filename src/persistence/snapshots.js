@@ -130,6 +130,10 @@ class WriterSnapshots{
    await this.writeManifest(file,manifest);
    await this.prune(file,manifest);
    if(!hadIdentity)await this.plugin.saveSettings();
+   // Only a successfully saved version marks the cadence: an explicit
+   // manual, pre-rewrite or pre-restore snapshot must not be duplicated
+   // by the automatic one triggered by the same modification.
+   this.lastAuto.set(file.path,Date.now());
    return entry;
   }catch(e){throw Error(writerUi('O snapshot foi salvo, mas o índice não foi atualizado: ','Snapshot saved, but the index was not updated: ')+e.message);}
   });

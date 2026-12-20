@@ -72,6 +72,23 @@ test('a failed index write does not block subsequent snapshot saves',async()=>{
  assert.equal(h.snapshots.jobs.size,0);
 });
 
+test('an explicit snapshot suppresses an automatic one in the same cadence window',async()=>{
+ const h=harness(),file=new TFile('Book/Chapter.md');
+ h.plugin.settings.snapshots.automatic=true;h.notes.set(file.path,'draft');
+ await h.snapshots.create(file,'Manual',{content:'draft'});
+ h.snapshots.onModify(file);
+ for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(Array.from((await h.snapshots.list(file)),entry=>entry.name),['Manual']);
+});
+
+test('automatic snapshots still run when no recent version exists',async()=>{
+ const h=harness(),file=new TFile('Book/Chapter.md');
+ h.plugin.settings.snapshots.automatic=true;h.notes.set(file.path,'draft');
+ h.snapshots.onModify(file);
+ for(let i=0;i<5;i++)await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(Array.from((await h.snapshots.list(file)),entry=>entry.name),['Automatic']);
+});
+
 test('renaming a folder preserves child history and autosnapshot cadence without matching sibling prefixes',async()=>{
  const h=harness(),one=new TFile('Book/One.md'),two=new TFile('Book/Sub/Two.md'),other=new TFile('Bookish/Other.md');
  const first=await h.snapshots.create(one,'One',{content:'chapter one'});

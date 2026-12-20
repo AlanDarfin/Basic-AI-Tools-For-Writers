@@ -7542,17 +7542,23 @@ function writerTypoAtInput(before,typed,cfg,{batch=false,leadingEnDash=false}={}
  return null;
 }
 function writerTypoProtectedText(text){
- const lines=String(text||'').split('\n'),out=[];let fence='',frontmatter=false;
+ const lines=String(text||'').split('\n'),out=[];let fence=null,frontmatter=false;
  for(let i=0;i<lines.length;i++){
   const line=lines[i],trim=line.trim();
   if(i===0&&trim==='---'){frontmatter=true;out.push({text:line,protected:true});continue;}
   if(frontmatter){out.push({text:line,protected:true});if(trim==='---')frontmatter=false;continue;}
   if(/^(-{3,}|\*{3,}|_{3,})$/.test(trim)){out.push({text:line,protected:true});continue;}
-  const found=/^\s{0,3}(\x60{3,}|~{3,})/.exec(line);
+  // Fenced blocks may appear inside Markdown blockquotes. A closing fence
+  // must use the same marker, be at least as long as the opener, and have
+  // no info string. Otherwise it is ordinary protected code content.
+  const quoteAware=line.replace(/^(?: {0,3}> ?)+/,'');
+  const found=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(quoteAware);
   if(found){
-   const symbol=found[1][0];
-   if(!fence)fence=symbol;else if(fence===symbol)fence='';
-   out.push({text:line,protected:true});continue;
+   const marker=found[1],tail=found[2],symbol=marker[0];
+   const opens=!fence&&!(symbol==='\x60'&&tail.includes('\x60'));
+   const closes=Boolean(fence)&&symbol===fence.symbol&&marker.length>=fence.length&&/^[ \t]*$/.test(tail);
+   if(opens){fence={symbol,length:marker.length};out.push({text:line,protected:true});continue;}
+   if(closes){fence=null;out.push({text:line,protected:true});continue;}
   }
   const protectedLine=Boolean(fence)||/^(?: {4}|\t)/.test(line);
   out.push({text:line,protected:protectedLine});

@@ -18,10 +18,10 @@ test('retired Media Gallery is removed from source, runtime, settings and styles
  for(const source of [manifest,suffix,slash,finish,blockStyles,main,styles]){
   assert.doesNotMatch(source,/media-gallery|writer-media-gallery|writer-v8-media-/);
  }
- assert.doesNotMatch(modules,/^\\s*\\['mediaGallery'/m);
- assert.match(modules,/delete settings\\.visibleModules\\.mediaGallery;/);
+ assert.doesNotMatch(modules,/^\s*\['mediaGallery'/m);
+ assert.match(modules,/delete settings\.visibleModules\.mediaGallery;/);
  assert.doesNotMatch(main,/writerV8RegisterMediaGallery|writerV8RenderMediaGallery/);
- const migration=vm.runInNewContext(modules+'\\n({writerMergeModules})');
+ const migration=vm.runInNewContext(modules+'\n({writerMergeModules})');
  const settings={visibleModules:{mediaGallery:false,translation:true}};
  migration.writerMergeModules(settings);
  assert.equal(Object.hasOwn(settings.visibleModules,'mediaGallery'),false);

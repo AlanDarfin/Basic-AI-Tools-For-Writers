@@ -311,6 +311,9 @@ test('mobile tooltip styling and correction scroll guard use only the enabled br
  assert.match(css,/\.writer-review-external \.writer-tools-v3-actions/);
  assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/min-height:44px/);
+ assert.match(css,/\.cm-tooltip \.lt-info-box/);
+ assert.match(css,/max-height:min\(40dvh,260px\)/);
+ assert.match(css,/\.lt-ignore-btn:hover/);
  assert.match(css,/button\.mod-cta/);
  assert.match(css,/\.writer-file-status\[data-state="checking"\]/);
  assert.match(css,/writer-lt-status-pulse/);

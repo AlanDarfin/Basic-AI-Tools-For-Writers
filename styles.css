@@ -13160,7 +13160,26 @@ body.is-mobile .writer-companion-actions>button{min-height:44px;}
 }
 .writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-title{
  text-decoration:underline 2px var(--writer-lt-underline,var(--interactive-accent));
- text-underline-offset:2px;
+ text-underline-offset:2px;font-weight:var(--font-semibold);line-height:1.4;
+}
+.writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-message{
+ line-height:1.45;overflow-wrap:anywhere;
+}
+.writer-grammar-external-compat .cm-tooltip .lt-info-box{
+ box-sizing:border-box;width:min(300px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:min(40dvh,260px);overflow:auto;overscroll-behavior:contain;
+ padding:8px 12px;border:1px solid var(--background-modifier-border-hover);
+ border-radius:var(--radius-m);background:var(--background-primary);box-shadow:var(--shadow-s);
+}
+.writer-grammar-external-compat .cm-tooltip .lt-info{
+ font-size:var(--font-ui-smaller);line-height:1.45;overflow-wrap:anywhere;
+}
+.writer-grammar-external-compat .cm-tooltip :is(.lt-ignore-container,.lt-ignorecontainer) .lt-ignore-btn{
+ min-height:36px;padding:7px 10px;color:var(--text-muted);line-height:1.35;
+ border-radius:var(--radius-s);overflow-wrap:anywhere;
+}
+.writer-grammar-external-compat .cm-tooltip :is(.lt-ignore-container,.lt-ignorecontainer) .lt-ignore-btn:hover{
+ background:var(--background-modifier-hover);color:var(--text-normal);
 }
 .writer-grammar-external-compat .cm-tooltip :is(.lt-tooltip,.lt-predictions-container,.lt-predictions-container-glass) .lt-buttoncontainer{
  display:flex;flex-wrap:wrap;gap:5px;

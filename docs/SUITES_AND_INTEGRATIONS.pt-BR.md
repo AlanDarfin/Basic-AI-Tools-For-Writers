@@ -210,14 +210,14 @@ Consulte os [exemplos de blocos](BLOCKS.pt-BR.md) para sintaxe e exemplos comple
 | `tabs` | Seções Markdown dentro de abas. |
 | `wiki`, `avatar` | Fichas de universo e personagens. |
 | `post`, `chat` | Posts e conversas fictícias. São conteúdo local da história, sem conexão com serviços de mensagens. |
-| `media-gallery`, `folder-overview` | Mídias locais e listagens dinâmicas de pastas. |
+| `folder-overview` | Listagens dinâmicas de pastas. |
 | `columns`, `progressbar`, `widgets`, `meta-field` | Layouts, progresso, widgets e controles de propriedades. |
 | `insta-toc`, `longform-nav` | Sumários e navegação de capítulos. |
 | `timeline`, `timeline-labeled` | Cronologias narrativas com Markdown em linha, extensões Basic habilitadas e imagens responsivas nos eventos. Consulte as [notas da 16.1.0](releases/16.1.0.md) e o [PR #178](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/178). |
 | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` | Blocos de planejamento e revisão com edição verificada do texto de origem. |
 | `basic-suite-db` | Visualizações de bancos Markdown locais. |
 
-Aliases existentes como `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat`, `writer-media-gallery` e `writer-folder-overview` continuam aceitos. Remover o Basic deixa o texto Markdown, mas as visualizações avançadas precisam dele ativado.
+Aliases existentes como `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat` e `writer-folder-overview` continuam aceitos. Remover o Basic deixa o texto Markdown, mas as visualizações avançadas precisam dele ativado.
 
 O chat fictício aceita `[Left=Maria, right=João]`, formas curtas como `[Maria=blue]` e títulos de abas como `=== Maria`. Áudio simulado e transcrições escritas pelo autor são elementos narrativos, não gravações reais ou serviços de transcrição. Consulte o guia antes de adicionar sintaxes avançadas.
 

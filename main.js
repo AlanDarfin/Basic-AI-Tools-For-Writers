@@ -2044,7 +2044,7 @@ class MarkdownVaultPicker extends FuzzySuggestModal{
 const WRITER_V3_DEFAULTS={
  schemaVersion:3,
  complements:{enabled:true,automatic:true,currentFile:true,vault:true,dictionaries:true,internalLinks:true,frontmatter:false,minChars:3,maxResults:8,caseSensitive:false,excludedFolders:'.obsidian,.trash,.note-snapshots,.basic-ai-history',dictionaryPaths:'',useLocalDictionary:false,indexLimit:12000,fileLimit:120000,maxFiles:3000,matchMiddle:false,learnRanking:true,usage:{}},
- variants:{enabled:true,decorate:true,offerInReview:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives, one per line, without numbering. Passage:'},
+ variants:{enabled:true,decorate:true,offerInReview:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives. Separate alternatives with a line containing exactly --- ALTERNATIVE ---. Preserve paragraph breaks and Markdown inside each alternative. Do not add introductions, numbering or commentary. Passage:'},
  snapshots:{enabled:true,store:'.basic-ai-history',automatic:false,autoDelaySeconds:300,includeAttachments:false,snapshotBeforeRewrite:true,snapshotBeforeRestore:true,maxPerNote:0,retentionDays:0,identityMap:{},showDiffContext:3}
 };
 function writerMergeV3(settings){
@@ -2506,6 +2506,51 @@ class WriterComplements extends EditorSuggest{
 
 // v3 module: src/v3/variants.js
 /* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
+function writerParseAIAlternatives(response,original,limit=5){
+ const raw=String(response??'').replace(/\r\n?/g,'\n').trim();
+ if(!raw||raw.length>60000)return [];
+ let text=raw;
+ const tick=String.fromCharCode(96);
+ const outerFence=new RegExp('^'+tick+'{3,}[^\\n]*\\n([\\s\\S]*?)\\n'+tick+'{3,}\\s*$').exec(text);
+ if(outerFence)text=outerFence[1].trim();
+ const lines=text.split('\n'),items=[];
+ let current=null,explicit=false;
+ const flush=()=>{if(current!==null){items.push(current.trim());current=null;}};
+ for(const line of lines){
+  if(/^ {0,3}---\s*(?:ALTERNATIVE|ALTERNATIVA|OPTION|OPÇÃO)\s*---\s*$/i.test(line)){
+   flush();current='';explicit=true;continue;
+  }
+  const label=line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s{0,3}(?:\*\*|__)(.*?)(?:\*\*|__)\s*$/,'$1').trim();
+  const named=/^(?:alternative|alternativa|option|opção)\s*#?\s*\d+\s*[:.)-]?\s*(.*)$/i.exec(label);
+  if(named){flush();current=named[1]||'';explicit=true;continue;}
+  const list=/^\s{0,3}(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
+  if(list){flush();current=list[1];explicit=true;continue;}
+  if(current!==null)current+=(current.length?'\n':'')+line;
+ }
+ flush();
+ if(!explicit){
+  const trimmed=lines.map(line=>line.trim()).filter(Boolean);
+  if(!trimmed.length)return [];
+  if(lines.some(line=>!line.trim()))items.push(text.trim());
+  else items.push(...trimmed);
+ }
+ const normalize=value=>value.normalize('NFC').replace(/\s+/g,' ').trim();
+ const source=normalize(String(original??'')),seen=new Set(),result=[];
+ const max=Math.max(1,Math.min(5,Number.isFinite(limit)?Math.floor(limit):5));
+ for(const candidate of items){
+  const value=candidate.trim();
+  if(!value||value.length>16000||/^\s*(?:here are|these are|alternatives?:|opções?:|alternativas?:)\b/i.test(value))continue;
+  if((value.match(new RegExp(tick+'{3}|~~~','g'))||[]).length%2!==0)continue;
+  if(/\{\{|\}\}\^\d/.test(value))continue;
+  const key=normalize(value);
+  if(!key||key===source||seen.has(key))continue;
+  seen.add(key);result.push(value);
+  if(result.length>=max)break;
+ }
+ return result;
+}
+'use strict';
+/* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
 class WriterVariants{
  constructor(plugin){this.plugin=plugin;}
  get options(){return this.plugin.settings.variants||WRITER_V3_DEFAULTS.variants;}
@@ -2641,7 +2686,7 @@ class WriterVariants{
    new Notice(writerUi('Gerando alternativas com o provedor de IA configurado…','Generating alternatives with the configured AI provider…'));
    const prompt=this.options.aiPrompt||WRITER_V3_DEFAULTS.variants.aiPrompt;
    const response=await this.plugin.generateWriting(prompt,selected);
-   const alternatives=response.split(/\n+/).map(x=>x.replace(/^\s*(?:[-*]|\d+[.)])\s*/,'').trim()).filter(x=>x&&x!==selected).slice(0,5);
+   const alternatives=writerParseAIAlternatives(response,selected,5);
    if(!alternatives.length)throw Error(writerUi('A IA não retornou alternativas válidas.','The AI did not return valid alternatives.'));
    await writerSafeReplace(this.plugin,active.file,from,to,selected,writerEncodeVariant([selected,...alternatives]),{reason:writerUi('inserir variantes da IA','insert AI variants')});
    new Notice(writerUi('Alternativas adicionadas como variantes.','Alternatives added as variants.'));

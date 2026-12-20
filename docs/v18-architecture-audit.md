@@ -61,6 +61,13 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Verified: `npm run build` and `npm run check` pass with 199/199 regression files and a synchronized bundle/styles.
 - Pending: snapshot hardening (Phase 3).
 
+## Phase 3 progress
+
+- Completed: autosnapshot duplicate suppression. Every successfully saved version (manual, pre-rewrite, pre-restore or automatic) marks the note's in-memory cadence, so the modify event following an explicit backup no longer creates a second, near-identical snapshot. The interval still clamps to at least 60 seconds, the history folder remains excluded and rename migration keeps cadence keys aligned with note identity.
+- Completed: two new regressions in `tests/v13-snapshots-safety.test.cjs` cover suppression after an explicit save and normal cadence when no recent version exists; the existing rename/cadence and restore-safety suites remain green.
+- Verified: `npm run build` and `npm run check` pass with 199/199 regression files and a synchronized bundle/styles.
+- Pending: comparison/restore preview polish and the remaining recovery edge cases; Obsidian desktop/Android validation is still outstanding.
+
 ## v18 work sequence
 
 ### Phase 1 — complete the audit before feature expansion

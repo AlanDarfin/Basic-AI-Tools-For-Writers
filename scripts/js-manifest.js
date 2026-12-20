@@ -42,7 +42,6 @@ const entries=Object.freeze(validateEntries([
  ['src/v8/folder-overview.js','blocks','src/blocks/folder-overview.js'],
  ['src/v8/inline-ai.js','writing','src/writing/inline-ai.js'],
  ['src/v8/social-post.js','blocks','src/blocks/social-post.js'],
- ['src/v8/media-gallery.js','blocks','src/blocks/media-gallery.js'],
  ['src/v8/finish-blocks.js','blocks','src/blocks/finish-blocks.js'],
  ['src/v8/home-utilities.js','workspace','src/workspace/home-utilities.js'],
  ['src/v8/home-fuzzy.js','workspace','src/workspace/home-fuzzy.js'],

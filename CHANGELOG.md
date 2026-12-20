@@ -1,3 +1,13 @@
+## 17.8.0 — Revisão integrada com LanguageTool externo
+
+- Painel de revisão oferece verificação manual pelo plugin externo selecionado, com próxima ocorrência, limpeza de sugestões e configurações em ações secundárias.
+- Estados de disponibilidade, solicitação, execução, sucesso e falha com anúncio acessível e feedback visual compatível com movimento reduzido.
+- Pop-up móvel apresenta categoria e trecho contextual destacado; revisão sem achados ganha estado vazio explícito.
+- Mantida a propriedade do LanguageTool externo sobre sugestões, preferências e verificações; o Basic não duplica nem envia conteúdo por conta própria nesse modo.
+- Cobertura de regressão bilíngue para comandos, contexto do editor, estados e layout responsivo.
+
+[Notas completas em português e inglês](docs/releases/17.8.0.md)
+
 ## 17.7.0 — Revisão, barra de edição e navegação
 
 - Revisão do LanguageTool mostra categoria, trecho contextual destacado e gravidade dos achados; popovers externos mais adequados a telas estreitas.

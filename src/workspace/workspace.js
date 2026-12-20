@@ -143,11 +143,16 @@ class WriterToolsView extends ItemView{
   const opts=this.plugin.settings.variants||{};
   panel.createEl('h4',{text:writerUi("Alternativas de escrita","Writing alternatives")});
   panel.createEl('p',{text:writerUi('Experimente frases alternativas sem apagar o original. Toque numa variante destacada para editar.','Try alternative wording without deleting the original. Tap a highlighted variant to edit.')});
-  new Setting(panel).setName(writerUi("Ativar variantes","Enable variants")).addToggle(t=>t.setValue(opts.enabled!==false).onChange(async v=>{opts.enabled=v;await this.plugin.saveSettings();}));
+  new Setting(panel).setName(writerUi("Ativar variantes","Enable variants")).addToggle(t=>t.setValue(opts.enabled!==false).onChange(async v=>{opts.enabled=v;await this.plugin.saveSettings();this.renderSelectedTab(panel,this.noteFile());}));
+  if(opts.enabled===false){
+   panel.createEl('p',{cls:'writer-tools-muted',text:writerUi('Ative variantes para criar, editar e confirmar alternativas.','Enable variants to create, edit and commit alternatives.')});
+   return;
+  }
   const actions=panel.createDiv({cls:'writer-tools-v3-actions'});
   this.addButton(actions,writerUi("Criar da seleção","Create from selection"),()=>this.plugin.writerVariants.createFromSelection(this.editorView()),{primary:true});
   this.addButton(actions,writerUi("Editar no cursor","Edit at cursor"),()=>this.plugin.writerVariants.open(this.editorView()));
-  this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  if(opts.aiEnabled!==false)this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  else panel.createEl('p',{cls:'writer-tools-muted',text:writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.')});
   const current=this.plugin.writerVariants.atCaret(this.editorView());
   const selection=panel.createDiv({cls:'writer-tools-v3-preview'});
   if(current){
@@ -323,6 +328,7 @@ function writerRenderV3Settings(panel,plugin,id){
   toggle('enabled',writerUi("Ativar variantes","Enable variants"),writerUi('Usa sintaxe compatível com {{texto A|texto B}}^0.','Uses syntax compatible with {{text A|text B}}^0.'));
   toggle('decorate',writerUi('Destacar variantes no editor','Highlight variants in editor'));
   toggle('offerInReview',writerUi('Oferecer variantes na revisão gramatical','Offer variants in grammar review'));
+  toggle('aiEnabled',writerUi('Permitir alternativas com IA','Allow AI alternatives'),writerUi('Desligue para criar e editar variantes apenas localmente.','Turn off to create and edit variants locally only.'));
   toggle('snapshotBeforeCommit',writerUi('Salvar versão antes de confirmar','Save version before confirming'),writerUi('Requer snapshots ativos.','Requires snapshots enabled.'));
   toggle('confirmAll',writerUi('Confirmar antes de aplicar todas','Confirm before applying all'));
   new Setting(panel).setName(writerUi("Instruções da IA para variantes","AI instructions for variants")).addTextArea(t=>{t.inputEl.rows=6;t.setValue(config.aiPrompt||'').onChange(async v=>{config.aiPrompt=v;await plugin.saveSettings();});});

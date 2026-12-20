@@ -1,5 +1,79 @@
 'use strict';
 /* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
+function writerParseAIAlternatives(response,original,limit=5){
+ const raw=String(response??'').replace(/\r\n?/g,'\n').trim();
+ if(!raw||raw.length>60000)return [];
+ let text=raw;
+ // Remove a single wrapper fence used by providers around their whole answer.
+ const outerLines=text.split('\n');
+ const opening=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(outerLines[0]||'');
+ const closing=/^ {0,3}(\x60{3,}|~{3,})([ \t]*)$/.exec(outerLines[outerLines.length-1]||'');
+ if(opening&&closing&&opening[1][0]===closing[1][0]&&closing[1].length>=opening[1].length&&!(opening[1][0]==='\x60'&&opening[2].includes('\x60'))){
+  text=outerLines.slice(1,-1).join('\n').trim();
+ }
+ const lines=text.split('\n'),items=[];
+ let current=null,structured=false,mode=null,listIndent=0;
+ const flush=()=>{if(current!==null){items.push(current.trim());current=null;}};
+ for(const line of lines){
+  if(/^ {0,3}---\s*(?:ALTERNATIVE|ALTERNATIVA|OPTION|OPÇÃO)\s*---\s*$/i.test(line)){
+   flush();current='';structured=true;mode='section';continue;
+  }
+  const label=line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s{0,3}(?:\*\*|__)(.*?)(?:\*\*|__)\s*$/,'$1').trim();
+  const named=/^(?:alternative|alternativa|option|opção)\s*#?\s*\d+\s*[:.)-]?\s*(.*)$/i.exec(label);
+  if(named){flush();current=named[1]||'';structured=true;mode='named';continue;}
+  const list=/^( {0,3})(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
+  if(list){
+   const indent=list[1].length;
+   if(current!==null&&(mode!=='list'||indent>listIndent)){
+    current+=(current.length?'\n':'')+line;continue;
+   }
+   flush();current=list[2];structured=true;mode='list';listIndent=indent;continue;
+  }
+  if(current!==null)current+=(current.length?'\n':'')+line;
+ }
+ // The final candidate must be committed too; otherwise the last variant vanishes.
+ flush();
+ // Backward compatibility for simple providers that return one complete
+ // sentence per line. Blank-line-separated prose remains a single candidate.
+ if(!structured){
+  const plainLines=text.split('\n');
+  const hasBlank=plainLines.some(line=>!line.trim());
+  const sentenceLines=plainLines.map(line=>line.trim()).filter(Boolean);
+  const standalone=sentenceLines.length>1&&!hasBlank&&sentenceLines.every(line=>/[.!?…]["')\]]?$/.test(line));
+  if(standalone)items.push(...sentenceLines);
+  else items.push(text.trim());
+ }
+ const malformedFence=value=>{
+  let active=null;
+  for(const line of value.split('\n')){
+   const found=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+   if(!found)continue;
+   const marker=found[1],tail=found[2],symbol=marker[0];
+   if(!active){
+    if(symbol==='\x60'&&tail.includes('\x60'))return true;
+    active={symbol,length:marker.length};continue;
+   }
+   if(symbol===active.symbol&&marker.length>=active.length&&/^[ \t]*$/.test(tail))active=null;
+  }
+  return Boolean(active);
+ };
+ const normalize=value=>value.normalize('NFC').replace(/\s+/g,' ').trim();
+ const source=normalize(String(original??'')),seen=new Set(),result=[];
+ const max=Math.max(1,Math.min(5,Number.isFinite(limit)?Math.floor(limit):5));
+ for(const candidate of items){
+  const value=candidate.trim();
+  if(!value||value.length>16000||/^\s*(?:here are|these are|alternatives?:|opções?:|alternativas?:)\b/i.test(value))continue;
+  if(malformedFence(value))continue;
+  if(/\{\{|\}\}\^\d/.test(value))continue;
+  const key=normalize(value);
+  if(!key||key===source||seen.has(key))continue;
+  seen.add(key);result.push(value);
+  if(result.length>=max)break;
+ }
+ return result;
+}
+'use strict';
+/* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
 class WriterVariants{
  constructor(plugin){this.plugin=plugin;}
  get options(){return this.plugin.settings.variants||WRITER_V3_DEFAULTS.variants;}
@@ -44,6 +118,7 @@ class WriterVariants{
   }catch(e){new Notice(e.message);}
  }
  async replace(found,newOptions,active,commit=false,file){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const selected=file||this.active()?.file;
   if(!selected||!found)return;
   const replacement=commit?newOptions[active]:writerEncodeVariant(newOptions,active);
@@ -99,17 +174,20 @@ class WriterVariants{
   modal.onOpen=render;modal.open();
  }
  async step(delta,view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const current=this.atCaret(view);if(!current)return new Notice(writerUi('Posicione o cursor numa variante.','Place the cursor on a variant.'));
   const found=current.found,index=(found.active+delta+found.variants.length)%found.variants.length;
   try{await this.replace(found,found.variants,index,false,current.file);}
   catch(e){new Notice(e.message);}
  }
  async commit(view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const current=this.atCaret(view);if(!current)return new Notice(writerUi('Nenhuma variante sob o cursor.','No variant under the cursor.'));
   try{await this.replace(current.found,current.found.variants,current.found.active,true,current.file);}
   catch(e){new Notice(e.message);}
  }
  async commitAll(view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const text=active.editor.getValue(),items=writerParseVariants(text);
   if(!items.length)return new Notice(writerUi("Esta nota não contém variantes.","This note has no variants."));
@@ -128,6 +206,7 @@ class WriterVariants{
  }
  async aiAlternatives(view){
   if(!this.options.enabled)return new Notice(writerUi('Ative Variantes.','Enable Variants.'));
+  if(this.options.aiEnabled===false)return new Notice(writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.'));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const selected=active.editor.getSelection();if(!selected||selected.length>6000)return new Notice(writerUi("Selecione um trecho de até 6000 caracteres.","Select a passage of up to 6000 characters."));
   const from=active.editor.posToOffset(active.editor.getCursor('from')),to=active.editor.posToOffset(active.editor.getCursor('to'));
@@ -135,7 +214,7 @@ class WriterVariants{
    new Notice(writerUi('Gerando alternativas com o provedor de IA configurado…','Generating alternatives with the configured AI provider…'));
    const prompt=this.options.aiPrompt||WRITER_V3_DEFAULTS.variants.aiPrompt;
    const response=await this.plugin.generateWriting(prompt,selected);
-   const alternatives=response.split(/\n+/).map(x=>x.replace(/^\s*(?:[-*]|\d+[.)])\s*/,'').trim()).filter(x=>x&&x!==selected).slice(0,5);
+   const alternatives=writerParseAIAlternatives(response,selected,5);
    if(!alternatives.length)throw Error(writerUi('A IA não retornou alternativas válidas.','The AI did not return valid alternatives.'));
    await writerSafeReplace(this.plugin,active.file,from,to,selected,writerEncodeVariant([selected,...alternatives]),{reason:writerUi('inserir variantes da IA','insert AI variants')});
    new Notice(writerUi('Alternativas adicionadas como variantes.','Alternatives added as variants.'));

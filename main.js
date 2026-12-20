@@ -2044,7 +2044,7 @@ class MarkdownVaultPicker extends FuzzySuggestModal{
 const WRITER_V3_DEFAULTS={
  schemaVersion:3,
  complements:{enabled:true,automatic:true,currentFile:true,vault:true,dictionaries:true,internalLinks:true,frontmatter:false,minChars:3,maxResults:8,caseSensitive:false,excludedFolders:'.obsidian,.trash,.note-snapshots,.basic-ai-history',dictionaryPaths:'',useLocalDictionary:false,indexLimit:12000,fileLimit:120000,maxFiles:3000,matchMiddle:false,learnRanking:true,usage:{}},
- variants:{enabled:true,decorate:true,offerInReview:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives, one per line, without numbering. Passage:'},
+ variants:{enabled:true,decorate:true,offerInReview:true,aiEnabled:true,snapshotBeforeCommit:true,confirmAll:true,defaultAlternatives:2,aiPrompt:'Suggest 3 stylistically distinct, natural rewrites of the passage in the original language. Preserve meaning, voice, tense and Markdown. Return only the alternatives. Separate alternatives with a line containing exactly --- ALTERNATIVE ---. Preserve paragraph breaks and Markdown inside each alternative. Do not add introductions, numbering or commentary. Passage:'},
  snapshots:{enabled:true,store:'.basic-ai-history',automatic:false,autoDelaySeconds:300,includeAttachments:false,snapshotBeforeRewrite:true,snapshotBeforeRestore:true,maxPerNote:0,retentionDays:0,identityMap:{},showDiffContext:3}
 };
 function writerMergeV3(settings){
@@ -2506,6 +2506,80 @@ class WriterComplements extends EditorSuggest{
 
 // v3 module: src/v3/variants.js
 /* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
+function writerParseAIAlternatives(response,original,limit=5){
+ const raw=String(response??'').replace(/\r\n?/g,'\n').trim();
+ if(!raw||raw.length>60000)return [];
+ let text=raw;
+ // Remove a single wrapper fence used by providers around their whole answer.
+ const outerLines=text.split('\n');
+ const opening=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(outerLines[0]||'');
+ const closing=/^ {0,3}(\x60{3,}|~{3,})([ \t]*)$/.exec(outerLines[outerLines.length-1]||'');
+ if(opening&&closing&&opening[1][0]===closing[1][0]&&closing[1].length>=opening[1].length&&!(opening[1][0]==='\x60'&&opening[2].includes('\x60'))){
+  text=outerLines.slice(1,-1).join('\n').trim();
+ }
+ const lines=text.split('\n'),items=[];
+ let current=null,structured=false,mode=null,listIndent=0;
+ const flush=()=>{if(current!==null){items.push(current.trim());current=null;}};
+ for(const line of lines){
+  if(/^ {0,3}---\s*(?:ALTERNATIVE|ALTERNATIVA|OPTION|OPÇÃO)\s*---\s*$/i.test(line)){
+   flush();current='';structured=true;mode='section';continue;
+  }
+  const label=line.replace(/^\s{0,3}#{1,6}\s*/,'').replace(/^\s{0,3}(?:\*\*|__)(.*?)(?:\*\*|__)\s*$/,'$1').trim();
+  const named=/^(?:alternative|alternativa|option|opção)\s*#?\s*\d+\s*[:.)-]?\s*(.*)$/i.exec(label);
+  if(named){flush();current=named[1]||'';structured=true;mode='named';continue;}
+  const list=/^( {0,3})(?:[-*+]\s+|\d{1,3}[.)]\s+)(.*)$/.exec(line);
+  if(list){
+   const indent=list[1].length;
+   if(current!==null&&(mode!=='list'||indent>listIndent)){
+    current+=(current.length?'\n':'')+line;continue;
+   }
+   flush();current=list[2];structured=true;mode='list';listIndent=indent;continue;
+  }
+  if(current!==null)current+=(current.length?'\n':'')+line;
+ }
+ // The final candidate must be committed too; otherwise the last variant vanishes.
+ flush();
+ // Backward compatibility for simple providers that return one complete
+ // sentence per line. Blank-line-separated prose remains a single candidate.
+ if(!structured){
+  const plainLines=text.split('\n');
+  const hasBlank=plainLines.some(line=>!line.trim());
+  const sentenceLines=plainLines.map(line=>line.trim()).filter(Boolean);
+  const standalone=sentenceLines.length>1&&!hasBlank&&sentenceLines.every(line=>/[.!?…]["')\]]?$/.test(line));
+  if(standalone)items.push(...sentenceLines);
+  else items.push(text.trim());
+ }
+ const malformedFence=value=>{
+  let active=null;
+  for(const line of value.split('\n')){
+   const found=/^ {0,3}(\x60{3,}|~{3,})(.*)$/.exec(line);
+   if(!found)continue;
+   const marker=found[1],tail=found[2],symbol=marker[0];
+   if(!active){
+    if(symbol==='\x60'&&tail.includes('\x60'))return true;
+    active={symbol,length:marker.length};continue;
+   }
+   if(symbol===active.symbol&&marker.length>=active.length&&/^[ \t]*$/.test(tail))active=null;
+  }
+  return Boolean(active);
+ };
+ const normalize=value=>value.normalize('NFC').replace(/\s+/g,' ').trim();
+ const source=normalize(String(original??'')),seen=new Set(),result=[];
+ const max=Math.max(1,Math.min(5,Number.isFinite(limit)?Math.floor(limit):5));
+ for(const candidate of items){
+  const value=candidate.trim();
+  if(!value||value.length>16000||/^\s*(?:here are|these are|alternatives?:|opções?:|alternativas?:)\b/i.test(value))continue;
+  if(malformedFence(value))continue;
+  if(/\{\{|\}\}\^\d/.test(value))continue;
+  const key=normalize(value);
+  if(!key||key===source||seen.has(key))continue;
+  seen.add(key);result.push(value);
+  if(result.length>=max)break;
+ }
+ return result;
+}
+'use strict';
+/* Basic AI v3: inline writing alternatives inspired by VariantEditor. */
 class WriterVariants{
  constructor(plugin){this.plugin=plugin;}
  get options(){return this.plugin.settings.variants||WRITER_V3_DEFAULTS.variants;}
@@ -2550,6 +2624,7 @@ class WriterVariants{
   }catch(e){new Notice(e.message);}
  }
  async replace(found,newOptions,active,commit=false,file){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const selected=file||this.active()?.file;
   if(!selected||!found)return;
   const replacement=commit?newOptions[active]:writerEncodeVariant(newOptions,active);
@@ -2605,17 +2680,20 @@ class WriterVariants{
   modal.onOpen=render;modal.open();
  }
  async step(delta,view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const current=this.atCaret(view);if(!current)return new Notice(writerUi('Posicione o cursor numa variante.','Place the cursor on a variant.'));
   const found=current.found,index=(found.active+delta+found.variants.length)%found.variants.length;
   try{await this.replace(found,found.variants,index,false,current.file);}
   catch(e){new Notice(e.message);}
  }
  async commit(view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const current=this.atCaret(view);if(!current)return new Notice(writerUi('Nenhuma variante sob o cursor.','No variant under the cursor.'));
   try{await this.replace(current.found,current.found.variants,current.found.active,true,current.file);}
   catch(e){new Notice(e.message);}
  }
  async commitAll(view){
+  if(!this.options.enabled)return new Notice(writerUi("Ative Variantes nas configurações.","Enable Variants in settings."));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const text=active.editor.getValue(),items=writerParseVariants(text);
   if(!items.length)return new Notice(writerUi("Esta nota não contém variantes.","This note has no variants."));
@@ -2634,6 +2712,7 @@ class WriterVariants{
  }
  async aiAlternatives(view){
   if(!this.options.enabled)return new Notice(writerUi('Ative Variantes.','Enable Variants.'));
+  if(this.options.aiEnabled===false)return new Notice(writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.'));
   const active=this.active(view);if(!active)return new Notice(writerUi("Abra uma nota Markdown.","Open a Markdown note."));
   const selected=active.editor.getSelection();if(!selected||selected.length>6000)return new Notice(writerUi("Selecione um trecho de até 6000 caracteres.","Select a passage of up to 6000 characters."));
   const from=active.editor.posToOffset(active.editor.getCursor('from')),to=active.editor.posToOffset(active.editor.getCursor('to'));
@@ -2641,7 +2720,7 @@ class WriterVariants{
    new Notice(writerUi('Gerando alternativas com o provedor de IA configurado…','Generating alternatives with the configured AI provider…'));
    const prompt=this.options.aiPrompt||WRITER_V3_DEFAULTS.variants.aiPrompt;
    const response=await this.plugin.generateWriting(prompt,selected);
-   const alternatives=response.split(/\n+/).map(x=>x.replace(/^\s*(?:[-*]|\d+[.)])\s*/,'').trim()).filter(x=>x&&x!==selected).slice(0,5);
+   const alternatives=writerParseAIAlternatives(response,selected,5);
    if(!alternatives.length)throw Error(writerUi('A IA não retornou alternativas válidas.','The AI did not return valid alternatives.'));
    await writerSafeReplace(this.plugin,active.file,from,to,selected,writerEncodeVariant([selected,...alternatives]),{reason:writerUi('inserir variantes da IA','insert AI variants')});
    new Notice(writerUi('Alternativas adicionadas como variantes.','Alternatives added as variants.'));
@@ -2803,6 +2882,10 @@ class WriterSnapshots{
    await this.writeManifest(file,manifest);
    await this.prune(file,manifest);
    if(!hadIdentity)await this.plugin.saveSettings();
+   // Only a successfully saved version marks the cadence: an explicit
+   // manual, pre-rewrite or pre-restore snapshot must not be duplicated
+   // by the automatic one triggered by the same modification.
+   this.lastAuto.set(file.path,Date.now());
    return entry;
   }catch(e){throw Error(writerUi('O snapshot foi salvo, mas o índice não foi atualizado: ','Snapshot saved, but the index was not updated: ')+e.message);}
   });
@@ -2935,10 +3018,17 @@ class WriterSnapshots{
     actions.createEl('button',{text:writerUi('Comparar','Compare')}).addEventListener('click',()=>{
      this.showDiff(file,entry,()=>historyOpen&&generation===renderGeneration).catch(error=>new Notice(error.message));
     });
-    actions.createEl('button',{text:writerUi('Restaurar','Restore')}).addEventListener('click',()=>{
+    actions.createEl('button',{text:writerUi('Restaurar','Restore')}).addEventListener('click',async()=>{
+     let preview='';
+     try{preview=String(await this.read(file,entry)).slice(0,400);}
+     catch(error){new Notice(error.message);return;}
      const confirm=new Modal(this.plugin.app);let withAttachments=false;
+     const willBackup=this.config.enabled&&this.config.snapshotBeforeRestore!==false;
      confirm.onOpen=()=>{confirm.setTitle(writerUi("Restaurar versão","Restore version"));
-      confirm.contentEl.createEl('p',{text:writerUi('Restaurar ','Restore ')+entry.name+writerUi('? O estado atual será salvo automaticamente antes da restauração.','? The current state will be saved automatically before restoring.')});
+      confirm.contentEl.createEl('p',{text:writerUi('Restaurar ','Restore ')+entry.name+(willBackup
+       ?writerUi('? O estado atual será salvo automaticamente antes da restauração.','? The current state will be saved automatically before restoring.')
+       :writerUi('? Nenhum backup automático será criado antes da restauração.','? No automatic backup will be created before restoring.'))});
+      if(preview)confirm.contentEl.createEl('p',{text:writerUi('Prévia da versão salva: ','Saved version preview: ')+preview});
       if(entry.attachments?.length)new Setting(confirm.contentEl).setName(writerUi('Restaurar somente anexos ausentes','Restore missing attachments only')).setDesc(writerUi("Anexos existentes jamais serão sobrescritos.","Existing attachments will never be overwritten.")).addToggle(t=>t.setValue(false).onChange(v=>withAttachments=v));
       new Setting(confirm.contentEl).addButton(b=>b.setButtonText(writerUi('Cancelar','Cancel')).onClick(()=>confirm.close()))
        .addButton(b=>b.setButtonText(writerUi('Restaurar','Restore')).setWarning().onClick(async()=>{
@@ -3154,11 +3244,16 @@ class WriterToolsView extends ItemView{
   const opts=this.plugin.settings.variants||{};
   panel.createEl('h4',{text:writerUi("Alternativas de escrita","Writing alternatives")});
   panel.createEl('p',{text:writerUi('Experimente frases alternativas sem apagar o original. Toque numa variante destacada para editar.','Try alternative wording without deleting the original. Tap a highlighted variant to edit.')});
-  new Setting(panel).setName(writerUi("Ativar variantes","Enable variants")).addToggle(t=>t.setValue(opts.enabled!==false).onChange(async v=>{opts.enabled=v;await this.plugin.saveSettings();}));
+  new Setting(panel).setName(writerUi("Ativar variantes","Enable variants")).addToggle(t=>t.setValue(opts.enabled!==false).onChange(async v=>{opts.enabled=v;await this.plugin.saveSettings();this.renderSelectedTab(panel,this.noteFile());}));
+  if(opts.enabled===false){
+   panel.createEl('p',{cls:'writer-tools-muted',text:writerUi('Ative variantes para criar, editar e confirmar alternativas.','Enable variants to create, edit and commit alternatives.')});
+   return;
+  }
   const actions=panel.createDiv({cls:'writer-tools-v3-actions'});
   this.addButton(actions,writerUi("Criar da seleção","Create from selection"),()=>this.plugin.writerVariants.createFromSelection(this.editorView()),{primary:true});
   this.addButton(actions,writerUi("Editar no cursor","Edit at cursor"),()=>this.plugin.writerVariants.open(this.editorView()));
-  this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  if(opts.aiEnabled!==false)this.addButton(actions,writerUi("Gerar com IA","Generate with AI"),()=>this.plugin.writerVariants.aiAlternatives(this.editorView()),{refresh:true});
+  else panel.createEl('p',{cls:'writer-tools-muted',text:writerUi('Geração de variantes com IA desligada nas configurações.','AI variants are disabled in settings.')});
   const current=this.plugin.writerVariants.atCaret(this.editorView());
   const selection=panel.createDiv({cls:'writer-tools-v3-preview'});
   if(current){
@@ -3334,6 +3429,7 @@ function writerRenderV3Settings(panel,plugin,id){
   toggle('enabled',writerUi("Ativar variantes","Enable variants"),writerUi('Usa sintaxe compatível com {{texto A|texto B}}^0.','Uses syntax compatible with {{text A|text B}}^0.'));
   toggle('decorate',writerUi('Destacar variantes no editor','Highlight variants in editor'));
   toggle('offerInReview',writerUi('Oferecer variantes na revisão gramatical','Offer variants in grammar review'));
+  toggle('aiEnabled',writerUi('Permitir alternativas com IA','Allow AI alternatives'),writerUi('Desligue para criar e editar variantes apenas localmente.','Turn off to create and edit variants locally only.'));
   toggle('snapshotBeforeCommit',writerUi('Salvar versão antes de confirmar','Save version before confirming'),writerUi('Requer snapshots ativos.','Requires snapshots enabled.'));
   toggle('confirmAll',writerUi('Confirmar antes de aplicar todas','Confirm before applying all'));
   new Setting(panel).setName(writerUi("Instruções da IA para variantes","AI instructions for variants")).addTextArea(t=>{t.inputEl.rows=6;t.setValue(config.aiPrompt||'').onChange(async v=>{config.aiPrompt=v;await plugin.saveSettings();});});
@@ -39215,6 +39311,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "variants",
+  "titlePt": "Permitir alternativas com IA",
+  "titleEn": "Allow AI alternatives"
+ },
+ {
+  "id": "variants",
   "titlePt": "Confirmar antes de aplicar todas",
   "titleEn": "Confirm before applying all"
  },
@@ -39388,6 +39489,16 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "whatsNew",
   "titlePt": "Integrações ao vivo",
   "titleEn": "Live integrations"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Histórico mais previsível",
+  "titleEn": "More predictable history"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Alternativas mais seguras",
+  "titleEn": "Safer writing variants"
  },
  {
   "id": "whatsNew",
@@ -39870,7 +39981,13 @@ function writerWhatsNewCards(){
    'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.'],
   ['general','Painel mais fácil de navegar','Easier settings navigation',
    'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
-   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.']
+   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.'],
+  ['variants','Alternativas mais seguras','Safer writing variants',
+   'Limites explícitos para alternativas de IA, original preservado na revisão e chave própria para desligar a geração com IA.',
+   'Explicit AI alternative boundaries, original text preserved in review and a separate switch to disable AI generation.'],
+  ['snapshots','Histórico mais previsível','More predictable history',
+   'Sem snapshots automáticos duplicados e prévia da versão salva antes de restaurar, com aviso honesto sobre o backup.',
+   'No duplicate automatic snapshots and a saved-version preview before restoring, with an accurate backup notice.']
  ];
 }
 function writerV13RenderWhatsNew(plugin,panel,showTab){
@@ -39901,6 +40018,14 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
   'Painel mais fácil de navegar','Easier settings navigation',
   'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.');
+ card('variants',
+  'Alternativas mais seguras','Safer writing variants',
+  'Limites explícitos para alternativas de IA, original preservado na revisão e chave própria para desligar a geração com IA.',
+  'Explicit AI alternative boundaries, original text preserved in review and a separate switch to disable AI generation.');
+ card('snapshots',
+  'Histórico mais previsível','More predictable history',
+  'Sem snapshots automáticos duplicados e prévia da versão salva antes de restaurar, com aviso honesto sobre o backup.',
+  'No duplicate automatic snapshots and a saved-version preview before restoring, with an accurate backup notice.');
 }
 
 // v3 module: src/v13/setup-guide.js

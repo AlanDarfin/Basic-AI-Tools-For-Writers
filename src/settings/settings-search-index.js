@@ -3718,6 +3718,11 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "variants",
+  "titlePt": "Permitir alternativas com IA",
+  "titleEn": "Allow AI alternatives"
+ },
+ {
+  "id": "variants",
   "titlePt": "Confirmar antes de aplicar todas",
   "titleEn": "Confirm before applying all"
  },
@@ -3891,6 +3896,16 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "whatsNew",
   "titlePt": "Integrações ao vivo",
   "titleEn": "Live integrations"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Histórico mais previsível",
+  "titleEn": "More predictable history"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Alternativas mais seguras",
+  "titleEn": "Safer writing variants"
  },
  {
   "id": "whatsNew",

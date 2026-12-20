@@ -70,6 +70,13 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Verified: `npm run build` and `npm run check` pass with 200/200 regression files and a synchronized bundle/styles.
 - Pending: the remaining recovery edge cases; Obsidian desktop/Android validation is still outstanding.
 
+## Phase 4 progress
+
+- Completed: independent `variants.aiEnabled` toggle (default on, so saved settings and command IDs are unchanged). It is searchable in settings and also hides the "Generate with AI" sidebar action with an explanation when off.
+- Completed: `WriterVariants.aiAlternatives` refuses to call the configured provider when the toggle is off; local variant creation, editing and review-to-variant capture remain available. The enabled path still uses the hardened parser.
+- Verified: `npm run build` and `npm run check` pass with 200/200 regression files; the settings search index, bundle and styles were regenerated from their sources.
+- Pending: remaining command/retention consolidation and Obsidian desktop/Android validation.
+
 ## v18 work sequence
 
 ### Phase 1 — complete the audit before feature expansion

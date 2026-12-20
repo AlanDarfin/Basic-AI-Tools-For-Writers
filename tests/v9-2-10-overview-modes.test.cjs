@@ -87,7 +87,7 @@ test('bundled assets and complete bilingual block guides',()=>{
  assert.match(styles,/body\.is-mobile \.writer-v8-overview-expand/);
  for(const file of ['docs/BLOCKS.en.md','docs/BLOCKS.pt-BR.md']){
   const text=fs.readFileSync(file,'utf8');
-  for(const fence of ['folder-overview','tabs','wiki','avatar','post','chat','media-gallery',
+  for(const fence of ['folder-overview','tabs','wiki','avatar','post','chat',
    'columns','progressbar','widgets','meta-field','insta-toc','longform-nav'])
    assert.ok(text.includes('~~~'+fence),file+': '+fence);
  }

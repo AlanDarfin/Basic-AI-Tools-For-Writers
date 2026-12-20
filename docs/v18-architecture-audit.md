@@ -75,6 +75,7 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: independent `variants.aiEnabled` toggle (default on, so saved settings and command IDs are unchanged). It is searchable in settings and also hides the "Generate with AI" sidebar action with an explanation when off.
 - Completed: `WriterVariants.aiAlternatives` refuses to call the configured provider when the toggle is off; local variant creation, editing and review-to-variant capture remain available. The enabled path still uses the hardened parser.
 - Verified: `npm run build` and `npm run check` pass with 200/200 regression files; the settings search index, bundle and styles were regenerated from their sources.
+- Completed: the bilingual "What's new" cards now surface the safer variants, AI toggle and predictable snapshot history; the catalog and renderer lists stay covered by a regression check.
 - Pending: remaining command/retention consolidation and Obsidian desktop/Android validation.
 
 ## v18 work sequence

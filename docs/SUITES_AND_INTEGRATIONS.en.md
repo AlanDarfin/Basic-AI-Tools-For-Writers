@@ -210,14 +210,14 @@ Use the [block examples](BLOCKS.en.md) for syntax and complete examples. Common 
 | `tabs` | Markdown sections inside tabs. |
 | `wiki`, `avatar` | Worldbuilding and character cards. |
 | `post`, `chat` | Fictional social threads and conversations. These are local story content, not messaging connections. |
-| `media-gallery`, `folder-overview` | Local media and dynamic folder listings. |
+| `folder-overview` | Dynamic folder listings. |
 | `columns`, `progressbar`, `widgets`, `meta-field` | Layouts, progress, widgets and property controls. |
 | `insta-toc`, `longform-nav` | Tables of contents and chapter navigation. |
 | `timeline`, `timeline-labeled` | Narrative timelines with inline Markdown, enabled Basic extensions and responsive event images. See the [16.1.0 release notes](releases/16.1.0.md) and [PR #178](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/178). |
 | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` | Planning and editorial blocks with guarded source edits. |
 | `basic-suite-db` | Local Markdown database views. |
 
-Existing aliases such as `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat`, `writer-media-gallery` and `writer-folder-overview` remain supported. Removing Basic leaves the Markdown source, but enhanced views need the plugin to render.
+Existing aliases such as `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat` and `writer-folder-overview` remain supported. Removing Basic leaves the Markdown source, but enhanced views need the plugin to render.
 
 Fictional chat accepts `[Left=Maria, right=João]`, participant shorthand such as `[Maria=blue]`, and tab headings such as `=== Maria`. Simulated audio and author-written transcripts are story elements, not real recordings or transcription services. See the block guide before adding advanced syntax.
 

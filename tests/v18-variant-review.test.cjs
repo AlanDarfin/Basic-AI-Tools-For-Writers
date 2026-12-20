@@ -72,4 +72,65 @@ test('multiline Markdown originals and alternatives remain intact in review vari
  assert.equal(h.content(),'## Cena\n\n{{'+original+'|'+replacement+'}}^0\nFim.');
 });
 
+test('disabled variants never edit the note through editor or panel actions',async()=>{
+ const source='{{era grande|era imensa}}^0';
+ const h=harness(source);
+ h.variants.options.enabled=false;
+ const found={from:0,to:source.length,raw:source,variants:['era grande','era imensa'],active:1};
+ h.variants.atCaret=()=>({found,file:h.file});
+ await h.variants.replace(found,found.variants,1,true,h.file);
+ await h.variants.step(1);
+ await h.variants.commit();
+ await h.variants.commitAll();
+ assert.equal(h.content(),source);
+ assert.equal(h.notices.length,4);
+ assert.ok(h.notices.every(message=>/Enable Variants|Ative Variantes/.test(message)));
+});
+
+test('enabled variants still commit through the editor action path',async()=>{
+ const source='{{era grande|era imensa}}^0';
+ const h=harness(source);
+ const found={from:0,to:source.length,raw:source,variants:['era grande','era imensa'],active:1};
+ h.variants.atCaret=()=>({found,file:h.file});
+ await h.variants.commit();
+ assert.equal(h.content(),'era imensa');
+});
+
+test('variant sidebar hides edit actions while the module is disabled',async()=>{
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.className='';this.textContent='';this.classList={add(){},toggle(){}};}
+  createEl(tag,opts={}){const child=new Element(tag);child.className=opts.cls||'';child.textContent=opts.text||'';this.children.push(child);return child;}
+  createDiv(opts={}){return this.createEl('div',opts);}
+  setText(value){this.textContent=value;}
+  setAttribute(){}
+  addEventListener(){}
+  querySelectorAll(){return [];}
+  empty(){this.children=[];}
+  get isConnected(){return true;}
+  get ownerDocument(){return {activeElement:null};}
+  closest(){return null;}
+ }
+ class Setting{
+  constructor(parent){this.parent=parent;Setting.last=this;}
+  setName(){return this;}
+  addToggle(setup){const toggle={setValue(){return this;},onChange(fn){this.change=fn;return this;}};setup(toggle);this.toggle=toggle;return this;}
+  addButton(setup){const button={setButtonText(){return this;},setCta(){return this;},onClick(fn){this.click=fn;return this;}};setup(button);return this;}
+ }
+ const sandbox={console,module:{exports:{}},require:()=>({}),
+  ItemView:class{constructor(leaf){this.app=leaf.app;this.leaf=leaf;this.contentEl=new Element('div');}registerEvent(){}},
+  MarkdownView:class{},Setting,Notice:class{},writerUi:(_pt,en)=>en,
+  writerMarkCompactSettings:()=>{},writerSidebarButtonIcon:()=>{},writerModuleOn:()=>true};
+ const WriterToolsView=vm.runInNewContext(read('src/workspace/workspace.js')+'\nWriterToolsView',sandbox);
+ const plugin={settings:{variants:{enabled:false}},saveSettings:async()=>{},writerVariants:{atCaret:()=>null}};
+ const workspace={getActiveViewOfType:()=>null,getLeavesOfType:()=>[],getActiveFile:()=>null};
+ const view=new WriterToolsView({app:{workspace}},plugin),panel=new Element('div');
+ view.renderVariants(panel);
+ const actionPanels=()=>panel.children.filter(child=>child.className==='writer-tools-v3-actions').length;
+ assert.equal(actionPanels(),0);
+ assert.ok(panel.children.some(child=>/Enable variants to create/.test(child.textContent)));
+ await Setting.last.toggle.change(true);
+ assert.equal(plugin.settings.variants.enabled,true);
+ assert.ok(actionPanels()>0);
+});
+
 function plain(value){return JSON.parse(JSON.stringify(value));}

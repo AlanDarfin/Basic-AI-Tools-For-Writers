@@ -42,8 +42,11 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: caller discovery for the primary variant and snapshot APIs.
 - Completed: traced the main review acceptance bridge, writing workspace entry points, command registration, shared safe-replace path, and source-manifest mapping.
 - Completed: recorded snapshot defaults and existing regression coverage.
-- Pending: inspect the exact settings renderers and module enable/disable gates, trace autosnapshot event registration and cleanup, and run the repository's full validation workflow.
-- No runtime code has been changed in v18 yet. The only v18 commit at this stage is this audit document.
+- Completed: inspected the exact settings renderer. Variants expose enable/decorate/review/snapshot-before-commit/confirm-all and a configurable AI prompt; snapshots expose enable/automatic/attachments/pre-edit/pre-restore/store/interval/retention/diff-context controls.
+- Completed: traced lifecycle registration. The runtime creates both services, registers the variants editor extension, forwards vault rename events to snapshot identity migration, and forwards Markdown modify events to autosnapshot cadence handling.
+- Completed: confirmed autosnapshot cadence is in-memory per note, defaults to off, clamps the interval to at least 60 seconds, and excludes the history directory itself.
+- Pending: run the repository's full validation workflow and inspect the remaining UI behavior in Obsidian, including mobile and light/dark presentation.
+- No runtime code has been changed in v18 yet. The v18 branch currently contains only the audit document; the latest audit expansion is commit `ccffe30`.
 
 ## v18 work sequence
 

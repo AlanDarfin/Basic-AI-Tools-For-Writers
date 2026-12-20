@@ -117,5 +117,7 @@ test('small-screen menu CSS wraps the full navigation instead of clipping tabs',
  assert.match(css,/@container writer-sidebar \(max-width:440px\)/);
  assert.match(css,/writer-tool-tabs\.writer-sidebar-tabs\{\s*flex-wrap:wrap;overflow-x:visible/);
  assert.match(css,/writer-lt-mobile-modal \.modal-content\{\s*box-sizing:border-box;min-width:0;width:100%/);
+ assert.match(css,/writer-lt-mobile-heading/);
+ assert.match(css,/writer-lt-mobile-context mark/);
 });
 

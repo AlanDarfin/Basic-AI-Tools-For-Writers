@@ -2241,7 +2241,23 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     modal.modalEl?.addClass('writer-lt-mobile-modal');
     const panel=modal.contentEl;
     panel.empty();
-    panel.createEl('h3',{text:match.rule?.description||match.shortMessage||msg('Sugestão do LanguageTool','LanguageTool suggestion')});
+    const heading=panel.createDiv({cls:'writer-lt-mobile-heading'});
+    const severity=typeof writerGrammarSeverity==='function'?writerGrammarSeverity(match):'minor';
+    heading.createEl('span',{cls:'writer-lt-menu-category writer-lt-'+severity,
+     text:match.rule?.category?.name||msg('LanguageTool','LanguageTool')});
+    heading.createEl('h3',{text:match.rule?.description||match.shortMessage||msg('Sugestão do LanguageTool','LanguageTool suggestion')});
+    const from=Number(match.offset),to=from+Number(match.length);
+    if(Number.isInteger(from)&&Number.isInteger(to)&&from>=0&&to>from&&to<=source.length){
+     let start=Math.max(0,from-38),end=Math.min(source.length,to+42);
+     if(start>0&&/[\uDC00-\uDFFF]/.test(source[start]))start--;
+     if(end<source.length&&/[\uD800-\uDBFF]/.test(source[end-1]))end++;
+     const context=panel.createDiv({cls:'writer-lt-menu-context writer-lt-mobile-context'});
+     if(start>0)context.createEl('span',{text:'…'});
+     context.createEl('span',{text:source.slice(start,from)});
+     context.createEl('mark',{text:source.slice(from,to)});
+     context.createEl('span',{text:source.slice(to,end)});
+     if(end<source.length)context.createEl('span',{text:'…'});
+    }
     if(match.message){
       const reason=panel.createEl('details',{cls:'writer-lt-mobile-info'});
       reason.createEl('summary',{text:msg('Por que esta sugestão?','Why this suggestion?')});

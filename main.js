@@ -5742,7 +5742,6 @@ class WriterAutoGrammar{
 }
 
 // v3 module: src/v4/modules.js
-'use strict';
 /* Basic AI v4 RC — opt-in module visibility, persisted independently of data. */
 const WRITER_MODULES=[
  ['dictionary','Dicionário e definições','Dictionary & definitions','Consultas locais/online, sinônimos e antônimos.','Local/online lookup, synonyms and antonyms.'],
@@ -13022,7 +13021,6 @@ function writerV8RegisterSocial(plugin){
 }
 
 // v3 module: src/v8/finish-blocks.js
-'use strict';
 /* v8.2: reader-only captions and narrative chats. Original implementation, no dependency on upstream plugins. */
 /* Use one Unicode-safe sanitizer for initial settings and the live settings input.
  * Never double-escape regex character classes: /[\\r\\n]/ strips lowercase r and n. */
@@ -23862,7 +23860,6 @@ function writerV93FlowComposer(plugin,source,root,ctx,type){
 }
 
 // v3 module: src/v9/flow-slash.js
-'use strict';
 /* v9.2.15: initial local-first Maker-style slash menu + editable Flow embeds.
  * No private Obsidian APIs and no dependency on Make.md. */
 function writerV9215FlowMerge(settings){

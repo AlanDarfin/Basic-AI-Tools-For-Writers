@@ -39463,6 +39463,16 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "whatsNew",
+  "titlePt": "Histórico mais previsível",
+  "titleEn": "More predictable history"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Alternativas mais seguras",
+  "titleEn": "Safer writing variants"
+ },
+ {
+  "id": "whatsNew",
   "titlePt": "Transformações de texto na barra",
   "titleEn": "Text transforms in the toolbar"
  },
@@ -39942,7 +39952,13 @@ function writerWhatsNewCards(){
    'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.'],
   ['general','Painel mais fácil de navegar','Easier settings navigation',
    'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
-   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.']
+   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.'],
+  ['variants','Alternativas mais seguras','Safer writing variants',
+   'Limites explícitos para alternativas de IA, original preservado na revisão e chave própria para desligar a geração com IA.',
+   'Explicit AI alternative boundaries, original text preserved in review and a separate switch to disable AI generation.'],
+  ['snapshots','Histórico mais previsível','More predictable history',
+   'Sem snapshots automáticos duplicados e prévia da versão salva antes de restaurar, com aviso honesto sobre o backup.',
+   'No duplicate automatic snapshots and a saved-version preview before restoring, with an accurate backup notice.']
  ];
 }
 function writerV13RenderWhatsNew(plugin,panel,showTab){
@@ -39973,6 +39989,14 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
   'Painel mais fácil de navegar','Easier settings navigation',
   'Busca agrupada por categoria, atalhos de favoritos/recentes e um resumo das novidades.',
   'Search grouped by category, favorite/recent shortcuts and a summary of recent changes.');
+ card('variants',
+  'Alternativas mais seguras','Safer writing variants',
+  'Limites explícitos para alternativas de IA, original preservado na revisão e chave própria para desligar a geração com IA.',
+  'Explicit AI alternative boundaries, original text preserved in review and a separate switch to disable AI generation.');
+ card('snapshots',
+  'Histórico mais previsível','More predictable history',
+  'Sem snapshots automáticos duplicados e prévia da versão salva antes de restaurar, com aviso honesto sobre o backup.',
+  'No duplicate automatic snapshots and a saved-version preview before restoring, with an accurate backup notice.');
 }
 
 // v3 module: src/v13/setup-guide.js

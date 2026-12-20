@@ -90,6 +90,10 @@ test('whats-new cards, section breadcrumb and grouped results are discoverable',
  const whats=read('src/settings/whats-new.js');
  assert.match(whats,/Revisão gramatical mais legível/);
  assert.match(whats,/Integrações ao vivo/);
+ for(const label of ['Alternativas mais seguras','Safer writing variants','Histórico mais previsível','More predictable history'])
+  assert.ok(whats.includes(label),'whats-new card missing: '+label);
+ const cards=(whats.match(/card\('/g)||[]).length,entries=(whats.match(/\['variants'|\['snapshots'/g)||[]).length;
+ assert.ok(cards>=entries,'renderer must show every catalog card');
  const compiled=read('scripts/templates/legacy-runtime-suffix.js.in')+catalog+ui;
  assert.ok(compiled.includes('writerSettingsGroupOf'));
  const styles=read('src/styles/features/v13-7-settings.css');

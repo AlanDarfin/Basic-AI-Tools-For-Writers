@@ -3899,6 +3899,16 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "whatsNew",
+  "titlePt": "Histórico mais previsível",
+  "titleEn": "More predictable history"
+ },
+ {
+  "id": "whatsNew",
+  "titlePt": "Alternativas mais seguras",
+  "titleEn": "Safer writing variants"
+ },
+ {
+  "id": "whatsNew",
   "titlePt": "Transformações de texto na barra",
   "titleEn": "Text transforms in the toolbar"
  },

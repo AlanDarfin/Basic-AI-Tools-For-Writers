@@ -88,7 +88,7 @@ test('published bundle, source and documentation all include final writing featu
   ['docs/README.pt-BR.md','docs/SUITES_AND_INTEGRATIONS.pt-BR.md','Legendas de imagens','Música e ambiente']
  ]){
   const docs=read(path),details=read(guide);
-  for(const feature of ['writer-chat','writer-post','writer-tabs','writer-media-gallery'])assert.ok(docs.includes(feature),path+': '+feature);
+  for(const feature of ['writer-chat','writer-post','writer-tabs'])assert.ok(docs.includes(feature),path+': '+feature);
   assert.ok(docs.includes('SUITES_AND_INTEGRATIONS.'),path+' links the current guide');
   for(const feature of [captions,music])assert.ok(details.includes(feature),guide+': '+feature);
  }

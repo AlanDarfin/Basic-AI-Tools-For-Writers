@@ -6,6 +6,7 @@ class Element{
  createDiv(options){return this.createEl('div',options);}
  createEl(tag,options){const element=new Element(tag,options);this.children.push(element);return element;}
  setText(text){this.textContent=text;}
+ addClass(name){this.cls=(this.cls?this.cls+' ':'')+name;}
  addEventListener(event,callback){this.handlers[event]=callback;}
  all(){return [this,...this.children.flatMap(child=>child.all())];}
 }
@@ -44,7 +45,7 @@ function runtime(lang='en'){
   vault:{getAbstractFileByPath:path=>path===file.path?file:null},commands:{commands,executeCommandById(command){executed.push({command,file:workspace.getActiveFile().path});return true;}},
   setting:{open(){opened.push('open');},openTabById(id){opened.push(id);}}},register:callback=>cleanup.push(callback),registerInterval(){}};
  const view={plugin,activeTab:'review',reviewMode:{value:'grammar'},reviewFilePath:file.path,reviewResults:new Element(),
-  reviewStatus:{setText(text){view.status=text;}},updateReviewEngineUI(){view.refreshes=(view.refreshes||0)+1;},reviewActiveFile(){view.reviews=(view.reviews||0)+1;}};
+  reviewStatus:{setText(text){view.status=text;},dataset:{}},updateReviewEngineUI(){view.refreshes=(view.refreshes||0)+1;},reviewActiveFile(){view.reviews=(view.reviews||0)+1;}};
  return {api,plugin,instance,workspace,file,other,leaf,otherLeaf,cm,view,commands,executed,notices,updates,rows,timers,cleanup,classes,opened};
 }
 function deferred(){let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};}
@@ -88,6 +89,7 @@ test('review uses external frontmatter context and never sends a second Basic re
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);
  assert.equal(h.workspace.activeLeaf,h.leaf);assert.equal(h.view.reviewBusy,false);
  assert.match(h.view.status,/Check the editor underlines and LanguageTool notices/);
+ assert.equal(h.view.reviewStatus.dataset.state,'done');
  assert.equal(h.executed.length,0);
 });
 
@@ -156,6 +158,18 @@ test('editing a note during an external review clears the working status and all
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);
 });
 
+test('external review status exposes checking, success and error states without leaking text',async()=>{
+ const checking=runtime(),pending=deferred();checking.instance.runDetection=()=>pending.promise;
+ const job=checking.api.writerLanguageToolReview(checking.plugin,checking.file,checking.view);
+ assert.equal(checking.view.reviewStatus.dataset.state,'checking');
+ pending.resolve(true);assert.equal(await job,true);
+ assert.equal(checking.view.reviewStatus.dataset.state,'done');
+ const failed=runtime();failed.instance.runDetection=async()=>{throw Error('SECRET text should not appear');};
+ assert.equal(await failed.api.writerLanguageToolReview(failed.plugin,failed.file,failed.view),false);
+ assert.equal(failed.view.reviewStatus.dataset.state,'error');
+ assert.doesNotMatch(failed.view.status,/SECRET/);
+});
+
 test('external errors do not echo note text or credentials into the Basic pane',async()=>{
  const h=runtime();h.instance.runDetection=async()=>{throw Error('secret-key and private manuscript');};
  assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),false);
@@ -199,10 +213,15 @@ test('a failed settings save displays the stored preference again',async()=>{
 test('external review panel exposes a manual check action and reports native command outcomes',()=>{
  const h=runtime();h.api.writerLanguageToolPanel(h.view);
  const check=h.view.reviewResults.all().find(element=>element.textContent==='Check note or selection');
- assert.ok(check);check.handlers.click();
+ assert.ok(check);assert.match(check.cls,/\bmod-cta\b/,'manual check is the primary action');
+ check.handlers.click();
  assert.deepEqual(h.executed,[{command:'languagetool:check',file:h.file.path}]);
  assert.match(h.view.status,/Check started in the editor/);
+ assert.equal(h.view.reviewStatus.dataset.state,'checking');
  assert.equal(h.workspace.activeLeaf,h.leaf);
+ const clear=h.view.reviewResults.all().find(element=>element.textContent==='Clear suggestions');
+ clear.handlers.click();
+ assert.equal(h.view.reviewStatus.dataset.state,'done');
 });
  
 test('external suggestion controls avoid the active note when the reviewed path is gone',()=>{
@@ -274,6 +293,10 @@ test('mobile tooltip styling and correction scroll guard use only the enabled br
  assert.match(css,/\.writer-review-external \.writer-tools-v3-actions/);
  assert.match(css,/grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
  assert.match(css,/min-height:44px/);
+ assert.match(css,/button\.mod-cta/);
+ assert.match(css,/\.writer-file-status\[data-state="checking"\]/);
+ assert.match(css,/writer-lt-status-pulse/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
  const legacyCss=fs.readFileSync('scripts/templates/legacy-styles.css.in','utf8');
  assert.doesNotMatch(legacyCss,/\.writer-review-external \.writer-tools-v3-actions\s*\{/);
  assert.match(fs.readFileSync('src/integrations/integrations.js','utf8'),/\.writer-grammar-external-compat \.lt-tooltip/);

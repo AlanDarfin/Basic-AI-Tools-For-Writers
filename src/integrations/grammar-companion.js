@@ -106,6 +106,7 @@ async function writerLanguageToolReview(plugin,file,view){
  const changed=()=>view.reviewStatus?.setText(writerUi('O editor mudou durante a verificação. Verifique novamente para atualizar as sugestões.',
   'The editor changed during the check. Check again for updated suggestions.'));
  view.reviewBusy=true;
+ writerLanguageToolStatusState(view,'checking');
  view.reviewStatus?.setText(writerUi('Verificando pelo LanguageTool externo…','Checking with external LanguageTool…'));
  try{
   const found=await instance.runDetection(context.cm);
@@ -116,12 +117,14 @@ async function writerLanguageToolReview(plugin,file,view){
   view.reviewStatus?.setText(found===false?writerUi('Nenhuma sugestão do LanguageTool para este texto.',
    'No LanguageTool suggestions for this text.'):writerUi('Solicitação encerrada. Confira os sublinhados e os avisos do LanguageTool no editor.',
    'Request finished. Check the editor underlines and LanguageTool notices.'));
+  writerLanguageToolStatusState(view,'done');
   return true;
  }catch(_){
   if(current()){
    if(!editorUnchanged())changed();
    else view.reviewStatus?.setText(writerUi('O LanguageTool externo não concluiu a verificação. Confira as configurações e os avisos dele.',
     'External LanguageTool could not finish the check. Review its settings and notices.'));
+   writerLanguageToolStatusState(view,'error');
   }
   return false;
  }finally{if(view.reviewToken===token)view.reviewBusy=false;}
@@ -201,6 +204,12 @@ function writerLanguageToolSettings(plugin,panel){
   });
  return root;
 }
+function writerLanguageToolStatusState(view,value){
+ const status=view?.reviewStatus;
+ if(!status)return;
+ if(status.dataset)status.dataset.state=value;
+ else if(typeof status.setAttribute==='function')status.setAttribute('data-state',value);
+}
 function writerLanguageToolPanel(view){
  const plugin=view.plugin,state=writerLanguageToolState(plugin);
  const info=view.reviewResults.createDiv({cls:'writer-review-external'});
@@ -211,8 +220,9 @@ function writerLanguageToolPanel(view){
   writerUi('Ative o LanguageTool e sua integração. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
    'Enable LanguageTool and its bridge. Basic does not send checks while the external checker is selected.')});
  const actions=info.createDiv({cls:'writer-tools-v3-actions'});
- const button=(pt,en,enabled,callback)=>{
+ const button=(pt,en,enabled,callback,primary=false)=>{
   const element=actions.createEl('button',{text:writerUi(pt,en)});element.disabled=!enabled;
+  if(primary)element.addClass('mod-cta');
   element.addEventListener('click',callback);return element;
  };
  for(const action of state.descriptor.actions.filter(item=>item.requiresEditor)){
@@ -220,6 +230,7 @@ function writerLanguageToolPanel(view){
    const file=view.reviewFilePath?plugin.app.vault.getAbstractFileByPath?.(view.reviewFilePath):plugin.app.workspace.getActiveFile?.();
    if(!file||!writerLanguageToolCommand(plugin,action.id,file)){
     view.reviewStatus.setText(writerUi('Ação indisponível para a nota atual.','Action unavailable for the current note.'));
+    writerLanguageToolStatusState(view,'error');
     return;
    }
    const message=action.id==='check'
@@ -228,7 +239,8 @@ function writerLanguageToolPanel(view){
      ?['Próxima ocorrência selecionada no editor.','Next occurrence selected in the editor.']
      :['Sugestões externas limpas do editor.','External suggestions cleared from the editor.'];
    view.reviewStatus.setText(writerUi(message[0],message[1]));
-  });
+   writerLanguageToolStatusState(view,action.id==='check'?'checking':'done');
+  },action.id==='check');
  }
  const automaticLabel=automatic=>automatic?['Desativar verificação automática externa','Turn off external automatic checking']:
   ['Ativar verificação automática externa','Turn on external automatic checking'];

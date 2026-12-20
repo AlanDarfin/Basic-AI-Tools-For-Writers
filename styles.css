@@ -13216,6 +13216,44 @@ body.is-mobile .writer-companion-actions>button{min-height:44px;}
  .writer-review-external .writer-tools-v3-actions>button{width:100%;min-height:44px;padding:7px;}
 }
 
+/* The manual check is the primary action; the rest stay quiet and reachable. */
+.writer-review-external .writer-tools-v3-actions>button.mod-cta{
+ background:var(--interactive-accent);border-color:var(--interactive-accent);
+ color:var(--text-on-accent);font-weight:var(--font-semibold);
+}
+.writer-review-external .writer-tools-v3-actions>button.mod-cta:hover:not(:disabled){
+ background:var(--interactive-accent-hover);border-color:var(--interactive-accent-hover);
+}
+.writer-review-external .writer-tools-v3-actions>button.mod-cta:disabled{
+ background:var(--interactive-normal);border-color:var(--background-modifier-border);
+ color:var(--text-muted);
+}
+/* Status feedback reads at a glance, announces politely and stays theme-aware. */
+.writer-file-status[data-state]{
+ display:flex;align-items:center;gap:8px;min-width:0;
+ line-height:1.4;overflow-wrap:anywhere;
+}
+.writer-file-status[data-state]::before{
+ content:'';flex:0 0 8px;width:8px;height:8px;border-radius:50%;
+ background:var(--text-muted);
+}
+.writer-file-status[data-state="checking"]{color:var(--text-accent);}
+.writer-file-status[data-state="checking"]::before{
+ background:var(--interactive-accent);animation:writer-lt-status-pulse 1.2s ease-in-out infinite;
+}
+.writer-file-status[data-state="done"]{color:var(--text-normal);}
+.writer-file-status[data-state="done"]::before{
+ background:var(--text-success,var(--interactive-success,var(--interactive-accent)));
+}
+.writer-file-status[data-state="error"]{color:var(--text-error);}
+.writer-file-status[data-state="error"]::before{background:var(--text-error);}
+@keyframes writer-lt-status-pulse{
+ 50%{opacity:.35;transform:scale(.8);}
+}
+@media(prefers-reduced-motion:reduce){
+ .writer-file-status[data-state="checking"]::before{animation:none;}
+}
+
 /* Native folder focus is an inline explorer row, never a floating control. */
 .writer-folder-focus-bar{
  display:flex;align-items:center;gap:8px;flex:none;min-width:0;

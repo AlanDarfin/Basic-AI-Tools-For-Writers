@@ -76,7 +76,8 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: `WriterVariants.aiAlternatives` refuses to call the configured provider when the toggle is off; local variant creation, editing and review-to-variant capture remain available. The enabled path still uses the hardened parser.
 - Verified: `npm run build` and `npm run check` pass with 200/200 regression files; the settings search index, bundle and styles were regenerated from their sources.
 - Completed: the bilingual "What's new" cards now surface the safer variants, AI toggle and predictable snapshot history; the catalog and renderer lists stay covered by a regression check.
-- Pending: remaining command/retention consolidation and Obsidian desktop/Android validation.
+- Phase 5 checkpoint recorded in [V18_VALIDATION.md](V18_VALIDATION.md): clean build, 200/200 regressions, synchronized artifacts, no release metadata or dependency changes.
+- Pending: GitHub Actions on an open v18 PR, remaining command/retention consolidation and Obsidian desktop/Android validation.
 
 ## v18 work sequence
 

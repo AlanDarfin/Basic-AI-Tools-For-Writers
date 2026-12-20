@@ -66,7 +66,9 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: autosnapshot duplicate suppression. Every successfully saved version (manual, pre-rewrite, pre-restore or automatic) marks the note's in-memory cadence, so the modify event following an explicit backup no longer creates a second, near-identical snapshot. The interval still clamps to at least 60 seconds, the history folder remains excluded and rename migration keeps cadence keys aligned with note identity.
 - Completed: two new regressions in `tests/v13-snapshots-safety.test.cjs` cover suppression after an explicit save and normal cadence when no recent version exists; the existing rename/cadence and restore-safety suites remain green.
 - Verified: `npm run build` and `npm run check` pass with 199/199 regression files and a synchronized bundle/styles.
-- Pending: comparison/restore preview polish and the remaining recovery edge cases; Obsidian desktop/Android validation is still outstanding.
+- Completed: the restore confirmation now shows a short read-only preview of the saved version and states accurately whether a pre-restore backup will be created. When `snapshotBeforeRestore` or the snapshot module is disabled, the dialog no longer promises an automatic backup. Attachment restore still never overwrites existing files.
+- Verified: `npm run build` and `npm run check` pass with 200/200 regression files and a synchronized bundle/styles.
+- Pending: the remaining recovery edge cases; Obsidian desktop/Android validation is still outstanding.
 
 ## v18 work sequence
 

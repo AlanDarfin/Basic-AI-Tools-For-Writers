@@ -2988,10 +2988,17 @@ class WriterSnapshots{
     actions.createEl('button',{text:writerUi('Comparar','Compare')}).addEventListener('click',()=>{
      this.showDiff(file,entry,()=>historyOpen&&generation===renderGeneration).catch(error=>new Notice(error.message));
     });
-    actions.createEl('button',{text:writerUi('Restaurar','Restore')}).addEventListener('click',()=>{
+    actions.createEl('button',{text:writerUi('Restaurar','Restore')}).addEventListener('click',async()=>{
+     let preview='';
+     try{preview=String(await this.read(file,entry)).slice(0,400);}
+     catch(error){new Notice(error.message);return;}
      const confirm=new Modal(this.plugin.app);let withAttachments=false;
+     const willBackup=this.config.enabled&&this.config.snapshotBeforeRestore!==false;
      confirm.onOpen=()=>{confirm.setTitle(writerUi("Restaurar versão","Restore version"));
-      confirm.contentEl.createEl('p',{text:writerUi('Restaurar ','Restore ')+entry.name+writerUi('? O estado atual será salvo automaticamente antes da restauração.','? The current state will be saved automatically before restoring.')});
+      confirm.contentEl.createEl('p',{text:writerUi('Restaurar ','Restore ')+entry.name+(willBackup
+       ?writerUi('? O estado atual será salvo automaticamente antes da restauração.','? The current state will be saved automatically before restoring.')
+       :writerUi('? Nenhum backup automático será criado antes da restauração.','? No automatic backup will be created before restoring.'))});
+      if(preview)confirm.contentEl.createEl('p',{text:writerUi('Prévia da versão salva: ','Saved version preview: ')+preview});
       if(entry.attachments?.length)new Setting(confirm.contentEl).setName(writerUi('Restaurar somente anexos ausentes','Restore missing attachments only')).setDesc(writerUi("Anexos existentes jamais serão sobrescritos.","Existing attachments will never be overwritten.")).addToggle(t=>t.setValue(false).onChange(v=>withAttachments=v));
       new Setting(confirm.contentEl).addButton(b=>b.setButtonText(writerUi('Cancelar','Cancel')).onClick(()=>confirm.close()))
        .addButton(b=>b.setButtonText(writerUi('Restaurar','Restore')).setWarning().onClick(async()=>{

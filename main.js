@@ -14254,6 +14254,12 @@ class WriterV8HomeView extends ItemView{
  }
  widgetPreferences(){
   const global=this.plugin.settings.v8Finish;
+  // Drop retired widget IDs from persisted preferences before they can re-enter
+  // the global or per-Space dashboard order.
+  if(!Array.isArray(global.homeOrder))global.homeOrder=[...WRITER_V8_HOME_SECTIONS];
+  else global.homeOrder=[...new Set(global.homeOrder.filter(key=>WRITER_V8_HOME_SECTIONS.includes(key)))];
+  if(!Array.isArray(global.homeHidden))global.homeHidden=[];
+  else global.homeHidden=[...new Set(global.homeHidden.filter(key=>WRITER_V8_HOME_SECTIONS.includes(key)))];
   const space=typeof writerV9215ActiveSpace==='function'?writerV9215ActiveSpace(this.plugin):null;
   if(!space?.homeWidgetsEnabled)return global;
   if(!space.homeOrder?.length)space.homeOrder=[...global.homeOrder];
@@ -30816,6 +30822,7 @@ function writerV12Config(plugin){
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
  cfg.openCapturedNote=cfg.openCapturedNote!==false;
+ delete cfg.syncProvider;
  return cfg;
 }
 function writerV12On(plugin,key){
@@ -38302,7 +38309,7 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
 const WRITER_QUICK_START_PRESETS={
  essentials:['dictionary','translation','chat','review','snapshots','templates','cursorMemory','easyTyping','smartTypography','writingHome'],
  books:['dictionary','translation','chat','review','projects','writingHome','writingWidgets','bookNavigation','virtualContent','comments','snapshots','templates','cursorMemory','easyTyping','smartTypography','complements'],
- study:['dictionary','translation','review','study','calendar','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
+ study:['dictionary','translation','review','study','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
 };
 function writerQuickStartChoices(settings,preset='custom'){
  const enabled=WRITER_QUICK_START_PRESETS[preset];

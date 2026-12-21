@@ -53,7 +53,6 @@ function harness(language='en'){
 
 test('native cursor reading uses the exact UTF-16/CRLF editor offset and unsaved text, ignoring selection',async()=>{
  const h=harness(),source='Antes 😃\r\nTexto novo ainda não salvo.';
- h.plugin.app.plugins.plugins={}; // The feature works without either companion installed.
  h.text(source);h.cursor(source.indexOf('novo'));await h.reader.speakActive({fromCursor:true});
  assert.equal(h.utterances.length,1);assert.equal(h.utterances[0].text,'novo ainda não salvo.');
  assert.deepEqual(h.reads(),{disk:0,editor:1});assert.equal(h.toolkitCalls.length,0);

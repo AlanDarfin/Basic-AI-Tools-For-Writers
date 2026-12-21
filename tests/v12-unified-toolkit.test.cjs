@@ -8,20 +8,15 @@ const text=fs.readFileSync(path.join(__dirname,'../src/core/unified-toolkit.js')
 const tasks=fs.readFileSync(path.join(__dirname,'../src/writing/task-workbench.js'),'utf8');
 class Folder{}
 const context={writerUi:(pt,en)=>en,console,TFolder:Folder};
-vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
+vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Register,writerV12PaletteItems};',context,{filename:'unified-toolkit.js'});
 const v=context.v12;
 
-test('v12 keeps only non-sync companion descriptors',()=>{
- assert.equal(v.WRITER_V12_COMPANIONS.length,4);
- assert.ok(v.writerV12PaletteItems().length>=60,'Expected 60+ formatting actions');
- const ids=Array.from(v.WRITER_V12_COMPANIONS,x=>x.id);
- for(const expected of ['ahmed-toolkit','visual-kit','snailkit','dropit'])
-  assert.ok(ids.includes(expected),expected);
-});
 test('settings normalize task scan limits without sync configuration',()=>{
- const plugin={settings:{v12Toolkit:{maxTaskFiles:20000}}};
+ const plugin={settings:{v12Toolkit:{maxTaskFiles:20000,integrations:true,syncProvider:'retired'},companionCompatibility:{enabledById:{snailkit:true}}}};
  const cfg=v.writerV12Config(plugin);
  assert.equal('syncProvider' in cfg,false);
+ assert.equal('integrations' in cfg,false);
+ assert.equal('companionCompatibility' in plugin.settings,false);
  assert.equal(cfg.maxTaskFiles,1000);
  assert.equal(cfg.enabled,true);
  assert.equal(plugin.settings.v12Toolkit,cfg);
@@ -112,17 +107,7 @@ test('capture guards duplicate submissions and keeps the saved note when opening
  assert.equal(creates,2);
  assert.equal(opens,1);
 });
-test('command discovery is scoped to the installed companion',()=>{
- const plugin={app:{plugins:{plugins:{fit:{}}},commands:{listCommands:()=>[
-  {id:'fit:sync',name:'Sync'}, {id:'obsidian-git:push',name:'Push'},
-  {id:'fit-pull',name:'Pull'}, {id:'my-fit:fake',name:'Other'}
- ]}}};
- assert.equal(v.writerV12CompanionInstalled(plugin,'fit'),true);
- assert.equal(v.writerV12CompanionInstalled(plugin,'obsidian-git'),false);
- assert.equal(v.writerV12Commands(plugin,'fit').length,2);
- assert.equal(v.writerV12Commands(plugin,'obsidian-git').length,1);
-});
-test('registration never starts a sync transport or accesses the network',()=>{
+test('native toolkit registration stays local and does not access the network',()=>{
  const registered=[],events=[];
  const plugin={
   settings:{},app:{plugins:{plugins:{}},workspace:{onLayoutReady:()=>{},on:event=>({event})}},

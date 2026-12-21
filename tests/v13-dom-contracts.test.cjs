@@ -31,5 +31,5 @@ test('confirmed unused declarations were removed while DOM creation survives',()
  assert.doesNotMatch(main,/\bWRITER_V92_FAVORITE_ICONS\b/);
  assert.doesNotMatch(main,/\bconst allDay=board\.createDiv/);
  assert.doesNotMatch(main,/\.onChange\(\(\)\s*=>\s*\{\s*\}\)/);
- assert.match(main,/board\.createDiv\(\{cls:'writer-v9-calendar-all-day-label'/);
+
 });

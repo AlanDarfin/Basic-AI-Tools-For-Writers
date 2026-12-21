@@ -94,9 +94,8 @@ test('stable source IDs resolve relocated modules without changing bundle marker
  assert.equal(resolveSourcePath('src/v10/zotero-web.js'),'src/integrations/zotero-web.js');
  assert.ok(!fs.existsSync('src/v10/zotero-web.js'));
  assert.ok(fs.existsSync('src/integrations/zotero-web.js'));
- assert.equal(resolveSourcePath('src/v10/calendar-feeds.js'),'src/integrations/calendar-feeds.js');
  assert.ok(!fs.existsSync('src/v10/calendar-feeds.js'));
- assert.ok(fs.existsSync('src/integrations/calendar-feeds.js'));
+ assert.ok(!fs.existsSync('src/integrations/calendar-feeds.js'));
  assert.equal(resolveSourcePath('src/v5/easy-typing.js'),'src/editor/easy-typing.js');
  assert.ok(!fs.existsSync('src/v5/easy-typing.js'));
  assert.ok(fs.existsSync('src/editor/easy-typing.js'));
@@ -176,7 +175,7 @@ test('project and workspace sources use owner directories',()=>{
 });
 
 test('every manifest module has a physical home in its owner domain',()=>{
- assert.equal(entries.length,125);
+ assert.equal(entries.length,113);
  for(const entry of entries){
   assert.ok(entry.path.startsWith('src/'+entry.domain+'/'),entry.id);
   assert.notEqual(entry.id,entry.path);

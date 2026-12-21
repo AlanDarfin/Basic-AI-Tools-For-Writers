@@ -656,11 +656,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "homepage",
-  "titlePt": "Abrir calendário completo",
-  "titleEn": "Open full calendar"
- },
- {
-  "id": "homepage",
   "titlePt": "Abrir homepage em toda nova aba vazia",
   "titleEn": "Open homepage in every new empty tab",
   "descriptionPt": "Ativado por padrão. Apenas abas vazias: nunca substitui arquivos ou outras visualizações.",
@@ -910,13 +905,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "modules",
-  "titlePt": "Calendário e eventos",
-  "titleEn": "Calendar and events",
-  "descriptionPt": "Agenda local de eventos em notas Markdown.",
-  "descriptionEn": "Local calendar events stored in Markdown notes."
- },
- {
-  "id": "modules",
   "titlePt": "Navegação de capítulos",
   "titleEn": "Chapter navigation",
   "descriptionPt": "Capítulos e subcapítulos na ordem do índice do projeto.",
@@ -1043,13 +1031,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Markdown timelines",
   "descriptionPt": "Cronologias verticais e horizontais, temas, imagens e filtros.",
   "descriptionEn": "Vertical and horizontal timelines, themes, images and filters."
- },
- {
-  "id": "modules",
-  "titlePt": "Galeria de mídias",
-  "titleEn": "Media gallery",
-  "descriptionPt": "Galeria local para imagens, vídeos, PDFs e áudio.",
-  "descriptionEn": "Local galleries for images, videos, PDFs and audio."
  },
  {
   "id": "modules",
@@ -2294,13 +2275,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Permitir voz online do Toolkit",
-  "titleEn": "Allow Toolkit online speech",
-  "descriptionPt": "Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.",
-  "descriptionEn": "Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit."
- },
- {
-  "id": "tts",
   "titlePt": "Verificar vozes disponíveis",
   "titleEn": "Check available voices"
  },
@@ -2372,22 +2346,10 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Provedor de leitura",
-  "titleEn": "Speech provider",
-  "descriptionPt": "Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.",
-  "descriptionEn": "Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately."
- },
- {
-  "id": "tts",
   "titlePt": "Voz do sistema",
   "titleEn": "System voice",
   "descriptionPt": "As vozes dependem do WebView; talvez não estejam disponíveis no Android.",
   "descriptionEn": "Voices depend on the WebView and might be unavailable on Android."
- },
- {
-  "id": "tts",
-  "titlePt": "Vozes e player do Toolkit",
-  "titleEn": "Toolkit voices and player"
  },
  {
   "id": "tts",
@@ -2702,13 +2664,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v10Tools",
   "titlePt": "Permitir edição de arquivos de texto (até 512 KiB)",
   "titleEn": "Allow text-file edits (up to 512 KiB)"
- },
- {
-  "id": "v10Tools",
-  "titlePt": "Organizar controles flutuantes no mobile",
-  "titleEn": "Arrange floating controls on mobile",
-  "descriptionPt": "Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.",
-  "descriptionEn": "Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available."
  },
  {
   "id": "v10Tools",
@@ -3031,88 +2986,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Tag-driven compendium"
  },
  {
-  "id": "v9Calendar",
-  "titlePt": "Atualizar automaticamente",
-  "titleEn": "Automatic refresh"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Mês compacto",
-  "titleEn": "Compact month"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Vista inicial",
-  "titleEn": "Default view"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no computador",
-  "titleEn": "Desktop sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Ativar assinaturas externas",
-  "titleEn": "Enable external subscriptions"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Limite de importação por vez",
-  "titleEn": "Events per import"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Exportar agenda",
-  "titleEn": "Export calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Importar ICS",
-  "titleEn": "Import ICS"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no celular inicialmente",
-  "titleEn": "Initial mobile sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Máximo de eventos por dia no mês",
-  "titleEn": "Maximum month events per day"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir o calendário em",
-  "titleEn": "Open calendar in",
-  "descriptionPt": "Escolha onde o comando principal abre o calendário.",
-  "descriptionEn": "Choose where the main calendar command opens."
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir calendário de escrita",
-  "titleEn": "Open writing calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Intervalo (horas)",
-  "titleEn": "Refresh interval (hours)"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Sincronizar agora",
-  "titleEn": "Sync now"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora final da grade",
-  "titleEn": "Timeline end hour"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora inicial da grade",
-  "titleEn": "Timeline start hour"
- },
- {
   "id": "v9Explorer",
   "titlePt": "Propriedade YAML padrão",
   "titleEn": "Default YAML sorting property"
@@ -3126,13 +2999,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v9Explorer",
   "titlePt": "Arrastar para reordenar manualmente",
   "titleEn": "Drag to reorder manually"
- },
- {
-  "id": "v9Explorer",
-  "titlePt": "Prioridade dos ícones duplicados",
-  "titleEn": "Duplicate icon priority",
-  "descriptionPt": "Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.",
-  "descriptionEn": "When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences."
  },
  {
   "id": "v9Explorer",

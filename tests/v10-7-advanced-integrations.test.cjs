@@ -11,7 +11,6 @@ const expose=(name,items,extra={})=>vm.runInNewContext(
 const db=expose('data-tables',['writerV107DbSpec','writerV107DbFormula','writerV107DbMatch','writerV107DbRows','writerV107DbCsv']);
 const zotero=expose('zotero-web',['writerV107ZoteroUrl','writerV107ZoteroNormalize','writerV107ZoteroMarkdown','writerV107ZoteroCsl','writerV107ZoteroConfig']);
 const study=expose('study-fsrs',['writerV107StudyConfig','writerV107StudyRetrievability','writerV107StudySchedule','writerV107StudyExportRows','writerV107StudyImportRows']);
-const feeds=expose('calendar-feeds',['writerV107CalendarConfig','writerV107CalendarUrl','writerV107CalendarHash']);
 const graph=expose('story-graph',['writerV107GraphLinks','writerV107GraphPositions','writerV107GraphBuild','writerV107GraphConfig','writerV107GraphRender']);
 const editor=expose('editor-pro',['writerV107ReplacePreview','writerV107ReplacePlain','writerV107EditorYamlState']);
 const speech=expose('speech-accessibility',['writerV107SpeechChunks','writerV107SpeechConfig']);
@@ -93,11 +92,6 @@ test('Anki TSV export and import preserves fields and rejects malformed lines',(
  assert.match(raw,/#separator:tab/);
  assert.equal(study.writerV107StudyImportRows(raw)[0].back,'Answer');
  assert.equal(study.writerV107StudyImportRows('invalid\nQuestion\tAnswer').length,1);
-});
-test('iCalendar subscription validation requires public HTTPS without credentials',()=>{
- assert.ok(feeds.writerV107CalendarUrl('https://example.org/calendar.ics'));
- for(const url of ['http://example.org/feed.ics','https://localhost/a','https://192.168.1.2/a','https://user:pass@example.org/a','https://example.org:8080/a'])assert.equal(feeds.writerV107CalendarUrl(url),'');
- assert.equal(feeds.writerV107CalendarHash('same'),feeds.writerV107CalendarHash('same'));
 });
 test('StoryLine map reads relations and builds graph edges without network',()=>{
  const a=Object.assign(new TFile(),{path:'Chars/A.md',basename:'A'});
@@ -209,7 +203,7 @@ test('Cross-note move extracts either a selection or full block safely',()=>{
 test('All 10.7 sources are restored in active source list and package',()=>{
  const read=p=>fs.readFileSync(p,'utf8'),enhancements=read('src/core/enhancements.js');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const name of ['data-tables','zotero-web','study-fsrs','calendar-feeds','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
+ for(const name of ['data-tables','zotero-web','study-fsrs','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
   assert.ok(sourceIds.includes('src/v10/'+name+'.js'));
   assert.ok(fs.existsSync(resolveSourcePath('src/v10/'+name+'.js')));
  }

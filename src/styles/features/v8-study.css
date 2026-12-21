@@ -1,0 +1,21 @@
+/* v8.3 study view; scoped to the local study ItemView. */
+.writer-v83-study{box-sizing:border-box;min-width:0;height:100%;overflow-y:auto;padding:14px 18px 26px;background:var(--basic-ui-bg,var(--background-primary));}
+.writer-v83-study-head{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:12px;}
+.writer-v83-study-head h2{margin:0 auto 0 0;font-size:var(--font-ui-large);}
+.writer-v83-study-head button,.writer-v83-study-decks select{min-height:34px;border-radius:var(--basic-ui-radius-small,var(--radius-s));padding:5px 9px;}
+.writer-v83-study-decks{display:flex;align-items:center;gap:8px;margin:6px 0 11px;}
+.writer-v83-study-decks select{min-width:0;max-width:100%;}
+.writer-v83-study-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;color:var(--basic-ui-muted,var(--text-muted));font-size:var(--font-smaller);}
+.writer-v83-study-card{max-width:760px;margin:0 auto;min-width:0;background:var(--basic-ui-surface,var(--background-secondary));border:1px solid var(--basic-ui-border,var(--background-modifier-border));border-radius:var(--radius-l);padding:16px;box-sizing:border-box;}
+.writer-v83-study-source{display:flex;margin-bottom:13px;}
+.writer-v83-study-source button{max-width:100%;min-width:0;background:transparent;border:0;text-align:start;overflow-wrap:anywhere;color:var(--basic-ui-muted,var(--text-muted));font-size:var(--font-smaller);}
+.writer-v83-study-face{font-size:var(--font-text-size);line-height:1.6;overflow-wrap:anywhere;min-height:95px;}
+.writer-v83-study-answer{margin:14px 0 0;padding:13px 0;border-top:1px solid var(--basic-ui-border,var(--background-modifier-border));overflow-wrap:anywhere;}
+.writer-v83-study-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:16px;}
+.writer-v83-study-choices button{min-width:0;height:auto;min-height:40px;white-space:normal;padding:7px;border:1px solid var(--basic-ui-border,var(--background-modifier-border));border-radius:var(--basic-ui-radius-small,var(--radius-s));}
+.writer-v83-study-empty{margin:18px 0;color:var(--basic-ui-muted,var(--text-muted));}
+@media(max-width:720px){
+ .writer-v83-study{padding:10px;}
+ .writer-v83-study-card{padding:12px;}
+ .writer-v83-study-choices{grid-template-columns:repeat(2,minmax(0,1fr));}
+}

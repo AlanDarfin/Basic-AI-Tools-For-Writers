@@ -1,7 +1,7 @@
 'use strict';
 /* Lightweight local-first writing dashboard, inspired by Harbor Tab + Genkan. */
 const WRITER_V8_HOME_VIEW='writer-writing-home';
-const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+const WRITER_V8_HOME_SECTIONS=['soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
 function writerV8HomeActiveSession(settings,today=new Date().toDateString()){
  const data=settings?.projectsData;
  if(!data||typeof data!=='object'||Array.isArray(data))return null;
@@ -50,7 +50,6 @@ function writerV8HomePick(items,previous=''){
  return (others.length?others:items)[Math.floor(Math.random()*(others.length?others:items).length)];
 }
 const WRITER_V8_HOME_CATALOG={
- calendar:['calendar-days','Relógio e calendário','Clock and calendar','Mês atual e acesso à agenda','Current month and calendar'],
  soundscape:['headphones','Rádio de escrita','Writing radio','Rádios e música local no computador','Desktop radio and local music'],
  continue:['book-open','Continuar escrevendo','Continue writing','Retome sua última nota ou projeto','Resume your last note or project'],
  recent:['history','Notas recentes','Recent notes','Notas abertas e editadas recentemente','Recently opened and edited notes'],
@@ -177,7 +176,7 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- // Use the vault's local calendar day, like tasks and calendar events, so a
+ // Use the vault's local day, consistent with task dates, so a
  // quick note written near midnight does not land on the UTC day instead.
  const now=new Date();
  const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
@@ -315,7 +314,6 @@ class WriterV8HomeView extends ItemView{
    if(v?.currentProject)v.addScene(v.currentProject);
   });
   action('Revisão','Review','spell-check',()=>this.plugin.openReview());
-  action('Calendário','Calendar','calendar-days',()=>void this.plugin.writerCalendarOpen?.());
   action('Estudos','Study','graduation-cap',()=>void this.plugin.writerStudyOpen?.());
   const toolbar=this.contentEl.createDiv({cls:'writer-v903-widgets-toolbar'});
   toolbar.createEl('strong',{text:writerUi('Meu painel','My dashboard')});
@@ -327,7 +325,6 @@ class WriterV8HomeView extends ItemView{
   grid.dataset.widgetAlignment=widgetCfg.homeWidgetAlignment==='free'?'free':'grid';
   const markdownFiles=writerV16HomeMarkdownSnapshot(this.app.vault);
   const cards={
-   calendar:p=>this.renderCalendarWidget(p),
    soundscape:p=>writerV91HomeSoundscape(this,p),
    continue:p=>this.renderContinue(p),
    recent:p=>this.renderFiles(p,'recent',markdownFiles),
@@ -623,7 +620,7 @@ class WriterV8HomeView extends ItemView{
    card.addEventListener('click',event=>{
     if(!selected||selected===key||event.target.closest('.writer-v903-widget-controls'))return;
     // Only use the heading, avoiding accidental moves while editing widget contents.
-    if(!event.target.closest('.writer-v903-widget-heading,.writer-v903-calendar-controls'))return;
+    if(!event.target.closest('.writer-v903-widget-heading'))return;
     this.reorderWidget(selected,key,false);selected=null;
    });
   }
@@ -700,17 +697,6 @@ class WriterV8HomeView extends ItemView{
   heading.createEl('h3',{text:writerUi(pt,en)});
   this.widgetControls(top,key);
   return section;
- }
- renderCalendarWidget(parent){
-  const shell=parent.createDiv({cls:'writer-v903-calendar-widget',attr:{'data-section':'calendar',role:'region','aria-label':writerUi('Relógio e calendário','Clock and calendar')}});
-  const hover=shell.createDiv({cls:'writer-v903-calendar-controls'});
-  const heading=hover.createDiv({cls:'writer-v903-widget-heading'});
-  const icon=heading.createSpan({cls:'writer-v903-widget-icon'});
-  require('obsidian').setIcon?.(icon,'calendar-days');
-  heading.createEl('h3',{text:writerUi('Relógio e calendário','Clock and calendar')});
-  this.widgetControls(hover,'calendar');
-  const schedule=shell.createDiv({cls:'writer-v8-home-clock-card'});
-  writerV8HomeRenderCalendar(this,schedule);
  }
  renderContinue(parent){
   const box=this.card(parent,'continue','Continuar escrevendo','Continue writing');
@@ -1719,8 +1705,6 @@ function writerV8FinishSettings(plugin,panel){
    if(!Number.isFinite(number)||number<50)return;
    cfg.homeWordGoal=Math.min(20000,number);await plugin.saveSettings();refreshHome();
   }));
- new Setting(panel).setName(writerUi('Abrir calendário completo','Open full calendar'))
-  .addButton(btn=>btn.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerCalendarOpen?.()));
  new Setting(panel).setName(writerUi('Abrir homepage agora','Open homepage now'))
   .addButton(x=>x.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerV8HomeOpen?.()));
 }

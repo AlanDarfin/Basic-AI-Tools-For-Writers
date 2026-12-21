@@ -8,20 +8,16 @@ const text=fs.readFileSync(path.join(__dirname,'../src/core/unified-toolkit.js')
 const tasks=fs.readFileSync(path.join(__dirname,'../src/writing/task-workbench.js'),'utf8');
 class Folder{}
 const context={writerUi:(pt,en)=>en,console,TFolder:Folder};
-vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
+vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12Register,writerV12PaletteItems};',context,{filename:'unified-toolkit.js'});
 const v=context.v12;
 
-test('v12 bridges all eight requested projects without copying upstream engines',()=>{
- assert.equal(v.WRITER_V12_COMPANIONS.length,8);
+test('local writer toolkit keeps its formatting palette without external plugin registrations',()=>{
  assert.ok(v.writerV12PaletteItems().length>=60,'Expected 60+ formatting actions');
- const ids=Array.from(v.WRITER_V12_COMPANIONS,x=>x.id);
- for(const expected of ['ahmed-toolkit','visual-kit','snailkit','dropit','syncthing-integration','syncthing-manager','obsidian-git','fit'])
-  assert.ok(ids.includes(expected),expected);
+ assert.doesNotMatch(text,/WRITER_V12_COMPANIONS|writerV12CompanionInstalled|syncProvider/);
 });
-test('settings normalize sync providers and scan limits',()=>{
- const plugin={settings:{v12Toolkit:{syncProvider:'unsupported',maxTaskFiles:20000}}};
+test('settings normalize task scan limits without external sync preferences',()=>{
+ const plugin={settings:{v12Toolkit:{maxTaskFiles:20000}}};
  const cfg=v.writerV12Config(plugin);
- assert.equal(cfg.syncProvider,'none');
  assert.equal(cfg.maxTaskFiles,1000);
  assert.equal(cfg.enabled,true);
  assert.equal(plugin.settings.v12Toolkit,cfg);
@@ -112,16 +108,6 @@ test('capture guards duplicate submissions and keeps the saved note when opening
  assert.equal(creates,2);
  assert.equal(opens,1);
 });
-test('command discovery is scoped to the installed companion',()=>{
- const plugin={app:{plugins:{plugins:{fit:{}}},commands:{listCommands:()=>[
-  {id:'fit:sync',name:'Sync'}, {id:'obsidian-git:push',name:'Push'},
-  {id:'fit-pull',name:'Pull'}, {id:'my-fit:fake',name:'Other'}
- ]}}};
- assert.equal(v.writerV12CompanionInstalled(plugin,'fit'),true);
- assert.equal(v.writerV12CompanionInstalled(plugin,'obsidian-git'),false);
- assert.equal(v.writerV12Commands(plugin,'fit').length,2);
- assert.equal(v.writerV12Commands(plugin,'obsidian-git').length,1);
-});
 test('registration never starts a sync transport or accesses the network',()=>{
  const registered=[],events=[];
  const plugin={
@@ -132,12 +118,12 @@ test('registration never starts a sync transport or accesses the network',()=>{
   register:()=>{}
  };
  v.writerV12Register(plugin);
- assert.ok(registered.includes('v12-sync-center'));
+ assert.ok(!registered.includes('v12-sync-center'));
  assert.ok(registered.includes('v12-format-palette'));
  assert.ok(registered.includes('v12-capture'));
  assert.ok(registered.includes('v12-tasks'));
  assert.ok(!registered.includes('v12-integrations'));
- assert.equal(registered.length,9);
+ assert.equal(registered.length,8);
  assert.deepEqual(events.map(ref=>ref.event).sort(),['file-menu','layout-change']);
- assert.equal(plugin.settings.v12Toolkit.syncProvider,'none');
+ assert.equal(Object.hasOwn(plugin.settings.v12Toolkit,'syncProvider'),false);
 });

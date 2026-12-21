@@ -24,7 +24,7 @@ IA, gramática, tradução, dicionários e TTS online podem transmitir o texto s
 
 ## Network disclosures
 
-These request sites are bundled, but are **not automatically contacted when Obsidian opens**. Remote Zotero and iCalendar features are opt-in and require a configured library or HTTPS feed; automatic iCalendar refresh remains disabled by default.
+These request sites are bundled, but are **not automatically contacted when Obsidian opens**. Remote Zotero features are opt-in and require a configured library.
 
 | Feature / request | When it runs | Destination | Information sent |
 | --- | --- | --- | --- |
@@ -36,7 +36,6 @@ These request sites are bundled, but are **not automatically contacted when Obsi
 | Click Clack sound pack download (`GET`) | User explicitly chooses an individual sound pack or clicks Download all | Pinned `raw.githubusercontent.com/Acylation/obsidian-click-clack` WAV resources | Requests five public WAV files per pack; **no note text or vault content** |
 | Photo search and download (`GET`) | User runs Image Inserter search or selects a result for local download | Wikimedia Commons or configured Pexels/Pixabay/Unsplash APIs, and their image CDNs | Search words, API key (where configured), IP address and requested image URL; **no manuscript text**. Image files are capped at 8 MiB and checked for recognized image signatures |
 | Unsplash download tracking (`GET`) | User selects a result for local download from Unsplash, as required by its API | `api.unsplash.com/photos/*/download` | Unsplash Client-ID and photo download tracking, not note contents |
-| iCalendar HTTPS subscriptions (`GET`, opt-in) | After user adds a feed URL and explicitly enables/synchronizes it; optional automatic refresh is **off by default** | User-configured public HTTPS calendar feed endpoint | The complete requested feed URL (which may contain a private access token), IP address; **no manuscript text**. Feed URLs are stored locally in vault plugin settings without encryption |
 | Zotero Web API read-only (`GET`, opt-in) | Only after enabling API integration and clicking Import / Export; API key requested for each operation | `api.zotero.org` only | Numeric library ID, an ephemeral user-provided API key in an HTTP header (not saved), request path, IP address; Zotero bibliographic metadata is downloaded, not uploaded; no manuscript text |
 | Visual Kit remote image import (`GET`, two opt-in paths) | Pasting rich Markdown or explicitly importing/pasting into an HTML note, only if downloads are allowed in Images & annotations | Original HTTP(S) image URL | The requested URL and IP address. No text from the note or clipboard is uploaded. HTML preview does not load remote images. |
 
@@ -50,7 +49,7 @@ As chamadas já existentes incluem: **download do índice Unicode** (solicitado 
 
 O buscador de imagens (10.2) adicionou duas chamadas de rede: busca/download direto do Wikimedia Commons, Pexels, Pixabay ou Unsplash; e registro do download requerido pela API Unsplash. As pesquisas enviam as palavras digitadas e, conforme a fonte, uma chave de API. A seleção de miniaturas HTTPS e os cartões de resultados também pode informar seu IP ao servidor da imagem por carregamento normal do navegador, sem passar pelo proxy do plugin Image Inserter original. Não há pesquisa automática ao abrir o cofre. As chaves são guardadas nas configurações locais do plugin sem criptografia; avalie licenças e privacidade antes de usar.
 
-Na versão 10.8, as integrações avançadas estão disponíveis com inicialização separada e podem ser desligadas nas configurações. Ao serem utilizadas, o importador Zotero enviará ID numérico de biblioteca e, quando fornecida, uma chave temporária por cabeçalho HTTPS ao servidor `api.zotero.org`; a chave **não** é salva no cofre. As assinaturas iCalendar HTTPS (10.7) baixam calendários somente após ativação. A URL do feed pode conter uma senha/token e fica salva localmente nas configurações sem criptografia; sincronização periódica começa **desativada**. Essas duas integrações não enviam o manuscrito e podem ser desligadas.
+Na versão 10.8, as integrações avançadas estão disponíveis com inicialização separada e podem ser desligadas nas configurações. Ao serem utilizadas, o importador Zotero enviará ID numérico de biblioteca e, quando fornecida, uma chave temporária por cabeçalho HTTPS ao servidor `api.zotero.org`; a chave **não** é salva no cofre. Essa integração não envia o manuscrito e pode ser desligada nas configurações.
 
 Em instalações novas, a revisão automática começa desligada; atualizações preservam a escolha existente. Quando ativada, ela funciona dentro do fluxo de Revisão/Gramática e pode ser desligada nas configurações. Os provedores remotos podem armazenar os dados conforme suas políticas. Não ative essas funções para textos confidenciais sem avaliar os riscos.
 

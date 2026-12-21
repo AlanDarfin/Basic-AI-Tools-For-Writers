@@ -7,7 +7,7 @@ In a Markdown note, run **Writing: quick insert catalog** or type `/` and a bloc
 | Fictional conversations and posts | `chat` / `writer-chat`, `post` / `writer-post` |
 | Notes and worldbuilding | `tabs` / `writer-tabs`, `wiki` / `writer-wiki`, `avatar` / `writer-avatar` |
 | Writing and revision | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` |
-| Files and media | `folder-overview` / `writer-folder-overview`, `media-gallery` / `writer-media-gallery` |
+| Files and folders | `folder-overview` / `writer-folder-overview` |
 | Layout and navigation | `columns`, `writer-columns`, `insta-toc`, `longform-nav` |
 | Planning | `flow` / `writer-flow`, `timeline` / `writer-timeline`, `timeline-labeled`, `basic-timetable` |
 | Library and citations | `bookshelf` / `writer-bookshelf`, `bibliography` / `zotero` |
@@ -228,22 +228,7 @@ Another paragraph:
 
 Long conversations open with the first 50 transcript items. Choose **Show more messages** to continue reading. A chat block accepts up to 32,000 characters.
 
-## 7. Vault media gallery (`media-gallery`)
-
-Use `path` or `folder` to target a vault folder and `/` for the vault root. The available types are `all`, `image`, `video`, `audio`, `pdf` and `document`. Choose `masonry`, `grid` or `ratio` for `layout` and use `name-asc`, `name-desc`, `mtime-desc`, `mtime-asc`, `size-desc` or `size-asc` for `sort`. Set `subfolders: true` to include nested folders. `limit` caps the results after sorting and filtering (1–500), and `pageSize` sets how many results appear per page (8–60).
-
-~~~~markdown
-~~~media-gallery
-path: Media
-type: all
-layout: masonry
-sort: mtime-desc
-subfolders: true
-limit: 90
-~~~
-~~~~
-
-## 8. Markdown columns (`columns`)
+## 7. Markdown columns (`columns`)
 
 Set `columns: 1`–`4` on the first line. Split sections with `--- end-column ---`, `--- column-break ---`, `--- column-end ---`, or `:::columnbreak`. A separator inside a nested fenced code example stays in that column’s Markdown.
 
@@ -264,7 +249,7 @@ columns: 3
 ~~~
 ~~~~
 
-## 9. Progress bar (`progressbar`)
+## 8. Progress bar (`progressbar`)
 
 **Manual:** `kind: manual`, `min`, `max`, `value`, `name`. Include `id` and `button: true` to show persistent +/− controls. The label supports `{min}`, `{max}`, `{value}`, `{percentage}`.
 
@@ -291,7 +276,7 @@ max: 2026-12-31
 ~~~
 ~~~~
 
-## 10. Widgets (`widgets`)
+## 9. Widgets (`widgets`)
 
 Each block renders **one** widget type: `clock`, `quote`, `countdown` or `counter`.
 
@@ -340,7 +325,7 @@ text: Completed sessions
 ~~~
 ~~~~
 
-## 11. YAML property field (`meta-field`)
+## 10. YAML property field (`meta-field`)
 
 Use `property` to name a frontmatter key, `type` to choose `view`, `toggle`, `text`, `number` or `select`, and `label` for the displayed heading. `select` accepts `options` separated by `|`. The field edits only the specified YAML property in the current note.
 
@@ -405,7 +390,7 @@ label: Advance revision
 ~~~
 ~~~~
 
-## 12. Instant table of contents (`insta-toc`)
+## 11. Instant table of contents (`insta-toc`)
 
 Builds a nested contents list from the current note's Markdown headings, including headings underlined with `===` or `---`. `maxDepth` ranges from 1 to 6. Use `numbered: true` for an ordered list and `folded: true` to start with sections collapsed. Each link jumps to its own heading in Reading View or Live Preview, even when two headings have the same title.
 
@@ -417,7 +402,7 @@ folded: false
 ~~~
 ~~~~
 
-## 13. Chapter / note navigation (`longform-nav`)
+## 12. Chapter / note navigation (`longform-nav`)
 
 With an empty block, the plugin resolves previous/next chapters using the current Longform project's order. For an ordinary note outside Longform, configure `mode: manual` and `previous`/`next` Obsidian note links.
 
@@ -438,7 +423,7 @@ next: "[[Writing/Chapter 03]]"
 ~~~
 ~~~~
 
-## 14. Narrative timelines (`timeline` / `timeline-labeled`)
+## 13. Narrative timelines (`timeline` / `timeline-labeled`)
 
 Both the original George-debug Timeline block formats work in Basic. The original bracket presets (`line-2` through `line-5`, `body-2` through `body-4` and all 11 original `active-color-*` presets) are supported. Dates can be text such as “Before the war”; they are not forced into Gregorian dates.
 
@@ -537,12 +522,12 @@ With `sort: source` or `sort: dependencies`, Basic displays overlapping branches
 
 ## Troubleshooting
 
-If you see raw code instead of a widget, check the spelling of the fence, the module toggle, and Obsidian's Reading View / Live Preview. For `folder-overview` and `media-gallery`, paths refer to **vault folders**, not operating-system absolute paths. For local images, the linked file must exist in the vault. On phones, the Overview **list tree** has separate touch targets: tap the chevron to collapse/expand, or the folder name to navigate into it.
+If you see raw code instead of a widget, check the spelling of the fence, the module toggle, and Obsidian's Reading View / Live Preview. For `folder-overview`, paths refer to **vault folders**, not operating-system absolute paths. For local images, the linked file must exist in the vault. On phones, the Overview **list tree** has separate touch targets: tap the chevron to collapse/expand, or the folder name to navigate into it.
 
 All examples above use only the plugin's current renderer syntax; no external Make.md dependency is required.
 
 
-## 15. Longform bookshelf (bookshelf / writer-bookshelf)
+## 14. Longform bookshelf (bookshelf / writer-bookshelf)
 
 The bookshelf reads existing Longform indices and local covers, without creating a second library database. A compact **Books** widget is also available on the homepage.
 
@@ -555,41 +540,15 @@ layout: compact
 
 Set `sort` to `title`, `recent`, `chapters`, `progress`, or `series`. Set `layout` to `normal` or `compact`.
 
-## 16. Gallery documents and text editing
-
-In addition to image/video/audio/pdf, the Gallery accepts **type: document**. Document tiles include TXT, Markdown, JSON, CSV, XML, RTF, DOCX, EPUB and similar formats. Audio has playback controls; PDFs and binary documents are delegated to native viewers. The new text editor edits supported text/code extensions up to 512 KiB, with explicit Save; it is **not** a DOCX editor.
-
-~~~~markdown
-~~~media-gallery
-folder: Books/Resources
-type: document
-layout: grid
-subfolders: true
-~~~
-~~~~
-
-## 17. Fictional audio: always-visible written transcription
+## 15. Fictional audio: always-visible written transcription
 
 With [audio:0:15:Written text] or [áudio:0:15:Texto escrito], the supplied text appears immediately and safely below the simulated waveform. There is no transcript toggle. It is not real audio transcription or playback. Older chat, writer-chat, --- and --- label --- syntax remains supported.
 
 
-## 18. Version 10.1 additions and compatibility
+## 16. Version 10.1 additions and compatibility
 
 The `bookshelf` and `writer-bookshelf` blocks show the same library. Filter by shelf, reading status, or favorites and adjust those fields on the book card. For Longform projects, progress follows the share of completed chapters. For single-note books, progress follows scrolling or uses the note's `readingProgress` property.
 
-**Media Gallery:** keep \`media-gallery\` (or legacy \`writer-media-gallery\`), optionally set \`pageSize: 24\` and \`limit: 200\`; the UI paginates rather than showing every item. Use **Select multiple → Copy links** for Obsidian wikilinks. Text file excerpts are read locally, while PDFs use Obsidian's native handler.
-
-~~~~markdown
-~~~media-gallery
-folder: Books/Research
-type: all
-layout: grid
-sort: mtime-desc
-limit: 200
-pageSize: 24
-subfolders: true
-~~~
-~~~~
 
 **Flow graph:** retain \`flow\` / \`writer-flow\` and add \`layout: graph\`. A note can declare a dependency using a line such as \`[[Draft/Chapter 2]] | after:[[Draft/Chapter 1]]\`. Basic renders the dependency as depth and lets you change it from the card. It does not execute a graph pipeline.
 
@@ -647,7 +606,7 @@ The story continues.
 **Not a code-fence renderer:** importing/exporting ICS, filtering Markdown tables, validating YAML, editing batch properties, changing DoubleShift shortcuts, managing Space history, and saving dashboard presets are commands or settings, not Markdown fences.
 
 
-## 19. Chat and text alignment (10.2)
+## 17. Chat and text alignment (10.2)
 
 ~~~~markdown
 ~~~chat
@@ -693,7 +652,7 @@ Centered **bold** paragraph {c}
 
 
 
-## 10.7 — Databases and columns
+## 9.7 — Databases and columns
 
 Additional examples. Fields refer to Markdown note YAML properties; rollups follow `[[Note]]` links stored in `related`.
 

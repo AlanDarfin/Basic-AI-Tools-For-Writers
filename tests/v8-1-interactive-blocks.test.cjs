@@ -2,7 +2,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const read=path=>fs.readFileSync(path,'utf8');
 const editable=read('src/blocks/block-edit.js'),blocks=read('src/blocks/format-blocks.js');
-const posts=read('src/blocks/social-post.js'),media=read('src/blocks/media-gallery.js');
+const posts=read('src/blocks/social-post.js');
 const vmHelpers=vm.runInNewContext(editable+'\n'+blocks+'\n({writerV8FenceReplace,writerV8TabLayout,writerV8ReplaceTab,writerV8SplitTabs,writerV8ReadCard,writerV8ReplaceCardBody})',
  {writerUi:(pt,en)=>en});
 const {writerV8FenceReplace,writerV8TabLayout,writerV8ReplaceTab,writerV8SplitTabs,writerV8ReadCard,writerV8ReplaceCardBody}=vmHelpers;
@@ -117,59 +117,11 @@ test('both column formats render nested code and retain all content at the colum
   assert.deepEqual(rendered,[code,'    indented block','three',tail+'\n'+separator+'\nfive']);
  }
 });
-test('media scan stays in the vault, filters types and imposes limits',()=>{
- class TFile{constructor(path,extension){this.path=path;this.basename=path.split('/').pop();this.name=this.basename;this.extension=extension;this.stat={mtime:2,size:10};}}
- class TFolder{constructor(path,children=[]){this.path=path;this.name=path.split('/').pop();this.children=children;}}
- const d=new TFolder('Photos',[new TFile('Photos/a.png','png'),new TFile('Photos/m.mp4','mp4'),new TFile('Photos/n.pdf','pdf')]);
- const g=vm.runInNewContext(media.split('function writerV8MediaOpen(')[0]+'\n({writerV8MediaConfig,writerV8MediaFiles,writerV8MediaKind})',{TFile,TFolder});
- const cfg=g.writerV8MediaConfig('type: all\nlayout: ratio\nlimit: 3\nsubfolders: false');
- assert.equal(cfg.layout,'ratio');
- assert.equal(g.writerV8MediaFiles(null,d,cfg).length,3);
- assert.equal(g.writerV8MediaFiles(null,d,{...cfg,type:'image'}).length,1);
- assert.equal(g.writerV8MediaKind(d.children[2]),'pdf');
- assert.equal(g.writerV8MediaConfig('limit: 999').limit,500);
- const recent=new TFile('Photos/Trips/New.png','png');recent.stat.mtime=500;
- d.children.push(new TFolder('Photos/Trips',[recent]));
- assert.equal(g.writerV8MediaFiles(null,d,{...cfg,subfolders:true,sort:'mtime-desc',limit:1})[0].file,recent);
- assert.equal(g.writerV8MediaFiles(null,d,{...cfg,sort:'mtime-desc',limit:1})[0].file,d.children[0]);
- assert.equal(g.writerV8MediaConfig('pagesize: 12.8').pageSize,12);
- assert.match(media,/loading:'lazy'/);
- assert.match(media,/type: all/);
-});
-test('media lightbox skips documents and PDFs and pauses playback when navigating',()=>{
- class Element{
-  constructor(tag,props){this.tag=tag;this.props=props;this.children=[];this.events={};}
-  empty(){this.children=[];}
-  createEl(tag,props){const child=new Element(tag,props);this.children.push(child);return child;}
-  createDiv(props){return this.createEl('div',props);}
-  querySelector(){return this.children.find(child=>['video','audio'].includes(child.tag));}
-  querySelectorAll(){return this.children.flatMap(child=>[...(['video','audio'].includes(child.tag)?[child]:[]),...child.querySelectorAll()]);}
-  addEventListener(event,handler){this.events[event]=handler;}
-  pause(){this.paused=true;}
- }
- let dialog;
- class Modal{constructor(){this.contentEl=new Element('root');dialog=this;}open(){this.onOpen();}}
- const {writerV8MediaOpen}=vm.runInNewContext(media+'\n({writerV8MediaOpen})',{Modal,writerUi:(_pt,en)=>en});
- const entries=['image','document','pdf','video','audio'].map(kind=>({kind,file:{path:kind,basename:kind}}));
- const plugin={app:{vault:{getResourcePath:file=>file.path}}};
- writerV8MediaOpen(plugin,entries,0);
- const current=()=>dialog.contentEl.children[0];
- const next=()=>current().children[0].children[2];
- assert.equal(current().children[1].tag,'img');
- next().events.click();
- const video=current().children[1];
- assert.equal(video.tag,'video');
- next().events.click();
- assert.equal(video.paused,true);
- const audio=current().children[1];
- assert.equal(audio.tag,'audio');assert.equal(next().disabled,true);
- dialog.onClose();assert.equal(audio.paused,true);
-});
 test('read-only formatting modules do not add CodeMirror extensions',()=>{
- for(const input of [editable,posts,media])assert.doesNotMatch(input,/registerEditorExtension\(/);
+ for(const input of [editable,posts])assert.doesNotMatch(input,/registerEditorExtension\(/);
  const css=read('src/styles/blocks/v8-interactive-media.css');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const id of ['src/v8/block-edit.js','src/v8/social-post.js','src/v8/media-gallery.js'])assert.ok(sourceIds.includes(id),id);
+ for(const id of ['src/v8/block-edit.js','src/v8/social-post.js'])assert.ok(sourceIds.includes(id),id);
  assert.match(css,/writer-v8-tabs-side/);
  assert.match(css,/writer-v8-avatar-right/);
  assert.match(css,/\.writer-v8-tabs-right\{grid-template-columns:minmax\(0,1fr\) minmax\(90px,31%\)/);
@@ -178,6 +130,6 @@ test('read-only formatting modules do not add CodeMirror extensions',()=>{
  assert.doesNotMatch(css,/!important|(?:^|[;{])\s*columns\s*:/m);
  for(const filename of ['README.md','docs/README.pt-BR.md']){
   const docs=read(filename);
-  for(const name of ['writer-tabs','writer-avatar','writer-wiki','writer-post','writer-media-gallery'])assert.ok(docs.includes(name),filename+': '+name);
+  for(const name of ['writer-tabs','writer-avatar','writer-wiki','writer-post'])assert.ok(docs.includes(name),filename+': '+name);
  }
 });

@@ -49,7 +49,7 @@ For day-to-day changes, open **General → Features**. Turning a feature off hid
 
 Open **Settings → Basic**. Choose a category and a section, or use the search field to find a specific option before opening its page. Search accepts current names, previous names and both supported languages. Use **All sections** to open the category directory; use the arrow keys, Enter and Escape to navigate search results.
 
-Useful starting queries include *cursor position*, *quote*, *PNG*, *numbering*, *encryption*, *calendar feed* and *model*. Select a result to open the relevant section and find its control. Favorite the sections you return to most; up to 12 sections can be saved.
+Useful starting queries include *cursor position*, *quote*, *PNG*, *numbering*, *encryption*, *snapshots* and *model*. Select a result to open the relevant section and find its control. Favorite the sections you return to most; up to 12 sections can be saved.
 
 | You want to… | Open this category and section |
 | --- | --- |

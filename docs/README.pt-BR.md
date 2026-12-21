@@ -66,7 +66,7 @@ As categorias acompanham o trabalho que você está realizando:
 | **Aparência e painéis** | Página inicial, explorador, propriedades, imagens, mídia e widgets. |
 | **Escrita e edição** | Atalhos do editor, digitação, sugestões, posição do cursor, modelos e ações rápidas. |
 | **Markdown e formatação** | Barra, formatação de texto, listas, numeração, símbolos, sumários e padronização. |
-| **Organização e foco** | Espaços de trabalho, calendário, tarefas, bancos, temporizador, música e notas protegidas. |
+| **Organização e foco** | Espaços de trabalho, tarefas, bancos, temporizador, música e notas protegidas. |
 | **Livros e projetos** | Escrita de livros, biblioteca, navegação de capítulos, tarefas e construção do universo. |
 | **Revisão e versões** | Gramática, revisão com IA, comparações seletivas, reescrita e histórico. |
 | **Leitura e estudo** | Citações, tempo de leitura, voz, acessibilidade e revisão espaçada. |
@@ -116,7 +116,7 @@ No widget **Favoritos da web** da homepage, busque por nome, URL ou grupo, ou es
 
 ## Remarque uma tarefa
 
-Abra **Tarefas: abrir painel** e use o ícone de calendário ao lado da tarefa. Escolha uma data ou use **Hoje**, **Amanhã**, **Em 7 dias** ou **Sem prazo** e salve. O painel atualiza os filtros e muda apenas o marcador de prazo na nota Markdown original.
+Abra **Tarefas: abrir painel** e use o ícone de data ao lado da tarefa. Escolha uma data ou use **Hoje**, **Amanhã**, **Em 7 dias** ou **Sem prazo** e salve. O painel atualiza os filtros e muda apenas o marcador de prazo na nota Markdown original.
 
 O painel reconhece tarefas com marcadores (`- [ ]`, `* [ ]`, `+ [ ]`) e numeradas com ponto ou parêntese (`1. [ ]` ou `1) [ ]`). Marcar uma tarefa ou editar seu prazo preserva a numeração, o recuo e o conteúdo da nota.
 
@@ -126,23 +126,7 @@ As ferramentas próprias do Basic funcionam sem esses plugins. O painel de taref
 
 Quando outro plugin está instalado e ativo, o Basic oferece o suporte abaixo. Esse suporte não instala o plugin, não copia suas configurações para o Basic nem substitui seu motor.
 
-| Plugin | Suporte oferecido pelo Basic |
-| --- | --- |
-| **Ultimate Toolkit** | Organização dos controles flutuantes no mobile, prioridade de ícones do explorador e provedor de voz opcional, escolhido explicitamente, com o player do Toolkit. A voz online exige permissão separada. |
-| **Snailkit** | Organização da barra lateral móvel, popups e controles de tarefas; aba de escrita do Basic pela API pública de tarefas; prévias e ações nativas quando disponíveis. As tarefas do Basic também funcionam sozinhas. |
-| **LanguageTool** | Uso do editor correto, algumas preferências nativas, ações das sugestões e ajuste dos avisos em telas estreitas. O corretor integrado do Basic continua independente. |
-| **dropit** | Comandos nativos explícitos de receber/enviar e processamento no computador. Pareamento e regras continuam no dropit. |
-| **Syncthing Integration** | Janelas nativas de conflitos, diferenças e configuração. Esse plugin não é um motor de sincronização. |
-| **Syncthing Manager** | Painel nativo, estado já disponível e ações explícitas de varredura/diagnóstico. Configuração do servidor e agendas permanecem no plugin. |
-| **Obsidian Git** | Painéis nativos de controle de versão/histórico e comandos verificados conforme o backend ativo. No celular, depende do backend do próprio Git estar inicializado. |
-| **FIT** | Comandos explícitos de sincronização/estado quando a versão instalada os oferece. Sem painel inventado nem sincronização automática. |
-| **Surfing** | No computador, a página inicial pode montar o cabeçalho e a busca nativos do Surfing. Os outros caminhos usam o visualizador nativo ou um navegador externo; no celular, os links abrem no navegador do sistema. |
-| **Companion** | Comandos opcionais e desligados por padrão para a conclusão por IA: ativar, sugerir, aceitar e carregar preset. O Basic nunca lê chaves, presets ou estado do plugin; a conclusão nativa permanece independente. |
-
-Não há uma página dedicada de **Integrações** nas configurações. A configuração completa de cada plugin continua nele. No Basic, o provedor de voz fica em **Leitura em voz alta**, a prioridade de ícones em **Explorador de arquivos** e a organização dos controles em **Arquivos e ferramentas**. IDs de comandos e preferências salvas são preservados. Comandos antigos de painéis continuam disponíveis para instalações existentes.
-
-Consulte o [guia de suporte aos plugins](guides/companion-compatibility.pt-BR.md) para comportamento, uso de dados e limites de plataforma. Quando não há espaço seguro, controles secundários ficam temporariamente ocultos e retornam ao fechar a obstrução; isso não altera notas nem configurações dos plugins externos.
-
+O Basic não inclui um gerenciador genérico de plugins de terceiros. A conexão dedicada do LanguageTool para revisão e os caminhos de pesquisa web permanecem como recursos separados; cada serviço externo mantém suas próprias credenciais e configurações.
 
 ### Visual Kit integrado (desktop)
 
@@ -178,7 +162,7 @@ O Basic oferece suporte ao Obsidian no computador e no Android. Perfis de teclad
 
 - [Instalação e primeiros passos](GETTING_STARTED.pt-BR.md)
 - [Guia de recursos, configurações e suporte](SUITES_AND_INTEGRATIONS.pt-BR.md)
-- [Exemplos de blocos Markdown](BLOCKS.pt-BR.md): abas, fichas de universo, chat fictício, mídias, colunas, cronologias e navegação de capítulos. Os aliases existentes `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat`, `writer-media-gallery` e `writer-folder-overview` continuam aceitos.
+- [Exemplos de blocos Markdown](BLOCKS.pt-BR.md): abas, fichas de universo, chat fictício, colunas, cronologias e navegação de capítulos. Os aliases existentes `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-post`, `writer-chat` e `writer-folder-overview` continuam aceitos.
 - [Histórico de versões](../CHANGELOG.md) e [documentação antiga](README_HISTORY.md). Os guias antigos podem usar nomes anteriores; use o guia atual para localizar configurações.
 - [Relatar problema](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/issues): informe versões do Basic/Obsidian, plataforma e passos para reproduzir. Preserve suas chaves de API e manuscritos privados.
 - [Contribuição](../CONTRIBUTING.md) · [Créditos de terceiros](../THIRD_PARTY_NOTICES.md) · [Licença MIT](../LICENSE.md)

@@ -4,12 +4,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('src/integrations/integrations-107.js','utf8');
-const names=['databases','zotero','study','calendar','story-graph','editor','speech','media'];
+const names=['databases','zotero','study','story-graph','editor','speech','media'];
 function harness({idle=true,throwAt=null}={}){
  const ready=[],idleTasks=new Map(),timers=new Map(),cleanups=[],registered=[];
  let seq=0;
  const callbacks=Object.fromEntries(names.map(name=>['writerV107'+({
-  databases:'Db',zotero:'Zotero',study:'Study',calendar:'Calendar','story-graph':'Graph',editor:'Editor',speech:'Speech',media:'Media'
+  databases:'Db',zotero:'Zotero',study:'Study','story-graph':'Graph',editor:'Editor',speech:'Speech',media:'Media'
  }[name])+'Register',plugin=>{
   registered.push(name);
   if(name===throwAt)throw Error('isolated '+name);

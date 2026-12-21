@@ -10,7 +10,7 @@ const read=()=>new Map();
 function externalMethods(){
  const from=main.indexOf('  externalLanguageTool(){'),end=main.indexOf('  async checkGrammar(text,options={})',from);
  assert.ok(from>0&&end>from);
- return vm.runInNewContext(fs.readFileSync('src/integrations/grammar-companion.js','utf8')+
+ return vm.runInNewContext(fs.readFileSync('src/integrations/language-tool.js','utf8')+
   '\nnew (class {'+main.slice(from,end)+'})()',{
    writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
    writerUi:pt=>pt,Notice:class{},msg:pt=>pt
@@ -153,10 +153,9 @@ test('external checker missing is handled without posting any native request',as
  assert.match(main,/this\.plugin\.settings\.reviewEngine==='external'/);
 });
 
-test('external wrapper honors current module, provider, integration and reviewer mode before checking',async()=>{
+test('external wrapper honors current Review module, engine and reviewer mode before checking',async()=>{
  for(const change of [plugin=>{plugin.settings.visibleModules.review=false;},
-  plugin=>{plugin.settings.reviewEngine='basic';},plugin=>{plugin.settings.v12Toolkit={integrations:false};},
-  plugin=>{plugin.settings.companionCompatibility={enabledById:{languagetool:false}};},
+  plugin=>{plugin.settings.reviewEngine='basic';},
   (_plugin,view)=>{view.reviewMode.value='style';},(_plugin,view)=>{view.activeTab='dictionary';}]){
   const methods=externalMethods();let requests=0,nativeCalls=0;
   const plugin={reviewWithExternalLanguageTool:methods.reviewWithExternalLanguageTool,

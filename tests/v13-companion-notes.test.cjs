@@ -46,7 +46,7 @@ test('catalog uses audited native command namespaces, exposes both languages and
  const snail=catalog.find(item=>item.id==='snailkit'),drop=catalog.find(item=>item.id==='dropit');
  assert.ok(snail.settingsSections.some(item=>item.id==='note-rail'));
  assert.deepEqual(plain(drop.viewTypes),[]);
- assert.deepEqual(plain(drop.actions.map(item=>item.command)),['dropit:sync','dropit:send-note','dropit:send-selection','dropit:process-note','dropit:rerun-last']);
+ assert.deepEqual(plain(drop.actions.map(item=>item.command)),['dropit:send-note','dropit:send-selection','dropit:process-note','dropit:rerun-last']);
  assert.equal(drop.actions.find(item=>item.id==='send-selection').requiresSelection,true);
  assert.ok(drop.actions.filter(item=>item.effect==='process').every(item=>item.desktopOnly===true));
 });

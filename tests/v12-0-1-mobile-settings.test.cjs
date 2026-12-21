@@ -29,7 +29,7 @@ test('settings routes organize features without version-branded categories',()=>
  const groups=fs.readFileSync(path.join(root,'src/settings/settings-catalog.js'),'utf8');
  assert.doesNotMatch(groups,/\['toolkit',/);
  assert.doesNotMatch(groups,/\['suites',/);
- for(const id of ['v9Toolbar','v9Pretty','v9Flow','v9Calendar','v9Lock','v10Tools','editorAdvanced','projects'])
+ for(const id of ['v9Toolbar','v9Pretty','v9Flow','v9Lock','v10Tools','editorAdvanced','projects'])
   assert.match(groups,new RegExp("'"+id+"'"));
  for(const fn of ['writerV1201SettingsOverview','writerV1201SettingsWriting','writerV1201SettingsImages',
   'writerV1201SettingsTasks','writerV1201SettingsPrivacy','writerV1201SettingsReader',

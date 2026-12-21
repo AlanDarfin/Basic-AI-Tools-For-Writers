@@ -4,7 +4,7 @@ body.is-mobile{--basic-panel-input-target:44px;}
  body{--basic-panel-input-target:44px;}
 }
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
- .writer-v83-calendar,.writer-v83-study,.writer-v9-space-sidebar,.writer-v912-sidebar,
+ .writer-v83-study,.writer-v9-space-sidebar,.writer-v912-sidebar,
  .writer-v92-session,.writer-v931-pomodoro,.writer-v10-discovery-pane,.writer-v107-graph,
  .writer-v13-settings,.writer-v95-timeline,.writer-v11-studio-modal,.writer-v102-spaces-manager,
  .writer-v10-bookshelf,.writer-v134-recovery,.writer-v135-compile,.writer-companion-center,
@@ -15,7 +15,7 @@ body.is-mobile{--basic-panel-input-target:44px;}
  --basic-panel-control-size:var(--basic-panel-input-target,32px);
 }
 
-.workspace-leaf-content .view-content:is(.writer-v8-home,.writer-v83-calendar,.writer-v83-study,
+.workspace-leaf-content .view-content:is(.writer-v8-home,.writer-v83-study,
  .writer-v9-space-sidebar,.writer-v912-sidebar,.writer-v92-session,.writer-v931-pomodoro,
  .writer-v10-discovery-pane,.writer-v107-graph,.vk-html-note),
 body .writer-companion-center{
@@ -27,7 +27,7 @@ body .view-content> :is(.writer-project-root.writer-project-root,.writer-tools-v
  padding:var(--basic-panel-inset) var(--basic-panel-inset) calc(2 * var(--basic-panel-inset));
 }
 /* The desktop status bar overlays the bottom of the workspace. */
-body:not(.is-mobile) .workspace-leaf-content .view-content:is(.writer-v92-session,.writer-v8-home,.writer-v83-calendar,.writer-v83-study,.writer-project-root){
+body:not(.is-mobile) .workspace-leaf-content .view-content:is(.writer-v92-session,.writer-v8-home,.writer-v83-study,.writer-project-root){
  padding-block-end:max(var(--safe-area-inset-bottom,0px),calc(var(--basic-panel-inset) + max(48px,var(--status-bar-height,0px))));
 }
 body .view-content>.dictionary-view-content.writer-tool-root{
@@ -123,21 +123,13 @@ body.is-mobile .writer-v8-home .writer-v8-home-quick-actions>.writer-v8-home-act
  min-height:var(--basic-panel-control-size);
 }
 
-.writer-v83-calendar.writer-v9-calendar,
-.writer-v9-calendar :is(.writer-v9-calendar-header,.writer-v9-calendar-layout,.writer-v9-calendar-side),
 .writer-v9-space-sidebar,
 .writer-v92-session,
 body.is-mobile :is(.writer-v931-pomodoro,.writer-companion-center),
 :is(.writer-v931-pomodoro,.writer-companion-center){
  gap:var(--basic-panel-section-gap);
 }
-.writer-v9-calendar .writer-v9-calendar-header{
- padding-block:0 var(--basic-panel-control-gap);
-}
-.writer-v9-calendar .writer-v9-calendar-side{
- padding:var(--basic-panel-inset);
-}
-:is(.writer-v83-cal-toolbar,.writer-v83-study-head,.writer-v912-sidebar-heading,
+:is(.writer-v83-study-head,.writer-v912-sidebar-heading,
  .writer-v912-sidebar-tabs,.writer-v912-sidebar-card){
  margin-block-end:var(--basic-panel-section-gap);
 }
@@ -172,8 +164,6 @@ body.is-mobile :is(.writer-v931-pomodoro,.writer-companion-center),
  padding-block:2px 4px;
 }
 .writer-v9-space-sidebar :is(.writer-v9-space-side-nav button,.writer-v9-spaces-search,.writer-v9-space-side-item),
-.writer-v9-calendar .writer-v9-calendar-actions :is(button,select),
-.writer-v83-cal-toolbar :is(button,select),
 .writer-v83-study :is(.writer-v83-study-head>button,.writer-v83-study-decks>select,.writer-v83-study-choices>button),
 .writer-v912-sidebar .writer-v912-sidebar-tabs>button,
 .writer-v92-session .writer-v92-session-actions>button,

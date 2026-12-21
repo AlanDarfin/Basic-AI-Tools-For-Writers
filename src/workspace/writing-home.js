@@ -242,6 +242,12 @@ class WriterV8HomeView extends ItemView{
  }
  widgetPreferences(){
   const global=this.plugin.settings.v8Finish;
+  // Drop retired widget IDs from persisted preferences before they can re-enter
+  // the global or per-Space dashboard order.
+  if(!Array.isArray(global.homeOrder))global.homeOrder=[...WRITER_V8_HOME_SECTIONS];
+  else global.homeOrder=[...new Set(global.homeOrder.filter(key=>WRITER_V8_HOME_SECTIONS.includes(key)))];
+  if(!Array.isArray(global.homeHidden))global.homeHidden=[];
+  else global.homeHidden=[...new Set(global.homeHidden.filter(key=>WRITER_V8_HOME_SECTIONS.includes(key)))];
   const space=typeof writerV9215ActiveSpace==='function'?writerV9215ActiveSpace(this.plugin):null;
   if(!space?.homeWidgetsEnabled)return global;
   if(!space.homeOrder?.length)space.homeOrder=[...global.homeOrder];

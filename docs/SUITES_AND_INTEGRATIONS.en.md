@@ -220,9 +220,9 @@ Existing aliases such as `writer-tabs`, `writer-avatar`, `writer-wiki`, `writer-
 
 Fictional chat accepts `[Left=Maria, right=João]`, participant shorthand such as `[Maria=blue]`, and tab headings such as `=== Maria`. Simulated audio and author-written transcripts are story elements, not real recordings or transcription services. See the block guide before adding advanced syntax.
 
-## Connected community plugins
+## External grammar checking
 
-Plugin support has no separate settings page. Configure speech in **Read aloud**, icon priority in **File explorer**, and mobile floating controls in **Files & tools**. Native mentions and AI writing actions are in **Advanced editing**. See the [plugin support guide](guides/companion-compatibility.md) for supported external plugins. Their credentials, transport and schedules remain in the original plugins. The old **Connected plugins** sidebar has been removed. Visual Kit is built into Basic on desktop under **Images & annotations**.
+Basic can control the separately installed LanguageTool plugin from the Review pane. LanguageTool retains its own account, server, dictionary and automatic-checking preferences. The built-in Basic grammar client remains independent.
 
 ## Connections and data use
 

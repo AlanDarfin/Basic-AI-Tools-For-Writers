@@ -212,13 +212,11 @@ body .writer-v8-home .writer-v925-grid>[data-section]{
  background:var(--basic-ui-surface,var(--background-secondary));
  transition:border-color .16s ease,box-shadow .16s ease;
 }
-.writer-v8-home .writer-v903-widget:focus-within,
-.writer-v8-home .writer-v903-calendar-widget:focus-within{
+.writer-v8-home .writer-v903-widget:focus-within{
  border-color:var(--basic-ui-accent,var(--interactive-accent));
 }
 @media (hover:hover){
- .writer-v8-home .writer-v903-widget:hover,
- .writer-v8-home .writer-v903-calendar-widget:hover{
+ .writer-v8-home .writer-v903-widget:hover{
   border-color:color-mix(in srgb,var(--basic-ui-accent,var(--interactive-accent)) 35%,var(--basic-ui-border,var(--background-modifier-border)));
  }
 }

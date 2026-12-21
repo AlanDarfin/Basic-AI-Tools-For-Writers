@@ -139,24 +139,11 @@ This release adds newly authored Basic modules inspired by documented capabiliti
 
 These are **feature integrations, not full ports**. In particular, the upstream Notion Suite and Number Suite use Obsidian APIs from newer releases than Basic's compatibility baseline. See `docs/V10_11_SUITES_SCOPE.pt-BR.md` for the implemented scope and missing functions. The original projects remain maintained separately.
 
-## v12 toolkit and synchronization references (2026)
+## Native Visual Kit
 
-The v12 additions in `src/v12/unified-toolkit.js` independently implement the documented user interactions and provide a **runtime command bridge**. Each original project retains its copyright and license. The original plugins provide delegated capabilities. The Visual Kit source bundled with Basic is listed below.
+Basic retains a native visual-editing feature. Its bundled Visual Kit implementation and upstream MIT attribution remain documented with the vendored source in `vendor/visual-kit/`. Fabric.js, DOMPurify and CodeMirror license texts are included in the generated `main.js` banner.
 
-- Ultimate Toolkit / My Toolkit — Ahmed Moussa: https://github.com/ahmdmusa/obsidian-toolkit
-- **Visual Kit 0.9.1** — pedrof, MIT, upstream commit `ff4274caa4669aa0f95b05c4246bb5ce26abf9e3`: https://github.com/pedrohf-dev/visual-kit. Adapted source and original license are in `vendor/visual-kit/`. The built plugin bundles Fabric.js, DOMPurify and CodeMirror support; their license texts are included in the `main.js` banner at build time.
-- Snailkit — Arnaud Gastelblum: https://github.com/arnaudgastelblum/snailkit
-- dropit Obsidian — smart-kits: https://github.com/smart-kits/dropit-obsidian
-- Syncthing Integration — LBF38: https://github.com/LBF38/obsidian-syncthing-integration
-- Syncthing Manager — Gustavo Carreiro: https://github.com/gustjose/obsidian-syncthing-manager
-- Obsidian Git — Vinzent: https://github.com/Vinzent03/obsidian-git
-- FIT (File gIT) — joshuakto: https://github.com/joshuakto/fit
+## External LanguageTool integration
 
-Basic v12 does not include the external plugins' cryptographic, synchronization, pairing, or image-annotation engines. Do not confuse runtime command compatibility with complete feature parity.
+Basic includes an independently authored adapter for the separately installed [LanguageTool for Obsidian](https://github.com/wrenger/obsidian-languagetool), by Lars Wrenger and contributors, licensed under **AGPL-3.0**. Basic does not bundle LanguageTool source, dependencies or its compiled plugin. The original plugin owns its implementation, account, server, dictionary and automatic-checking preferences. The Basic adapter only delegates the explicitly requested review actions and supported preference controls.
 
-
-## Runtime companion adapters (13.8.0)
-
-Basic's independently authored adapters connect to the separately installed plugins listed above, plus [LanguageTool for Obsidian](https://github.com/wrenger/obsidian-languagetool), by Lars Wrenger, Clemens Ertle and contributors, licensed under **AGPL-3.0**. Basic does not bundle LanguageTool's source, dependencies or compiled plugin; the installed original owns its implementation and license. The other eight inspected companions are MIT-licensed. Source revisions, native APIs, persistence boundaries and platform limits are recorded in the [companion source audit](docs/maintenance/COMPANION_SOURCE_AUDIT.md).
-
-**Português:** os adaptadores são escritos pelo Basic e se conectam aos plugins instalados separadamente. O plugin LanguageTool original é AGPL-3.0; os outros oito fontes consultados são MIT. Nenhum código, dependência ou pacote compilado desses plugins foi incorporado. A auditoria registra as revisões consultadas e os limites de cada conexão.

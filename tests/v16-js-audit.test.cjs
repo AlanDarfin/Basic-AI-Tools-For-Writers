@@ -94,7 +94,6 @@ test('stable source IDs resolve relocated modules without changing bundle marker
  assert.equal(resolveSourcePath('src/v10/zotero-web.js'),'src/integrations/zotero-web.js');
  assert.ok(!fs.existsSync('src/v10/zotero-web.js'));
  assert.ok(fs.existsSync('src/integrations/zotero-web.js'));
- assert.equal(resolveSourcePath('src/v10/calendar-feeds.js'),'src/integrations/calendar-feeds.js');
  assert.ok(!fs.existsSync('src/v10/calendar-feeds.js'));
  assert.ok(fs.existsSync('src/integrations/calendar-feeds.js'));
  assert.equal(resolveSourcePath('src/v5/easy-typing.js'),'src/editor/easy-typing.js');

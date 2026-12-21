@@ -1,9 +1,9 @@
 name: Plugin checks
 on:
   push:
-    branches: [main]
+    branches: [main, 'maintenance/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'maintenance/**']
   workflow_dispatch:
 permissions:
   contents: read

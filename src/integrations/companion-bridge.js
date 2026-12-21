@@ -5,7 +5,6 @@ let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
 function writerCompanionCatalog(){
  const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
   typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
-  typeof WRITER_COMPANION_SYNC!=='undefined'?WRITER_COMPANION_SYNC:[],
   typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
  // The sync modal refreshes periodically; layout and service adapters are event-driven.
  // The audited catalog is static; rebuild only when a source array is replaced.

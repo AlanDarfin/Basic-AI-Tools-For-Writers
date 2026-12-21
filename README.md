@@ -51,7 +51,7 @@ For manual updates, replace all three release files together and reload Obsidian
 | **Write a book** | Chapters and subchapters, scene boards, continuous writing, project tasks, local draft recovery and complete Markdown manuscript compilation. |
 | **Plan a story** | Characters, places, compendium entries, relationships, timelines, series, goals and editorial notes. |
 | **Write and edit notes** | Word suggestions, editor shortcuts, quote pairing, en/em dashes (`--` → `–`, `---` → `—`), immediate or Space-triggered literal/regex replacements, Backspace restoration, snippets, cursor memory and Markdown formatting. |
-| **Organize a vault** | Workspaces, virtual collections, a configurable homepage, file previews, calendars, tasks, local database views and image annotation. |
+| **Organize a vault** | Workspaces, virtual collections, a configurable homepage, file previews, tasks, local database views and image annotation. |
 | **Study and read** | Flashcards, spaced repetition, study routines, reading estimates, imported citations and read-aloud controls. |
 | **Revise your text** | Local rhythm and repetition review, a personal spelling dictionary, optional LanguageTool checking, version comparisons and snapshots. |
 | **Use AI when useful** | Definitions, translation, conversation, rewriting and editorial feedback, with provider and model choices per function. |
@@ -68,7 +68,7 @@ Settings are grouped by the task you want to perform:
 | **Appearance & panes** | Homepage, file explorer, note properties, images, media and widgets. |
 | **Writing & editing** | Editor shortcuts, typing, word suggestions, cursor position, templates and quick actions. |
 | **Markdown & formatting** | Toolbar, text formatting, lists, numbering, symbols, tables of contents and cleanup. |
-| **Organization & focus** | Workspaces, calendar, tasks, databases, focus timer, music and protected notes. |
+| **Organization & focus** | Workspaces, tasks, databases, focus timer, music and protected notes. |
 | **Books & projects** | Book writing, library, chapter navigation, project tasks and worldbuilding. |
 | **Review & versions** | Grammar, AI review, selective comparisons, rewrites and version history. |
 | **Reading & study** | Citations, reading time, read aloud, accessibility and spaced repetition. |

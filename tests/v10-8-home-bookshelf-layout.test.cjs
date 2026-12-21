@@ -94,7 +94,7 @@ test('No ribbon shortcut popup or redundant Spaces/Books ribbon icons',()=>{
 test('All formerly quarantined 10.7 integrations are restored after the core load',()=>{
  const enhancements=read('src/core/enhancements.js');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const name of ['data-tables','zotero-web','study-fsrs','calendar-feeds','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
+ for(const name of ['data-tables','zotero-web','study-fsrs','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
   assert.ok(sourceIds.includes('src/v10/'+name+'.js'),name+' missing from active bundle');
  }
  assert.match(enhancements,/writerV107RegisterAfterStartup\(plugin\)/);

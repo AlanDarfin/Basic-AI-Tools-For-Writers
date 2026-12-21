@@ -12,7 +12,7 @@ function mock(initial){
  const store=new Map();
  const ctx={
   PROJECT_VIEW:'projects',VIEW:'dictionary',WRITER_TOOLS_VIEW:'tools',WRITER_V8_HOME_VIEW:'home',
-  WRITER_V83_CAL_VIEW:'calendar',WRITER_V83_STUDY_VIEW:'study',WRITER_V9_SPACE_VIEW:'spaces',
+  WRITER_V83_STUDY_VIEW:'study',WRITER_V9_SPACE_VIEW:'spaces',
   window:{sessionStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)||null,removeItem:k=>store.delete(k)}},
   Date,console,Set,Map,Number,String,Array,Math
  };

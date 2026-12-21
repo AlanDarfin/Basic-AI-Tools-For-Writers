@@ -98,7 +98,7 @@ test('external grammar polling skips state and leaf work while the engine is ina
   writerLanguageToolEnabled:()=>active,
   writerLanguageToolState:()=>{stateCalls++;return {installed:true,enabled:true,canCheck:true,canConfigure:false,version:'1',automatic:null,commands:{}};}
  });
- const source=read('src/integrations/grammar-companion.js');
+ const source=read('src/integrations/language-tool.js');
  vm.runInContext(source.slice(source.indexOf('function writerLanguageToolRegister'))+'\n({writerLanguageToolRegister})',context);
  const plugin={settings:{reviewEngine:'grammar'},app:{workspace:{getLeavesOfType:()=>{leafScans++;return [];}}},
   registerInterval:()=>{},register:fn=>{stop=fn;}};

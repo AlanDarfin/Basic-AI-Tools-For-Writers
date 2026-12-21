@@ -82,7 +82,8 @@ test('new code never adds global editor extensions or rebuilds open notes',()=>{
 test('documentation and bundles include all new homepage functions',()=>{
  const source=read('main.js'),styles=read('styles.css');
  for(const piece of ['writerV8HomeOpenURL','homeOnNewTab'])assert.ok(source.includes(piece),piece);
- assert.match(styles,/writer-v8-home-clock-digits/);
+ assert.match(styles,/writer-v8-home-heading/);
+ assert.match(styles,/writer-v8-home-quick-actions/);
  for(const [readme,path,music,emptyTab] of [
   ['README.md','docs/SUITES_AND_INTEGRATIONS.en.md','Music & ambience','empty new tab'],
   ['docs/README.pt-BR.md','docs/SUITES_AND_INTEGRATIONS.pt-BR.md','Música e ambiente','nova aba vazia']

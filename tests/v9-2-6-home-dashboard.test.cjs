@@ -31,7 +31,6 @@ test('widget size preferences migrate and discard malformed values',()=>{
  assert.equal(cfg.homeWidgetSizes.stats,'wide');
  assert.equal(cfg.homeWidgetSizes.recent,'compact');
  assert.equal(cfg.homeWidgetSizes.bad,undefined);
- assert.equal(cfg.homeWidgetSizes.recent,undefined);
  assert.ok(cfg.homeHidden.includes('stats'));
  assert.equal(JSON.stringify(merge(settings).homeWidgetSizes),JSON.stringify(cfg.homeWidgetSizes));
 });

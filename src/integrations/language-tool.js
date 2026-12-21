@@ -1,5 +1,5 @@
 'use strict';
-/* Independent bridge to the installed plugin. No LanguageTool source is bundled. */
+/* Dedicated adapter for the separately installed LanguageTool plugin. No upstream source is bundled. */
 const WRITER_LT_ACTIONS=[
  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'languagetool:check',requiresEditor:true,effect:'network',module:'review'},
  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'languagetool:clear',requiresEditor:true,effect:'inspect',module:'review'},
@@ -257,7 +257,7 @@ function writerLanguageToolRegister(plugin){
   const body=document.body;if(body){body.classList.toggle('writer-grammar-external-compat',enabled);bodies.add(body);}
   // Nothing can change in Basic's review pane unless the external engine is
   // actually selected. Skip the command fingerprint and leaf scan while idle,
-  // but still run once when the bridge is turned off to cancel a busy review.
+  // but still run once when the external engine is disabled to cancel a busy review.
   if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
   wasActive=enabled;
   const state=writerLanguageToolState(plugin);

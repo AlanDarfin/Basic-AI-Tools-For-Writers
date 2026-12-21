@@ -68,7 +68,6 @@ const WRITER_COMPANION_NOTES=[
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],
   actions:[
-   {id:'sync',pt:'Receber agora',en:'Receive now',command:'dropit:sync',effect:'network'},
    {id:'send-note',pt:'Enviar nota atual',en:'Send current note',command:'dropit:send-note',effect:'send',requiresEditor:true},
    {id:'send-selection',pt:'Enviar seleção',en:'Send selection',command:'dropit:send-selection',effect:'send',requiresEditor:true,requiresSelection:true},
    {id:'process-note',pt:'Processar nota com regra do dropit',en:'Process note with a dropit rule',command:'dropit:process-note',effect:'process',requiresEditor:true,desktopOnly:true},

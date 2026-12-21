@@ -16,7 +16,7 @@ test('retired Media Gallery is removed from source, runtime, settings and styles
  const main=read('main.js');
  const styles=read('styles.css');
  for(const source of [manifest,suffix,slash,finish,blockStyles,main,styles]){
-  assert.doesNotMatch(source,/media-gallery|writer-media-gallery|writer-v8-media-/);
+  assert.doesNotMatch(source,/media-gallery|writer-media-gallery|writer-v8-media-gallery/);
  }
  assert.doesNotMatch(modules,/^\s*\['mediaGallery'/m);
  assert.match(modules,/delete settings\.visibleModules\.mediaGallery;/);

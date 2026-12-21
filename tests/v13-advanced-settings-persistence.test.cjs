@@ -8,7 +8,6 @@ const {resolveSourcePath}=require('../scripts/js-manifest.js');
 const features=[
  {file:'data-tables',key:'v107Db',name:'Db',field:'maxFiles',label:'Maximum notes per database',value:750},
  {file:'editor-pro',key:'v107Editor',name:'Editor',field:'maxFiles',label:'Max files for batch replace',value:125},
- {file:'calendar-feeds',key:'v107Feeds',name:'Calendar',field:'intervalHours',label:'Refresh interval (hours)',value:12},
  {file:'media-drag-extension',key:'v107Media',name:'Media',field:'maxPage',label:'Maximum PDF preview page',value:42},
  {file:'story-graph',key:'v107Graph',name:'Graph',field:'maxNodes',label:'Maximum graph nodes',value:140},
  {file:'speech-accessibility',key:'v107Speech',name:'Speech',field:'enabled',label:'Enable local speech',value:false},

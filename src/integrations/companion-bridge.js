@@ -232,7 +232,6 @@ function writerCompanionSettings(plugin,panel){
   }
  }
  writerCompanionSpeechSettings(plugin,panel);
- new Setting(panel).setName(writerUi('Conflitos locais','Local conflicts')).addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect')).onClick(()=>writerV12ConflictViewer(plugin)));
 }
 function writerCompanionRegisterCopilotCommands(plugin){
  if(typeof plugin?.addCommand!=='function')return;

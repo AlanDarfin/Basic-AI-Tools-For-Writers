@@ -98,7 +98,7 @@ test('workspace registrations wait for layout readiness and are unload-safe', ()
   assert.match(onload, /workspace\.layoutReady===true\)registerWorkspaceFeatures\(\)/);
   assert.match(onload, /workspace\.onLayoutReady\(registerWorkspaceFeatures\)/);
   assert.match(onload, /else registerWorkspaceFeatures\(\)/);
-  const order = ['home','calendar','study','toolbar','explorer','spaces','space-dock','lock','soundscapes','click-clack','explorer-flex','virtual-content','explorer-v92','pretty-properties','flow','pomodoro','mobile-status','blocks','research','session-drafts','bookshelf','toolbox','space-history','enhancements','calendar-exchange','images','alignment'];
+  const order = ['home','study','toolbar','explorer','spaces','space-dock','lock','soundscapes','click-clack','explorer-flex','virtual-content','explorer-v92','pretty-properties','flow','pomodoro','mobile-status','blocks','research','session-drafts','bookshelf','toolbox','space-history','enhancements','images','alignment'];
   const positions = order.map(id => phase.indexOf("['" + id + "',"));
   assert.ok(positions.every(position => position >= 0));
   assert.deepEqual(positions, [...positions].sort((a,b) => a-b));

@@ -16,12 +16,12 @@ test('v1 Markdown dictionary headings and separators still parse after historica
 });
 test('all historical settings remain outside General in the v13 category hierarchy',()=>{
  const catalog=vm.runInNewContext(read('src/settings/settings-catalog.js')+'\nWRITER_SETTINGS_CATALOG',{});
- for(const id of ['homepage','v9Toolbar','v9Explorer','v9Spaces','v9Calendar'])assert.notEqual(catalog.find(item=>item.id===id)?.group,'general',id);
- for(const key of ['homepage','v9Toolbar','v9Explorer','v9Spaces','v9Calendar']){
+ for(const id of ['homepage','v9Toolbar','v9Explorer','v9Spaces'])assert.notEqual(catalog.find(item=>item.id===id)?.group,'general',id);
+ for(const key of ['homepage','v9Toolbar','v9Explorer','v9Spaces']){
   assert.match(main,new RegExp("id==='"+key+"'"),key);
  }
  const general=main.slice(main.indexOf("}else if(id==='general'){"),main.indexOf("}else if(id==='dictionary'){"));
- for(const key of ['writerV9ToolbarSettings','writerV9ExplorerSettings','writerV9SpacesSettings','writerV9CalendarSettings']){
+ for(const key of ['writerV9ToolbarSettings','writerV9ExplorerSettings','writerV9SpacesSettings']){
   assert.doesNotMatch(general,new RegExp(key));
  }
 });

@@ -26,9 +26,8 @@ test('widget size preferences migrate and discard malformed values',()=>{
  const merge=vm.runInNewContext(finish+'\nwriterV8FinishMerge',{
   writerV8HomeTitleClean:v=>String(v??''),writerV8HomeIconName:()=> 'book-open'
  });
- const settings={v8Finish:{homeOrder:['calendar','stats'],homeWidgetSizes:{calendar:'wide',stats:'compact',bad:'wide',recent:'broken'},homeHidden:['stats']}};
+ const settings={v8Finish:{homeOrder:['stats'],homeWidgetSizes:{stats:'compact',bad:'wide',recent:'broken'},homeHidden:['stats']}};
  const cfg=merge(settings);
- assert.equal(cfg.homeWidgetSizes.calendar,'wide');
  assert.equal(cfg.homeWidgetSizes.stats,'compact');
  assert.equal(cfg.homeWidgetSizes.bad,undefined);
  assert.equal(cfg.homeWidgetSizes.recent,undefined);
@@ -39,12 +38,12 @@ test('widget size preferences migrate and discard malformed values',()=>{
 test('reordering and sizing persist without changing hidden widgets',()=>{
  const View=vm.runInNewContext(home+'\nWriterV8HomeView',{ItemView:class{},writerUi:(pt,en)=>en});
  const view=Object.create(View.prototype);
- view.plugin={settings:{v8Finish:{homeOrder:['calendar','stats','quick','soundscape'],homeHidden:['quick'],homeWidgetSizes:{}}}};
+ view.plugin={settings:{v8Finish:{homeOrder:['stats','quick','soundscape'],homeHidden:['quick'],homeWidgetSizes:{}}}};
  let saves=0,renders=0;
  view.saveSoon=()=>saves++;
  view.render=()=>renders++;
- view.reorderWidget('soundscape','calendar',false);
- assert.deepEqual(Array.from(view.plugin.settings.v8Finish.homeOrder),['soundscape','calendar','stats','quick']);
+ view.reorderWidget('soundscape','stats',false);
+ assert.deepEqual(Array.from(view.plugin.settings.v8Finish.homeOrder),['soundscape','stats','quick']);
  view.setWidgetSize('stats','wide');
  view.setWidgetSize('stats','oversized');
  assert.equal(view.plugin.settings.v8Finish.homeWidgetSizes.stats,'wide');

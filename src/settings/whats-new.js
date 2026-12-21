@@ -9,8 +9,8 @@ function writerWhatsNewCards(){
    'Remover duplicatas, aparar espaços, dividir/juntar linhas e converter listas/tabelas como botões opcionais da barra de formatação.',
    'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.'],
   ['whatsNew','Integrações ao vivo','Live integrations',
-   'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
-   'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.'],
+   'Tradução, dicionário e síntese de voz aparecem como comandos opcionais, desligados por padrão, para uso sob demanda.',
+   'Translation, dictionary and speech tools appear as optional, off-by-default commands for on-demand use.'],
   ['review','Ponte com o LanguageTool','LanguageTool bridge',
    'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',
    'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.'],
@@ -43,8 +43,8 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
   'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.');
  card('whatsNew',
   'Integrações ao vivo','Live integrations',
-  'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
-  'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.');
+  'Tradução, dicionário e síntese de voz aparecem como comandos opcionais, desligados por padrão, para uso sob demanda.',
+  'Translation, dictionary and speech tools appear as optional, off-by-default commands for on-demand use.');
  card('review',
   'Ponte com o LanguageTool','LanguageTool bridge',
   'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',

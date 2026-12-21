@@ -78,17 +78,16 @@ test('new widget catalog is opt-in, preserves previous dashboard layout and quot
   assert.ok(!empty.v8Finish.homeHidden.includes('books'),'Books is visible after the 10.8 repair');
  assert.equal(empty.v8Finish.homeQuotes,'');
 });
-test('all seven presentation fences have short aliases and existing writer names still render',()=>{
- const f=read('src/blocks/folder-overview.js'),post=read('src/blocks/social-post.js'),media=read('src/blocks/media-gallery.js');
+test('all supported presentation fences have short aliases and existing writer names still render',()=>{
+ const f=read('src/blocks/folder-overview.js'),post=read('src/blocks/social-post.js');
  for(const item of ['tabs','avatar','wiki','writer-tabs','writer-avatar','writer-wiki'])
   assert.ok(blocks.includes("'"+item+"'"),item);
  for(const [source,short,legacy] of [
   [f,'folder-overview','writer-folder-overview'],[post,'post','writer-post'],
-  [media,'media-gallery','writer-media-gallery'],[finish,'chat','writer-chat']
+  [finish,'chat','writer-chat']
  ]){assert.ok(source.includes("'"+short+"'"),short);assert.ok(source.includes("'"+legacy+"'"),legacy);}
  assert.match(f,/editor\.replaceSelection\('/);
  assert.match(f,/folder-overview/);
- assert.match(media,/media-gallery\\ntype: all/);
 });
 test('inline editors preserve exactly the new or legacy fenced name when saving',()=>{
  const type=vm.runInNewContext(editable+'\nwriterV8FenceReplace',{

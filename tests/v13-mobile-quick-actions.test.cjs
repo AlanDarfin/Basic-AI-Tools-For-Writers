@@ -23,7 +23,7 @@ function harness(){
  const plugin={settings:{},app:{workspace,vault:{cachedRead:()=>{throw Error('Unexpected disk read');}}}};
  return {api,plugin,workspace,file,spoken,notices,menus};
 }
-function pendingSpeech(provider='basic'){
+function pendingSpeech(){
  const spoken=[],notices=[],requests=[],cleanups=[];
  class TFile{constructor(path){this.path=path;this.basename=path.replace(/\.md$/,'');this.extension='md';this.stat={mtime:1,size:20};}}
  const file=new TFile('Chapter.md'),files=new Map([[file.path,file]]);let active=file;
@@ -31,8 +31,8 @@ function pendingSpeech(provider='basic'){
  const Utterance=class{constructor(text){this.text=text;}};
  const workspace={getActiveFile:()=>active,getActiveViewOfType:()=>null,getLeavesOfType:()=>[],on:()=>({}),
   containerEl:{ownerDocument:{defaultView:{speechSynthesis:speech,SpeechSynthesisUtterance:Utterance}}}};
- const plugin={settings:{visibleModules:{tts:true},companionCompatibility:{ttsProvider:provider}},
-  app:{workspace,plugins:{plugins:{'ahmed-toolkit':{}}},vault:{on:()=>({}),getAbstractFileByPath:path=>files.get(path),cachedRead:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))}},
+ const plugin={settings:{visibleModules:{tts:true}},
+  app:{workspace,plugins:{plugins:{}},vault:{on:()=>({}),getAbstractFileByPath:path=>files.get(path),cachedRead:()=>new Promise((resolve,reject)=>requests.push({resolve,reject}))}},
   addCommand(){},registerEvent(){},registerDomEvent(){},register:fn=>cleanups.push(fn)};
  const source=['v3/core','v3/final-suite','v10/speech-accessibility','v12/mobile-ux-1201'].map(name=>fs.readFileSync(path.join(__dirname,'..',require('../scripts/js-manifest.js').resolveSourcePath('src/'+name+'.js')),'utf8')).join('\n');
  const api=vm.runInNewContext(source+'\n({WriterFinalFeatures,writerFinalMerge,writerV107SpeechConfig,writerV107SpeechStop,writerV107SpeechStart,writerV107SpeechRegister,writerV1201Read})',{
@@ -40,8 +40,6 @@ function pendingSpeech(provider='basic'){
   writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
   writerV12SelectedText:()=>'',speechSynthesis:speech,SpeechSynthesisUtterance:Utterance,
   navigator:{language:'en-US'},Notice:class{constructor(message){notices.push(message);}},
-  writerCompanionConfig:plugin=>plugin.settings.companionCompatibility,
-  writerCompanionSpeechControl:()=>false,writerCompanionSpeechStart:(_plugin,text)=>{spoken.push(text);return true;}
  });
  api.writerFinalMerge(plugin);api.writerV107SpeechConfig(plugin.settings);
  const reader=plugin.writerFinalFeatures=new api.WriterFinalFeatures(plugin);
@@ -98,20 +96,20 @@ test('reading view still reads the selected note and reports disk errors',async(
 test('mobile preview reads cannot start speech after Stop, disable, unload or changed choices',async()=>{
  const changes=[h=>h.stop(),h=>{h.plugin.settings.visibleModules.tts=false;},
   h=>{h.plugin.settings.finalSuite.tts.enabled=false;},h=>{h.plugin.settings.v107Speech.enabled=false;},
-  h=>h.unload(),h=>{h.plugin.settings.companionCompatibility.ttsProvider='other-provider';},
+  h=>h.unload(),
   h=>{h.plugin.settings.v107Speech.voice='Another voice';}];
- for(const provider of ['basic','ahmed-toolkit'])for(const change of changes){
-  const h=pendingSpeech(provider),reading=h.api.writerV1201Read(h.plugin);
+ for(const change of changes){
+  const h=pendingSpeech(),reading=h.api.writerV1201Read(h.plugin);
   assert.equal(h.requests.length,1);change(h);h.requests[0].resolve('Obsolete preview.');await reading;
-  assert.deepEqual(h.spoken,[],provider);assert.deepEqual(h.notices,[],provider);
+  assert.deepEqual(h.spoken,[]);assert.deepEqual(h.notices,[]);
  }
 });
-test('mobile preview reads reject changed files, new editor buffers and replaced Toolkit instances',async()=>{
+test('mobile preview reads reject changed files and new editor buffers',async()=>{
  for(const change of [h=>h.active(h.newFile('Other.md')),h=>{h.file.path='Renamed.md';},
   h=>{h.file.stat.mtime++;},h=>{h.files.set(h.file.path,h.newFile(h.file.path));},
   h=>{h.workspace.activeEditor={file:h.file,editor:{getValue:()=> 'New unsaved buffer'}};},
-  h=>{h.plugin.app.plugins.plugins['ahmed-toolkit']={};}]){
-  const h=pendingSpeech('ahmed-toolkit'),reading=h.api.writerV1201Read(h.plugin);
+ ]){
+  const h=pendingSpeech(),reading=h.api.writerV1201Read(h.plugin);
   change(h);h.requests[0].resolve('Old file content.');await reading;
   assert.deepEqual(h.spoken,[]);
  }

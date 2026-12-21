@@ -1,6 +1,6 @@
 'use strict';
-/* Homepage utilities: calendar, native Web Viewer and conservative empty-tab detection. */
-const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','calendar-days','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
+/* Homepage utilities: native Web Viewer and conservative empty-tab detection. */
+const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
 function writerV8HomeIconName(value){
  const name=String(value||'').trim();
  if(WRITER_V8_HOME_ICONS.includes(name))return name;
@@ -161,62 +161,6 @@ async function writerV8HomeOpenURL(plugin,input,current=()=>true){
  const scope=plugin.app.workspace.containerEl?.ownerDocument?.defaultView || (typeof window!=='undefined'?window:null);
  if(typeof scope?.open==='function'){scope.open(url,mobile?'_system':'_blank');return 'external';}
  throw Error(writerUi('Navegador externo indisponível.','External browser unavailable.'));
-}
-function writerV8HomeCalendarCells(year,month){
- if(!Number.isInteger(year)||!Number.isInteger(month)||month<0||month>11)return [];
- const first=new Date(year,month,1);
- const monday=(first.getDay()+6)%7;
- const count=new Date(year,month+1,0).getDate();
- return Array.from({length:Math.ceil((monday+count)/7)*7},(_,i)=>{
-  const day=i-monday+1;
-  return day>0&&day<=count?day:null;
- });
-}
-function writerV8HomeRenderCalendar(view,parent){
- const doc=parent.ownerDocument;
- const clock=parent.createDiv({cls:'writer-v8-home-clock',attr:{'aria-label':writerUi('Hora local','Local time')}});
- const digits=clock.createEl('strong',{cls:'writer-v8-home-clock-digits'});
- const date=clock.createSpan({cls:'writer-v8-home-clock-date'});
- const calendar=parent.createDiv({cls:'writer-v8-home-calendar'});
- const locale=writerUi('pt-BR','en-US');
- let now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay='';
- const bar=calendar.createDiv({cls:'writer-v8-home-calendar-bar'});
- const prev=bar.createEl('button',{text:'‹',attr:{type:'button','aria-label':writerUi('Mês anterior','Previous month')}});
- const monthTitle=bar.createEl('strong');
- const next=bar.createEl('button',{text:'›',attr:{type:'button','aria-label':writerUi('Próximo mês','Next month')}});
- const todayBtn=bar.createEl('button',{text:writerUi('Hoje','Today'),cls:'writer-v8-home-calendar-today',attr:{type:'button'}});
- const days=calendar.createDiv({cls:'writer-v8-home-calendar-days',attr:{role:'grid','aria-label':writerUi('Calendário mensal','Monthly calendar')}});
- const week=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale,{weekday:'short'}).format(new Date(2024,0,1+i)));
- const draw=()=>{
-  days.empty();
-  const heading=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(year,month,1));
-  monthTitle.setText(heading.charAt(0).toLocaleUpperCase(locale)+heading.slice(1));
-  for(const label of week)days.createSpan({cls:'writer-v8-home-calendar-weekday',text:label.slice(0,3)});
-  for(const day of writerV8HomeCalendarCells(year,month)){
-   const cell=days.createSpan({cls:'writer-v8-home-calendar-day'+(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear()?' is-today':'')});
-   if(day===null)cell.setAttribute('aria-hidden','true');
-   else{
-    const button=cell.createEl('button',{text:String(day),attr:{type:'button','aria-label':String(day)}});
-    button.addEventListener('click',()=>void view.plugin.writerCalendarOpen?.(writerV83DateOf(new Date(year,month,day))));
-    if(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear())cell.setAttribute('aria-current','date');
-   }
-  }
- };
- const refresh=()=>{
-  now=new Date();
-  digits.setText(new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(now));
-  const stamp=now.toDateString();
-  date.setText(new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'}).format(now));
-  if(stamp!==lastDay){lastDay=stamp;draw();}
- };
- const move=diff=>{
-  const target=new Date(year,month+diff,1);year=target.getFullYear();month=target.getMonth();draw();
- };
- prev.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
- todayBtn.addEventListener('click',()=>{now=new Date();year=now.getFullYear();month=now.getMonth();draw();});
- refresh();
- // The view calls this only while mounted; never redraws the entire homepage.
- view.writerV8ClockRefresh=refresh;
 }
 function writerV8HomeIsRootEmpty(leaf){
  if(!leaf||typeof leaf.getViewState!=='function')return false;

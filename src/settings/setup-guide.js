@@ -3,7 +3,7 @@
 const WRITER_QUICK_START_PRESETS={
  essentials:['dictionary','translation','chat','review','snapshots','templates','cursorMemory','easyTyping','smartTypography','writingHome'],
  books:['dictionary','translation','chat','review','projects','writingHome','writingWidgets','bookNavigation','virtualContent','comments','snapshots','templates','cursorMemory','easyTyping','smartTypography','complements'],
- study:['dictionary','translation','review','study','calendar','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
+ study:['dictionary','translation','review','study','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
 };
 function writerQuickStartChoices(settings,preset='custom'){
  const enabled=WRITER_QUICK_START_PRESETS[preset];

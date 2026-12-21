@@ -7,7 +7,7 @@ Em uma nota Markdown, execute **Escrita: catálogo de inserção rápida** ou di
 | Conversas e publicações fictícias | `chat` / `writer-chat`, `post` / `writer-post` |
 | Notas e criação de mundos | `tabs` / `writer-tabs`, `wiki` / `writer-wiki`, `avatar` / `writer-avatar` |
 | Escrita e revisão | `scene-card`, `character-voice`, `beat-sheet`, `editor-note` |
-| Arquivos e mídias | `folder-overview` / `writer-folder-overview`, `media-gallery` / `writer-media-gallery` |
+| Arquivos e pastas | `folder-overview` / `writer-folder-overview` |
 | Layout e navegação | `columns`, `writer-columns`, `insta-toc`, `longform-nav` |
 | Planejamento | `flow` / `writer-flow`, `timeline` / `writer-timeline`, `timeline-labeled`, `basic-timetable` |
 | Biblioteca e citações | `bookshelf` / `writer-bookshelf`, `bibliography` / `zotero` |
@@ -241,22 +241,7 @@ Novo parágrafo:
 
 Conversas longas abrem com os primeiros 50 itens. Clique em **Mostrar mais mensagens** para continuar a leitura. Cada bloco aceita até 32.000 caracteres.
 
-## 7. Galeria de mídias (`media-gallery`)
-
-Use `path` ou `folder` para indicar o diretório e `/` para a raiz do cofre. `type` aceita `all`, `image`, `video`, `audio`, `pdf` e `document`. Para `layout`, escolha `masonry`, `grid` ou `ratio`. Para `sort`, use `name-asc`, `name-desc`, `mtime-desc`, `mtime-asc`, `size-desc` ou `size-asc`. Ative `subfolders: true` para incluir pastas internas. `limit` restringe os resultados após a ordenação e os filtros (1–500), e `pageSize` define quantos aparecem por página (8–60).
-
-~~~~markdown
-~~~media-gallery
-path: Mídia
-type: all
-layout: masonry
-sort: mtime-desc
-subfolders: true
-limit: 90
-~~~
-~~~~
-
-## 8. Colunas Markdown (`columns`)
+## 7. Colunas Markdown (`columns`)
 
 Configure de 1 a 4 colunas com `columns:` na primeira linha. Separe os conteúdos com `--- end-column ---`, `--- column-end ---`, `--- column-break ---` ou `:::columnbreak`. Um separador dentro de um exemplo cercado de código permanece no Markdown da coluna.
 
@@ -277,7 +262,7 @@ columns: 3
 ~~~
 ~~~~
 
-## 9. Barra de progresso (`progressbar`)
+## 8. Barra de progresso (`progressbar`)
 
 **Progresso manual:** `kind: manual` recebe `min`, `max`, `value`, `name`. Para os botões +/−, defina `id` (identificador persistente) e `button: true`. O título pode usar `{min}`, `{max}`, `{value}`, `{percentage}`.
 
@@ -304,7 +289,7 @@ max: 2026-12-31
 ~~~
 ~~~~
 
-## 10. Widgets (`widgets`)
+## 9. Widgets (`widgets`)
 
 Um bloco renderiza **um** tipo entre `clock`, `quote`, `countdown`, `counter`.
 
@@ -351,7 +336,7 @@ text: Sessões concluídas
 ~~~
 ~~~~
 
-## 11. Campo YAML interativo (`meta-field`)
+## 10. Campo YAML interativo (`meta-field`)
 
 `property` indica uma propriedade do frontmatter; `type` pode ser `view` (somente leitura), `toggle`, `text`, `number` ou `select`; `label` é o nome exibido. `options` define escolhas separadas por `|` para `select`. Apenas a propriedade especificada da nota atual é alterada.
 
@@ -416,7 +401,7 @@ label: Avançar revisão
 ~~~
 ~~~~
 
-## 12. Sumário instantâneo (`insta-toc`)
+## 11. Sumário instantâneo (`insta-toc`)
 
 Gera um índice com os títulos Markdown da nota atual, incluindo títulos sublinhados com `===` ou `---`. `maxDepth` varia de 1 a 6. Use `numbered: true` para numerar a lista e `folded: true` para iniciar com as seções recolhidas. Cada link leva ao título certo na Visualização de leitura ou na Prévia ao vivo, mesmo quando o texto do título se repete.
 
@@ -428,7 +413,7 @@ folded: false
 ~~~
 ~~~~
 
-## 13. Navegação entre notas e capítulos (`longform-nav`)
+## 12. Navegação entre notas e capítulos (`longform-nav`)
 
 Com o bloco vazio, a navegação procura os capítulos anterior e próximo na ordem do projeto Longform atual. Para notas comuns fora de um projeto, use `mode: manual` e preencha `previous`/`next` com links válidos do cofre.
 
@@ -449,7 +434,7 @@ next: "[[Escrita/Capítulo 03]]"
 ~~~
 ~~~~
 
-## 14. Linha do tempo narrativa (`timeline` / `timeline-labeled`)
+## 13. Linha do tempo narrativa (`timeline` / `timeline-labeled`)
 
 O Basic aceita os dois formatos do Timeline original do George-debug. Preserva as classes entre colchetes (`line-2` a `line-5`, `body-2` a `body-4` e todas as 11 cores `active-color-*`). Datas podem ser textuais, inclusive eras fictícias.
 
@@ -548,12 +533,12 @@ Com `sort: source` ou `sort: dependencies`, o Basic agrupa ramificações sobrep
 
 ## Se um bloco não funcionar
 
-Verifique a grafia do nome entre as crases, o módulo habilitado e o modo de leitura do Obsidian. Em `folder-overview` e `media-gallery`, `folder`/`path` são caminhos **dentro do cofre**, e não caminhos absolutos do computador. Imagens locais precisam existir no cofre. No Android, o Overview em **lista** oferece dois alvos de toque: a seta expande/recolhe as subpastas e o nome abre a pasta.
+Verifique a grafia do nome entre as crases, o módulo habilitado e o modo de leitura do Obsidian. Em `folder-overview`, `folder`/`path` são caminhos **dentro do cofre**, e não caminhos absolutos do computador. Imagens locais precisam existir no cofre. No Android, o Overview em **lista** oferece dois alvos de toque: a seta expande/recolhe as subpastas e o nome abre a pasta.
 
 Todos os exemplos documentam funções existentes no Basic, sem exigir a instalação do Make.md.
 
 
-## 15. Biblioteca Longform (bookshelf / writer-bookshelf)
+## 14. Biblioteca Longform (bookshelf / writer-bookshelf)
 
 A biblioteca usa índices Longform existentes e capas locais, sem criar uma segunda base de livros. Também há um widget compacto **Meus livros** na homepage.
 
@@ -566,41 +551,15 @@ layout: compact
 
 Use `sort` para ordenar por `title`, `recent`, `chapters`, `progress` ou `series`. Use `layout` para escolher entre `normal` e `compact`.
 
-## 16. Gallery de documentos e editor de texto
-
-Além de imagem/vídeo/áudio/pdf, a galeria aceita **type: document**. Os cartões incluem TXT, Markdown, JSON, CSV, XML, RTF, DOCX, EPUB e similares. Áudio possui player; PDF e documentos binários abrem nos visualizadores nativos. O novo editor edita formatos de texto/código de até 512 KiB com botão Salvar; **não** é editor de DOCX.
-
-~~~~markdown
-~~~media-gallery
-folder: Livros/Referências
-type: document
-layout: grid
-subfolders: true
-~~~
-~~~~
-
-## 17. Áudio fictício: transcrição escrita sempre visível
+## 15. Áudio fictício: transcrição escrita sempre visível
 
 Com [áudio:0:15:Texto escrito] ou [audio:0:15:Written text], o conteúdo fornecido aparece imediatamente, como texto seguro, abaixo da onda simulada, sem botão para expandir. Não há transcrição nem reprodução real de áudio. Os formatos antigos chat, writer-chat, --- e --- texto --- permanecem válidos.
 
 
-## 18. Adições da versão 10.1 e compatibilidade
+## 16. Adições da versão 10.1 e compatibilidade
 
 Os blocos `bookshelf` e `writer-bookshelf` oferecem a mesma biblioteca. Filtre por estante, estado de leitura ou favoritos e ajuste esses dados pelo cartão. Nos projetos Longform, a porcentagem acompanha os capítulos concluídos. Em livros de uma única nota, ela acompanha a rolagem ou usa o valor da propriedade `readingProgress`.
 
-**Media Gallery:** mantenha \`media-gallery\` ou \`writer-media-gallery\`. Use \`pageSize: 24\` e \`limit: 200\` para navegar por páginas. A função **Selecionar vários → Copiar links** gera wikilinks do Obsidian. Excertos de documentos de texto são locais; PDFs abrem pelo Obsidian.
-
-~~~~markdown
-~~~media-gallery
-folder: Livros/Pesquisa
-type: all
-layout: grid
-sort: mtime-desc
-limit: 200
-pageSize: 24
-subfolders: true
-~~~
-~~~~
 
 **Flow em grafo:** use \`flow\` ou \`writer-flow\` com \`layout: graph\`. Uma nota pode apontar dependência pela linha \`[[Rascunho/Capítulo 2]] | after:[[Rascunho/Capítulo 1]]\`. O Basic organiza os cartões pela profundidade e permite editar a dependência. Não executa scripts ou workflows externos.
 
@@ -658,7 +617,7 @@ A história continua.
 **Não são blocos Markdown:** importar/exportar ICS, filtrar tabelas, validar YAML, editar propriedades em lote, configurar DoubleShift, gerenciar histórico de Spaces e salvar presets de widgets são comandos e configurações.
 
 
-## 19. Novas opções do chat e alinhamento (10.2)
+## 17. Novas opções do chat e alinhamento (10.2)
 
 ~~~~markdown
 ~~~chat
@@ -698,7 +657,7 @@ Um parágrafo mais longo que deve ser justificado {j}
 A toolbar e o comando **Justificar texto** também aplicam `{j}`, sem criar HTML. Os marcadores ficam ocultos no modo de leitura, e os formatos antigos `::c:` e `::c[...]` continuam compatíveis.
 
 
-## 10.7 — Bancos de notas e colunas
+## 9.7 — Bancos de notas e colunas
 
 Exemplos adicionais. Os campos são propriedades YAML das notas; rollups usam links `[[Nota]]` em `related`.
 

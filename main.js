@@ -4026,13 +4026,10 @@ class WriterFinalFeatures{
   const request=this.ttsRequestId;
   const cfg=this.cfg.tts;
   if(!writerModuleOn(this.plugin,'tts')||!cfg.enabled)return new Notice(writerUi('Ative a leitura de texto nas configurações.','Enable text-to-speech in settings.'));
-  const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(this.plugin).ttsProvider:'basic';
-  const selectedProvider=provider(),companion=this.plugin.app.plugins?.plugins?.['ahmed-toolkit'];
   const keys=['enabled','engine','allowOnline','readSelection','maxCharacters','chunkSize','language','edgeVoice','voice','rate','pitch','volume','pauseMusic','resumeMusic'];
   const values=keys.map(key=>cfg[key]);
   const current=()=>!this.ttsDisposed&&this.ttsRequestId===request&&writerModuleOn(this.plugin,'tts')&&
-   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index])&&provider()===selectedProvider&&
-   (selectedProvider!=='ahmed-toolkit'||this.plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index]);
   const fromCursor=options?.fromCursor===true;
   // On Android, tapping a sidebar button often makes the sidebar the active leaf.
   // Find the last markdown editor before falling back to the vault note on disk.
@@ -4074,9 +4071,6 @@ class WriterFinalFeatures{
   // before slicing so a cursor inside a fence/comment never reads hidden code.
   const text=writerMaskMarkdown(raw).slice(cursor).replace(/ {2,}/g,' ').trim().slice(0,maximum);
   if(!text)return new Notice(writerUi('Nenhum texto disponível para leitura.','No readable text.'));
-  if(typeof writerCompanionConfig==='function'&&writerCompanionConfig(this.plugin).ttsProvider==='ahmed-toolkit'){
-   return writerCompanionSpeechStart(this.plugin,text,note.basename);
-  }
   const engine=cfg.engine||'system';
   if(engine==='edge'){
    if(!cfg.allowOnline)return new Notice(writerUi('Ative o envio de texto à Microsoft nas configurações de voz antes de usar vozes online.','Enable "Allow text to be sent to Microsoft" in TTS settings before using online voices.'));
@@ -4114,18 +4108,15 @@ class WriterFinalFeatures{
   next();
  }
  pause(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'pause');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.pause();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.pause();this.onTtsState('paused');}
  }
  resume(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'resume');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.resume();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.resume();this.onTtsState('playing');}
  }
  stop(){
   this.ttsRequestId=(this.ttsRequestId||0)+1;
-  if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(this.plugin,'stop');
   this.ttsRunId=(this.ttsRunId||0)+1;
   this.edgePlayer?.stop();
   if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
@@ -4243,7 +4234,6 @@ function writerRenderFinalSettings(panel,plugin,section){
  }
  if(section==='toc'){str('maxDepth','Max heading level');bool('numbered','Numbered table of contents');bool('folded','Start folded');}
  if(section==='tts'){
-  if(typeof writerCompanionSpeechSettings==='function')writerCompanionSpeechSettings(plugin,panel);
   new Setting(panel).setName(translateLabel('Voice engine')).setDesc(translateLabel('System voices work offline. Edge online voices work even if Linux has no speech engine, but send the text to Microsoft and require internet.')).addDropdown(d=>{
    d.addOption('system',translateLabel('System / offline (Web Speech)'));
    d.addOption('edge',translateLabel('Microsoft Edge neural / online'));
@@ -5759,7 +5749,6 @@ const WRITER_MODULES=[
  ['tools','Ferramentas de escrita','Writing tools','Oculta a barra lateral complementar.','Hides supplementary tools pane.'],
  ['imageCaptions','Legendas de imagens','Image captions','Descrições breves em imagens Markdown.','Short descriptions below Markdown images.'],
  ['fictionalChats','Conversas fictícias','Fictional chats','Mensagens em balões com avatares opcionais.','Chat bubbles with optional avatars.'],
- ['calendar','Calendário e eventos','Calendar and events','Agenda local de eventos em notas Markdown.','Local calendar events stored in Markdown notes.'],
  ['study','Estudos e revisão espaçada','Study and spaced repetition','Baralhos e cartões locais com revisão programada.','Local decks and scheduled flashcards.'],
  ['smartSpaces','Spaces locais','Local Spaces','Coleções virtuais por pasta, tag e propriedades com listas, quadros e tabelas.','Virtual collections from folders, tags and properties with list, board and table views.'],
  ['formatToolbar','Barra de formatação','Formatting toolbar','Ações de Markdown no editor; desligada por padrão no celular.','Markdown actions in editor; off by default on mobile.'],
@@ -5767,7 +5756,6 @@ const WRITER_MODULES=[
  ['nativeExplorer','Explorador nativo avançado','Enhanced native explorer','Ícones, cores e visões de pastas sem substituir o painel padrão.','Icons, colors and folder views without replacing the original panel.'],
  ['writingHome','Página inicial de escrita','Writing homepage','Busca, favoritos, rascunhos e projetos.','Search, favorites, drafts and projects.'],
  ['socialBlocks','Posts e respostas','Posts and threaded replies','Posts fictícios em Markdown.','Local fictional social threads.'],
- ['mediaGallery','Galeria de mídias','Media gallery','Galeria local para imagens, vídeos, PDFs e áudio.','Local galleries for images, videos, PDFs and audio.'],
  ['inlineAI','Sugestões de IA inline','Inline AI suggestions','Continuações de texto com IA, desativadas por padrão.','AI text continuations, off by default.'],
  ['complements','Autocomplete','Autocomplete','Oculta sugestões locais e busca de termos.','Hides local word suggestions and indexing controls.'],
  ['variants','Variantes','Writing variants','Oculta comparações e variantes de frases.','Hides writing variants.'],
@@ -5797,6 +5785,7 @@ const WRITER_MODULE_DEFAULTS=Object.fromEntries(WRITER_MODULES.map(([id])=>[id,i
 function writerMergeModules(settings){
  const existing=settings.visibleModules;
  settings.visibleModules={...WRITER_MODULE_DEFAULTS,...(existing&&typeof existing==='object'&&!Array.isArray(existing)?existing:{})};
+ delete settings.visibleModules.mediaGallery;
  for(const id of Object.keys(WRITER_MODULE_DEFAULTS))settings.visibleModules[id]=settings.visibleModules[id]!==false;
  return settings.visibleModules;
 }
@@ -13020,234 +13009,6 @@ function writerV8RegisterSocial(plugin){
  });
 }
 
-// v3 module: src/v8/media-gallery.js
-/* Local-first Media Gallery for writing projects. Inspired by Media Gallery View; no copied dependencies. */
-const WRITER_V8_MEDIA_EXT={
- image:['png','jpg','jpeg','webp','gif','avif','svg','bmp'],
- video:['mp4','webm','mov','m4v','ogv'],
- audio:['mp3','ogg','wav','m4a','flac','opus'],
- pdf:['pdf'],
-  document:['txt','rtf','doc','docx','odt','epub','csv','tsv','json','jsonc','yaml','yml','xml','html','css','md','toml']
-};
-function writerV8MediaConfig(source){
- const conf={path:'',type:'all',layout:'masonry',sort:'name-asc',subfolders:true,limit:90,pageSize:24};
- for(const line of String(source||'').slice(0,3000).split(/\r?\n/)){
-  const match=/^\s*(path|folder|type|layout|sort|subfolders|limit|pageSize):\s*(.*?)\s*$/i.exec(line);
-  if(!match)continue;
-  const key=match[1].toLowerCase(),value=match[2].replace(/^['"]|['"]$/g,'');
-  if(key==='path'||key==='folder')conf.path=value.slice(0,400);
-  if(key==='type'&&['all','image','video','audio','pdf','document'].includes(value))conf.type=value;
-  if(key==='layout'&&['masonry','grid','ratio'].includes(value))conf.layout=value;
-  if(key==='sort'&&['name-asc','name-desc','mtime-desc','mtime-asc','size-desc','size-asc'].includes(value))conf.sort=value;
-  if(key==='subfolders')conf.subfolders=value==='true';
-  if(key==='limit')conf.limit=Math.max(1,Math.min(500,Math.trunc(Number(value))||90));
-  if(key==='pagesize')conf.pageSize=Math.max(8,Math.min(60,Math.trunc(Number(value))||24));
- }
- return conf;
-}
-function writerV8MediaKind(file){
- const ext=String(file?.extension||'').toLowerCase();
- return Object.keys(WRITER_V8_MEDIA_EXT).find(kind=>WRITER_V8_MEDIA_EXT[kind].includes(ext))||'';
-}
-function writerV8MediaFiles(app,folder,config){
- if(!(folder instanceof TFolder))return [];
- const files=[],stack=[{node:folder,depth:0}];
- while(stack.length){
-  const {node,depth}=stack.pop();
-  for(const child of node.children||[]){
-   if(child instanceof TFolder){
-    if(config.subfolders&&depth<20)stack.push({node:child,depth:depth+1});
-   }else if(child instanceof TFile){
-    const kind=writerV8MediaKind(child);
-    if(kind&&(config.type==='all'||config.type===kind))files.push({file:child,kind});
-   }
-  }
- }
- const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
- const byName=(a,b)=>collator.compare(a.file.basename||a.file.name,b.file.basename||b.file.name)||
-  collator.compare(a.file.path,b.file.path);
- const [field,order]=config.sort.split('-'),direction=order==='desc'?-1:1;
- files.sort((a,b)=>field==='name'?direction*byName(a,b):
-  direction*((a.file.stat?.[field]||0)-(b.file.stat?.[field]||0))||byName(a,b));
- return files.slice(0,config.limit);
-}
-function writerV8MediaRoot(plugin,sourcePath,config){
- const app=plugin.app;
- if(config.path){
-  const folder=config.path==='/'?app.vault.getRoot():app.vault.getAbstractFileByPath(config.path.replace(/\/$/,''));
-  return folder instanceof TFolder?folder:null;
- }
- const current=app.vault.getAbstractFileByPath(sourcePath||'');
- return current instanceof TFile&&current.parent instanceof TFolder?current.parent:null;
-}
-function writerV8MediaOpen(plugin,items,index){
- const item=items[index];
- if(!item)return;
- if(item.kind==='pdf'){void plugin.app.workspace.getLeaf(false).openFile(item.file);return;}
-  if(item.kind==='document'){
-   if(typeof plugin.writerV10OpenTextFile==='function'&&writerV10EditableText(item.file))plugin.writerV10OpenTextFile(item.file);
-   else void plugin.app.workspace.getLeaf(false).openFile(item.file);
-   return;
-  }
- const modal=new Modal(plugin.app);
- const previews=items.filter(entry=>['image','video','audio'].includes(entry.kind));
- const draw=i=>{
-  const current=previews[i];
-  if(!current)return;
-  modal.contentEl.empty();
-  const shell=modal.contentEl.createDiv({cls:'writer-v8-media-lightbox'});
-  const nav=shell.createDiv({cls:'writer-v8-media-lightbox-nav'});
-  const prev=nav.createEl('button',{text:'←',attr:{type:'button','aria-label':writerUi('Anterior','Previous')}});
-  nav.createEl('strong',{text:current.file.basename||current.file.name});
-  const next=nav.createEl('button',{text:'→',attr:{type:'button','aria-label':writerUi('Próximo','Next')}});
-  const url=plugin.app.vault.getResourcePath(current.file);
-  if(current.kind==='image')shell.createEl('img',{cls:'writer-v8-media-preview',attr:{src:url,alt:current.file.basename||current.file.name}});
-  if(current.kind==='video')shell.createEl('video',{cls:'writer-v8-media-preview',attr:{src:url,controls:'',preload:'metadata',playsinline:''}});
-  if(current.kind==='audio')shell.createEl('audio',{cls:'writer-v8-media-audio',attr:{src:url,controls:'',preload:'metadata'}});
-  prev.disabled=i===0;next.disabled=i===previews.length-1;
-  prev.addEventListener('click',()=>{shell.querySelector('video, audio')?.pause();draw(i-1);});
-  next.addEventListener('click',()=>{shell.querySelector('video, audio')?.pause();draw(i+1);});
-  const native=shell.createEl('button',{text:writerUi('Abrir arquivo no Obsidian','Open file in Obsidian')});
-  native.addEventListener('click',()=>{modal.close();void plugin.app.workspace.getLeaf(false).openFile(current.file);});
- };
- modal.onOpen=()=>{draw(previews.indexOf(item));};
- modal.onClose=()=>{modal.contentEl.querySelectorAll('video, audio').forEach(media=>media.pause());};
- modal.open();
-}
-function writerV101MediaExcerpt(plugin,file,container){
- if(!file||Number(file.stat?.size||0)>200000)return;
- if(!['txt','md','csv','tsv','json','jsonc','yaml','yml','xml','html','css','toml'].includes(file.extension.toLowerCase()))return;
- const preview=container.createDiv({cls:'writer-v101-media-excerpt'});
- const show=()=>{
-  void plugin.app.vault.cachedRead(file).then(text=>{
-   if(preview.isConnected)preview.setText(String(text).replace(/^---\s*\r?\n[\s\S]*?\n---\s*\r?\n/,'').trim().slice(0,230));
-  }).catch(()=>{if(preview.isConnected)preview.setText('');});
- };
- if(typeof IntersectionObserver==='function'){
-  const io=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;io.disconnect();show();},{rootMargin:'160px'});
-  io.observe(preview);
-  return io;
- }else show();
-}
-function writerV8RenderMediaGallery(plugin,source,element,ctx){
- const cfg=writerV8MediaConfig(source);
- const root=writerV8MediaRoot(plugin,ctx.sourcePath,cfg);
- const host=element.createDiv({cls:'writer-v8-block writer-v8-media-gallery'});
- if(!root){host.createEl('p',{text:writerUi('Pasta da galeria não encontrada.','Gallery folder not found.')});return;}
- const all=writerV8MediaFiles(plugin.app,root,{...cfg,limit:Infinity});
- const header=host.createDiv({cls:'writer-v8-media-header'});
- header.createEl('strong',{text:root.name||writerUi('Galeria','Gallery')});
- const count=header.createSpan({cls:'writer-v8-media-count',text:String(all.length)});
- const search=header.createEl('input',{attr:{type:'search',placeholder:writerUi('Filtrar mídias…','Filter media…'),'aria-label':writerUi('Filtrar mídias','Filter media')}});
- const tabs=host.createDiv({cls:'writer-v8-media-filters'});
- const tools=host.createDiv({cls:'writer-v101-media-tools'});
- const toggle=tools.createEl('button',{text:writerUi('Selecionar vários','Select multiple'),attr:{type:'button','aria-pressed':'false'}});
- const copy=tools.createEl('button',{text:writerUi('Copiar links','Copy links'),attr:{type:'button'}});
- const selectedPaths=new Set();let multi=false;
- const grid=host.createDiv({cls:'writer-v8-media-grid writer-v8-media-'+cfg.layout});
- const pages=host.createDiv({cls:'writer-v101-media-pages'});
- const excerpts=new Set();
- const clearExcerpts=()=>{for(const observer of excerpts)observer.disconnect();excerpts.clear();};
- const Child=require('obsidian').MarkdownRenderChild;
- if(typeof Child==='function'&&typeof ctx.addChild==='function'){
-  const observer=new Child(host);observer.onunload=clearExcerpts;ctx.addChild(observer);
- }
- let selected=cfg.type,page=0;
- const buttons=[];
- const render=()=>{
-  clearExcerpts();grid.empty();pages.empty();
-  const query=search.value.trim().normalize('NFC').toLocaleLowerCase();
-  const matching=all.filter(x=>(selected==='all'||x.kind===selected)&&(!query||x.file.path.normalize('NFC').toLocaleLowerCase().includes(query))).slice(0,cfg.limit);
-  count.setText(matching.length+' / '+all.length);
-  buttons.forEach(({type,button})=>{button.classList.toggle('is-active',type===selected);button.setAttribute('aria-pressed',String(type===selected));});
-  toggle.setAttribute('aria-pressed',String(multi));copy.disabled=!selectedPaths.size;
-  const size=cfg.pageSize||24,last=Math.max(0,Math.ceil(matching.length/size)-1);
-  page=Math.max(0,Math.min(page,last));
-  const visible=matching.slice(page*size,page*size+size);
-  for(const item of visible){
-   const tile=grid.createEl('button',{cls:'writer-v8-media-item',attr:{type:'button',title:item.file.path}});
-   if(item.kind==='image'){
-    tile.createEl('img',{attr:{src:plugin.app.vault.getResourcePath(item.file),alt:item.file.basename||item.file.name,loading:'lazy',decoding:'async'}});
-   }else if(item.kind==='video'){
-    tile.createEl('video',{cls:'writer-v101-media-video-thumb',attr:{src:plugin.app.vault.getResourcePath(item.file),preload:'metadata',muted:'',playsinline:''}});
-   }else if(item.kind==='pdf'){
-    const preview=tile.createDiv({cls:'writer-v101-media-pdf-thumb'});
-    const icon=preview.createSpan();
-    require('obsidian').setIcon?.(icon,'file-search');
-    preview.createSpan({text:'PDF'});
-   }else{
-    const glyph=tile.createDiv({cls:'writer-v8-media-glyph'});
-    const obs=typeof require==='function'?require('obsidian'):null;
-    const icon=item.kind==='audio'?'music':item.kind==='document'?'file-code-2':'file-text';
-    if(typeof obs?.setIcon==='function')obs.setIcon(glyph,icon);
-    else glyph.textContent=item.kind.toUpperCase();
-    if(item.kind==='document'){
-     const observer=writerV101MediaExcerpt(plugin,item.file,tile);
-     if(observer)excerpts.add(observer);
-    }
-   }
-   tile.createSpan({cls:'writer-v8-media-filename',text:item.file.basename||item.file.name});
-   const marker=multi?tile.createSpan({cls:'writer-v101-media-selection',attr:{'aria-hidden':'true'}}):null;
-   const showSelected=()=>{
-    const checked=selectedPaths.has(item.file.path);
-    tile.classList.toggle('is-selected',checked);
-    tile.setAttribute('aria-pressed',String(checked));marker.setText(checked?'✓':'○');
-   };
-   if(multi)showSelected();
-   tile.addEventListener('click',()=>{
-    if(multi){
-     if(selectedPaths.has(item.file.path))selectedPaths.delete(item.file.path);
-     else if(selectedPaths.size<200)selectedPaths.add(item.file.path);
-     showSelected();copy.disabled=!selectedPaths.size;
-    }else writerV8MediaOpen(plugin,matching,matching.indexOf(item));
-   });
-  }
-  if(!matching.length)grid.createEl('p',{text:writerUi('Nenhuma mídia encontrada.','No media found.')});
-  if(last){
-   const prev=pages.createEl('button',{text:writerUi('Anterior','Previous'),attr:{type:'button'}});prev.disabled=page===0;
-   prev.addEventListener('click',()=>{page--;render();});
-   pages.createSpan({text:(page+1)+' / '+(last+1)});
-   const next=pages.createEl('button',{text:writerUi('Próxima','Next'),attr:{type:'button'}});next.disabled=page===last;
-   next.addEventListener('click',()=>{page++;render();});
-  }
- };
- toggle.addEventListener('click',()=>{multi=!multi;if(!multi)selectedPaths.clear();render();});
- copy.addEventListener('click',async()=>{
-  const links=[...selectedPaths].map(path=>'[['+path.replace(/\]\]/g,'')+']]').join('\n');
-  if(!links)return;
-  try{if(!globalThis.navigator?.clipboard?.writeText)throw Error('Clipboard unavailable');
-   await globalThis.navigator.clipboard.writeText(links);
-   new Notice(writerUi('Links copiados.','Links copied.'));
-  }catch(_){
-   const dialog=new Modal(plugin.app);
-   dialog.setTitle(writerUi('Copiar links de mídia','Copy media links'));
-   dialog.onOpen=()=>{
-    const textarea=dialog.contentEl.createEl('textarea',{cls:'writer-v101-media-links'});
-    textarea.value=links;textarea.focus();textarea.select();
-   };
-   dialog.open();
-  }
- });
- const categories=['all','image','video','audio','pdf','document'];
- for(const type of categories){
-  if(cfg.type!=='all'&&type!==cfg.type)continue;
-  const label={all:writerUi('Tudo','All'),image:writerUi('Imagens','Images'),video:writerUi('Vídeos','Videos'),audio:writerUi('Áudio','Audio'),pdf:'PDF',document:writerUi('Documentos','Documents')}[type];
-  const button=tabs.createEl('button',{text:label,attr:{type:'button','aria-pressed':'false'}});
-  button.addEventListener('click',()=>{selected=type;page=0;render();});buttons.push({type,button});
- }
- search.addEventListener('input',()=>{page=0;render();});render();
-}
-
-function writerV8RegisterMediaGallery(plugin){
- if(typeof plugin.registerMarkdownCodeBlockProcessor==='function')
-  for(const type of ['media-gallery','writer-media-gallery'])plugin.registerMarkdownCodeBlockProcessor(type,(source,element,ctx)=>{
-   if(!writerModuleOn(plugin,'mediaGallery')){element.createEl('pre',{text:source});return;}
-   writerV8RenderMediaGallery(plugin,source,element,ctx);
-  });
- plugin.addCommand?.({id:'v8-insert-media-gallery',name:writerUi('Galeria: inserir bloco de mídias','Gallery: insert media block'),
-  editorCallback:editor=>editor.replaceSelection('\n```media-gallery\ntype: all\nlayout: masonry\nsubfolders: true\n```\n')});
-}
-
 // v3 module: src/v8/finish-blocks.js
 /* v8.2: reader-only captions and narrative chats. Original implementation, no dependency on upstream plugins. */
 /* Use one Unicode-safe sanitizer for initial settings and the live settings input.
@@ -13258,7 +13019,7 @@ function writerV8HomeTitleClean(value){
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'')
   .slice(0,80);
 }
-const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','calendar','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
+const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
 function writerV8HomeNormalizeFrames(raw,allowed){
  const clean={};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return clean;
@@ -13293,9 +13054,6 @@ function writerV8FinishMerge(settings){
  cfg.homeWidgetFrames=writerV8HomeNormalizeFrames(cfg.homeWidgetFrames,allowed);
  const prevOrder=Array.isArray(old.homeOrder)?old.homeOrder.filter(key=>allowed.includes(key)):[];
  const requested=prevOrder.length?prevOrder:[...allowed];
- const index=requested.includes('calendar')?-1:requested.indexOf('continue');
- if(index>=0)requested.splice(index+1,0,'calendar');
- else if(!requested.includes('calendar'))requested.push('calendar');
  cfg.homeOrder=[...new Set([...requested,...allowed])];
  // New widgets are off by default for existing installs; user choices persist.
  const newWidgets=['gallery','quotes','today','trash','reading','zotero','webBookmarks'];
@@ -13371,7 +13129,7 @@ function writerV8CaptionProcess(plugin,root){
  if(plugins?.has?.('image-captions')||plugins?.includes?.('image-captions'))return;
  if(!root?.querySelectorAll)return;
  for(const img of root.querySelectorAll('img')){
-  if(img.closest('.writer-v8-block, .writer-v8-caption, figure.image-captions-figure, .writer-v8-home, .writer-v8-media-gallery'))continue;
+  if(img.closest('.writer-v8-block, .writer-v8-caption, figure.image-captions-figure, .writer-v8-home'))continue;
   const parent=img.closest('.image-embed')||img.parentElement;
   if(!parent||parent.classList?.contains('is-resizing'))continue;
   if(img.dataset.writerV8Captioned==='1')continue;
@@ -13756,8 +13514,8 @@ function writerV8RegisterFinishBlocks(plugin){
 }
 
 // v3 module: src/v8/home-utilities.js
-/* Homepage utilities: calendar, native Web Viewer and conservative empty-tab detection. */
-const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','calendar-days','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
+/* Homepage utilities: native Web Viewer and conservative empty-tab detection. */
+const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
 function writerV8HomeIconName(value){
  const name=String(value||'').trim();
  if(WRITER_V8_HOME_ICONS.includes(name))return name;
@@ -13919,62 +13677,6 @@ async function writerV8HomeOpenURL(plugin,input,current=()=>true){
  if(typeof scope?.open==='function'){scope.open(url,mobile?'_system':'_blank');return 'external';}
  throw Error(writerUi('Navegador externo indisponível.','External browser unavailable.'));
 }
-function writerV8HomeCalendarCells(year,month){
- if(!Number.isInteger(year)||!Number.isInteger(month)||month<0||month>11)return [];
- const first=new Date(year,month,1);
- const monday=(first.getDay()+6)%7;
- const count=new Date(year,month+1,0).getDate();
- return Array.from({length:Math.ceil((monday+count)/7)*7},(_,i)=>{
-  const day=i-monday+1;
-  return day>0&&day<=count?day:null;
- });
-}
-function writerV8HomeRenderCalendar(view,parent){
- const doc=parent.ownerDocument;
- const clock=parent.createDiv({cls:'writer-v8-home-clock',attr:{'aria-label':writerUi('Hora local','Local time')}});
- const digits=clock.createEl('strong',{cls:'writer-v8-home-clock-digits'});
- const date=clock.createSpan({cls:'writer-v8-home-clock-date'});
- const calendar=parent.createDiv({cls:'writer-v8-home-calendar'});
- const locale=writerUi('pt-BR','en-US');
- let now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay='';
- const bar=calendar.createDiv({cls:'writer-v8-home-calendar-bar'});
- const prev=bar.createEl('button',{text:'‹',attr:{type:'button','aria-label':writerUi('Mês anterior','Previous month')}});
- const monthTitle=bar.createEl('strong');
- const next=bar.createEl('button',{text:'›',attr:{type:'button','aria-label':writerUi('Próximo mês','Next month')}});
- const todayBtn=bar.createEl('button',{text:writerUi('Hoje','Today'),cls:'writer-v8-home-calendar-today',attr:{type:'button'}});
- const days=calendar.createDiv({cls:'writer-v8-home-calendar-days',attr:{role:'grid','aria-label':writerUi('Calendário mensal','Monthly calendar')}});
- const week=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale,{weekday:'short'}).format(new Date(2024,0,1+i)));
- const draw=()=>{
-  days.empty();
-  const heading=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(year,month,1));
-  monthTitle.setText(heading.charAt(0).toLocaleUpperCase(locale)+heading.slice(1));
-  for(const label of week)days.createSpan({cls:'writer-v8-home-calendar-weekday',text:label.slice(0,3)});
-  for(const day of writerV8HomeCalendarCells(year,month)){
-   const cell=days.createSpan({cls:'writer-v8-home-calendar-day'+(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear()?' is-today':'')});
-   if(day===null)cell.setAttribute('aria-hidden','true');
-   else{
-    const button=cell.createEl('button',{text:String(day),attr:{type:'button','aria-label':String(day)}});
-    button.addEventListener('click',()=>void view.plugin.writerCalendarOpen?.(writerV83DateOf(new Date(year,month,day))));
-    if(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear())cell.setAttribute('aria-current','date');
-   }
-  }
- };
- const refresh=()=>{
-  now=new Date();
-  digits.setText(new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(now));
-  const stamp=now.toDateString();
-  date.setText(new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'}).format(now));
-  if(stamp!==lastDay){lastDay=stamp;draw();}
- };
- const move=diff=>{
-  const target=new Date(year,month+diff,1);year=target.getFullYear();month=target.getMonth();draw();
- };
- prev.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
- todayBtn.addEventListener('click',()=>{now=new Date();year=now.getFullYear();month=now.getMonth();draw();});
- refresh();
- // The view calls this only while mounted; never redraws the entire homepage.
- view.writerV8ClockRefresh=refresh;
-}
 function writerV8HomeIsRootEmpty(leaf){
  if(!leaf||typeof leaf.getViewState!=='function')return false;
  try{return leaf.getViewState()?.type==='empty'&&leaf.view?.getViewType?.()==='empty';}
@@ -14061,314 +13763,6 @@ function writerV83FuzzySearch(files,query,cache,max=12){
  const collator=new Intl.Collator(undefined,{sensitivity:'base'});
  return matches.sort((a,b)=>b.score-a.score||collator.compare(String(a.file.basename),String(b.file.basename)))
   .slice(0,Math.max(1,Math.min(30,max))).map(match=>match.file);
-}
-
-// v3 module: src/v8/writing-calendar.js
-/* Local Markdown calendar. Original code, no FullCalendar bundle or external sync. */
-const WRITER_V83_CAL_VIEW='writer-calendar-view';
-const WRITER_V83_CAL_FOLDER='Writing Calendar';
-function writerV83Date(value){
- const v=String(value||'');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return '';
- const d=new Date(v+'T12:00:00');
- return !Number.isNaN(d.getTime())&&[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')===v?v:'';
-}
-function writerV83DateOf(date){
- return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-}
-function writerV83ShiftDay(day,offset){
- const date=new Date(day+'T12:00:00');date.setDate(date.getDate()+offset);return writerV83DateOf(date);
-}
-function writerV83CalYaml(value){
- return JSON.stringify(String(value||'').replace(/[\r\n]/g,' ').slice(0,350));
-}
-function writerV83CalFormat(event,body=''){
- return ['---','writerCalendar: true','title: '+writerV83CalYaml(event.title),
-  'startDate: '+writerV83CalYaml(event.date),'startTime: '+writerV83CalYaml(event.time||''),
-  'endTime: '+writerV83CalYaml(event.endTime||''),'repeat: '+writerV83CalYaml(event.repeat||'none'),
-  'category: '+writerV83CalYaml(event.category||''),'---','',body||''].join('\n');
-}
-function writerV83CalParse(text,path){
- const yaml=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
- if(!yaml||!/^writerCalendar:\s*true\s*$/m.test(yaml[1]))return null;
- const fields={};
- for(const line of yaml[1].split(/\r?\n/)){
-  const m=/^(title|startDate|startTime|endTime|repeat|category):\s*(.*)$/.exec(line);
-  if(!m)continue;
-  let value=m[2].trim();
-  try{value=JSON.parse(value)}catch(_){value=value.replace(/^['"]|['"]$/g,'');}
-  fields[m[1]]=String(value||'');
- }
- if(!writerV83Date(fields.startDate))return null;
- const date=fields.startDate;
- return {path,title:(fields.title||path.split('/').pop().replace(/\.md$/,'')).slice(0,160),
-  date,time:fields.startTime||'',endTime:fields.endTime||'',
-  repeat:['none','daily','weekly','monthly','yearly'].includes(fields.repeat)?fields.repeat:'none',
-  category:fields.category||''};
-}
-function writerV83CalOccurrence(event,start,end){
- if(!event||!writerV83Date(start)||!writerV83Date(end)||end<start)return [];
- const found=[],first=event.date;
- const test=day=>{
-  if(day<first)return false;
-  if(event.repeat==='none')return day===first;
-  const a=new Date(first+'T12:00:00'),b=new Date(day+'T12:00:00');
-  const diff=Math.round((b-a)/86400000);
-  if(event.repeat==='daily')return true;
-  if(event.repeat==='weekly')return diff%7===0;
-  if(event.repeat==='monthly')return b.getDate()===a.getDate();
-  if(event.repeat==='yearly')return b.getDate()===a.getDate()&&b.getMonth()===a.getMonth();
-  return false;
- };
- // Bound to ~2 years of rendered occurrences, not an unbounded recurrence iterator.
- const count=Math.min(740,Math.round((new Date(end+'T12:00:00')-new Date(start+'T12:00:00'))/86400000)+1);
- for(let i=0;i<count;i++){
-  const day=writerV83ShiftDay(start,i);
-  if(test(day))found.push({...event,occurs:day});
- }
- return found;
-}
-function writerV83CalValid(input){
- const title=String(input.title||'').trim().slice(0,160),date=writerV83Date(input.date);
- const time=String(input.time||'').trim(),endTime=String(input.endTime||'').trim();
- const validTime=t=>!t||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
- if(!title||!date||!validTime(time)||!validTime(endTime)||endTime&&time&&endTime<time)return null;
- return {title,date,time,endTime,repeat:['daily','weekly','monthly','yearly'].includes(input.repeat)?input.repeat:'none',
-  category:String(input.category||'').trim().slice(0,80)};
-}
-async function writerV83CalEvents(plugin){
- const folder=plugin.app.vault.getAbstractFileByPath(WRITER_V83_CAL_FOLDER);
- if(!(folder instanceof TFolder))return [];
- const files=[];
- for(const file of folder.children){
-  if(!(file instanceof TFile)||file.extension!=='md')continue;
-  files.push(file);
-  if(files.length===900)break;
- }
- const events=[];
- for(const file of files){
-  try{const e=writerV83CalParse(await plugin.app.vault.cachedRead(file),file.path);if(e)events.push(e);}
-  catch(error){console.warn('[Basic AI] Calendar event unreadable:',file.path,error);}
- }
- return events;
-}
-function writerV83CalForm(plugin,initial,onSave,onRemove){
- const modal=new Modal(plugin.app);
- modal.onOpen=()=>{
-  const content=modal.contentEl;content.empty();
-  content.createEl('h3',{text:initial?.path?writerUi('Editar evento','Edit event'):writerUi('Novo evento','New event')});
-  const fields={title:initial?.title||'',date:initial?.date||writerV83DateOf(new Date()),
-   time:initial?.time||'',endTime:initial?.endTime||'',repeat:initial?.repeat||'none',category:initial?.category||''};
-  const field=(key,pt,en,type='text')=>{
-   const label=content.createEl('label',{cls:'writer-v83-cal-field'});
-   label.createSpan({text:writerUi(pt,en)});
-   const input=label.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   input.value=fields[key]||'';
-   input.addEventListener('change',()=>{fields[key]=input.value;});return input;
-  };
-  field('title','Título','Title');field('date','Data','Date','date');
-  field('time','Começa','Start time','time');field('endTime','Termina','End time','time');
-  field('category','Categoria','Category');
-  const repeat=content.createEl('label',{cls:'writer-v83-cal-field'});
-  repeat.createSpan({text:writerUi('Repetição','Repeat')});
-  const select=repeat.createEl('select');
-  for(const [value,pt,en] of [['none','Não repete','No repeat'],['daily','Diário','Daily'],['weekly','Semanal','Weekly'],['monthly','Mensal','Monthly'],['yearly','Anual','Yearly']]){
-   const opt=select.createEl('option',{value,text:writerUi(pt,en)});opt.value=value;
-  }
-  select.value=fields.repeat;select.addEventListener('change',()=>{fields.repeat=select.value;});
-  const actions=content.createDiv({cls:'writer-v83-cal-form-actions'});
-  const status=content.createEl('p',{cls:'writer-v83-cal-status'});
-  const save=actions.createEl('button',{text:writerUi('Salvar','Save'),cls:'mod-cta'});
-  save.addEventListener('click',async()=>{
-   const data=writerV83CalValid(fields);
-   if(!data){status.setText(writerUi('Preencha título e data válidos; verifique os horários.','Provide a valid title and date; check the times.'));return;}
-   save.disabled=true;
-   try{await onSave(data);modal.close();}
-   catch(error){status.setText(String(error.message||error));save.disabled=false;}
-  });
-  if(initial?.path&&onRemove){
-   const remove=actions.createEl('button',{text:writerUi('Excluir evento','Delete event')});
-   remove.addEventListener('click',()=>{
-    // Two-step explicit confirmation: no deletion by mis-tap.
-    if(remove.dataset.confirm!=='yes'){remove.dataset.confirm='yes';remove.setText(writerUi('Confirmar exclusão','Confirm deletion'));return;}
-    remove.disabled=true;
-    void onRemove().then(()=>modal.close()).catch(err=>{remove.disabled=false;status.setText(String(err));});
-   });
-  }
-  actions.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
- };
- modal.open();
-}
-function writerV83CalLabel(date,format){
- const locale=writerUi('pt-BR','en-US');
- if(typeof writerV9CalendarFormatter==='function')
-  return writerV9CalendarFormatter(locale,format).format(new Date(date+'T12:00:00'));
- return new Intl.DateTimeFormat(locale,format).format(new Date(date+'T12:00:00'));
-}
-class WriterV83CalendarView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;this.loadSerial=0;}
- getViewType(){return WRITER_V83_CAL_VIEW;}
- getDisplayText(){return writerUi('Calendário de escrita','Writing calendar');}
- getIcon(){return 'calendar-days';}
- async onOpen(){
-  this.disposed=false;await this.load();
-  // writerV83CalEvents only reads Markdown notes in Writing Calendar; ignore
-  // unrelated vault traffic instead of rescanning up to 900 event files.
-  const prefix=WRITER_V83_CAL_FOLDER+'/';
-  const isEventPath=path=>typeof path==='string'&&path.startsWith(prefix)&&/\.md$/i.test(path);
-  const update=(file,oldPath)=>{
-   const path=typeof file==='string'?file:file?.path;
-   if(!isEventPath(path)&&!isEventPath(oldPath))return;
-   clearTimeout(this.timer);
-   this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);
-  };
-  this.registerEvent(this.app.vault.on('create',update));
-  this.registerEvent(this.app.vault.on('modify',update));
-  this.registerEvent(this.app.vault.on('delete',update));
-  this.registerEvent(this.app.vault.on('rename',update));
- }
- async onClose(){this.disposed=true;this.loadSerial++;clearTimeout(this.timer);}
- async load(){
-  const serial=++this.loadSerial;
-  const events=await writerV83CalEvents(this.plugin);
-  if(this.disposed||serial!==this.loadSerial)return;
-  this.events=events;this.render();
- }
- range(){
-  const d=new Date(this.anchor+'T12:00:00');
-  if(this.mode==='day')return {start:this.anchor,end:this.anchor};
-  if(this.mode==='week'){const shift=(d.getDay()+6)%7;const start=writerV83ShiftDay(this.anchor,-shift);return {start,end:writerV83ShiftDay(start,6)};}
-  return {start:writerV83DateOf(new Date(d.getFullYear(),d.getMonth(),1)),
-   end:writerV83DateOf(new Date(d.getFullYear(),d.getMonth()+1,0))};
- }
- async save(event,old){
-  const folder=WRITER_V83_CAL_FOLDER;
-  if(old?.path){
-   const file=this.app.vault.getAbstractFileByPath(old.path);
-   if(!(file instanceof TFile))throw Error('Event note no longer exists.');
-   await this.app.vault.process(file,text=>{
-    const latest=writerV83CalParse(text,file.path);
-    if(!latest)throw Error('This is not a Basic AI calendar event.');
-    // Reject stale saves from another device or editor rather than silently
-    // overwriting a calendar event changed since the modal was opened.
-    for(const key of ['title','date','time','endTime','repeat','category']){
-     if(latest[key]!==old[key])throw Error(writerUi('Evento alterado em outro lugar. Reabra para editar.','Event changed elsewhere. Reopen it before editing.'));
-    }
-    const body=text.replace(/^---[\s\S]*?\n---\s*/,'');
-    return writerV83CalFormat(event,body);
-   });
-  }else{
-   if(!this.app.vault.getAbstractFileByPath(folder))await this.app.vault.createFolder(folder);
-   const date=event.date;let path=folder+'/'+date+'-event.md',n=2;
-   while(this.app.vault.getAbstractFileByPath(path))path=folder+'/'+date+'-event-'+n+++'.md';
-   await this.app.vault.create(path,writerV83CalFormat(event));
-  }
-  await this.load();
- }
- edit(event){
-  writerV83CalForm(this.plugin,event,data=>this.save(data,event),
-   event?.path?async()=>{
-    const file=this.app.vault.getAbstractFileByPath(event.path);
-    if(!(file instanceof TFile)||!(await this.app.vault.cachedRead(file)).includes('writerCalendar: true'))throw Error('Event note changed.');
-    await this.app.vault.trash(file,true);await this.load();
-   }:null);
- }
- render(){
-  const root=this.contentEl;root.empty();root.addClass('writer-v83-calendar');
-  const head=root.createDiv({cls:'writer-v83-cal-toolbar'});
-  head.createEl('h2',{text:writerUi('Calendário','Calendar')});
-  const today=head.createEl('button',{text:writerUi('Hoje','Today')});today.addEventListener('click',()=>{this.anchor=writerV83DateOf(new Date());this.render();});
-  for(const [delta,text] of [[-1,'‹'],[1,'›']]){
-   const button=head.createEl('button',{text,attr:{'aria-label':delta<0?writerUi('Anterior','Previous'):writerUi('Próximo','Next')}});
-   button.addEventListener('click',()=>{
-    const d=new Date(this.anchor+'T12:00:00');
-    if(this.mode==='month'){d.setDate(1);d.setMonth(d.getMonth()+delta);}
-    else d.setDate(d.getDate()+delta*(this.mode==='week'?7:1));
-    this.anchor=writerV83DateOf(d);this.render();
-   });
-  }
-  const select=head.createEl('select',{attr:{'aria-label':writerUi('Visualização','View')}});
-  for(const [type,pt,en] of [['month','Mês','Month'],['week','Semana','Week'],['day','Dia','Day']]){
-   const opt=select.createEl('option',{text:writerUi(pt,en)});opt.value=type;
-  }
-  select.value=this.mode;select.addEventListener('change',()=>{this.mode=select.value;this.render();});
-  const add=head.createEl('button',{text:writerUi('+ Evento','+ Event'),cls:'mod-cta'});
-  add.addEventListener('click',()=>this.edit({date:this.anchor}));
-  const {start,end}=this.range(),rows=[];
-  for(const event of this.events)rows.push(...writerV83CalOccurrence(event,start,end));
-  rows.sort((a,b)=>a.occurs.localeCompare(b.occurs)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title));
-  const byDay=new Map();
-  for(const event of rows){if(!byDay.has(event.occurs))byDay.set(event.occurs,[]);byDay.get(event.occurs).push(event);}
-  const headline=root.createEl('h3',{cls:'writer-v83-cal-period'});
-  headline.setText(writerV83CalLabel(this.anchor,this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}));
-  const drawDay=(cell,date)=>{
-   const dateButton=cell.createEl('button',{text:String(Number(date.slice(-2))),cls:'writer-v83-cal-date'});
-   dateButton.addEventListener('click',()=>{this.anchor=date;this.mode='day';this.render();});
-   for(const e of byDay.get(date)||[]){
-    const label=(e.time?e.time+' · ':'')+e.title;
-    const eventButton=cell.createEl('button',{text:label,cls:'writer-v83-cal-event',attr:{title:label}});
-    eventButton.addEventListener('click',()=>this.edit(e));
-   }
-  };
-  if(this.mode==='month'){
-   const grid=root.createDiv({cls:'writer-v83-cal-month'});
-   for(let i=0;i<7;i++)grid.createSpan({text:writerV83CalLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'}),cls:'writer-v83-cal-weekday'});
-   const first=new Date(start+'T12:00:00'),pad=(first.getDay()+6)%7;
-   for(let i=0;i<pad;i++)grid.createDiv({cls:'writer-v83-cal-day is-outside'});
-   for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
-    const cell=grid.createDiv({cls:'writer-v83-cal-day'});
-    if(date===writerV83DateOf(new Date()))cell.addClass('is-today');
-    drawDay(cell,date);
-   }
-  }else{
-   const list=root.createDiv({cls:'writer-v83-cal-agenda'});
-   for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
-    const cell=list.createDiv({cls:'writer-v83-cal-agenda-day'});
-    cell.createEl('strong',{text:writerV83CalLabel(date,{weekday:'short',day:'numeric',month:'short'})});
-    drawDay(cell,date);
-    if(!byDay.has(date))cell.createSpan({text:writerUi('Sem eventos','No events'),cls:'writer-v83-cal-muted'});
-   }
-  }
- }
-}
-function writerV83RegisterCalendar(plugin){
- plugin.registerView(WRITER_V83_CAL_VIEW,leaf=>new WriterV83CalendarView(leaf,plugin));
- const pending=new Map();
- const open=async(placement,date)=>{
-  if(!writerModuleOn(plugin,'calendar'))return null;
-  const workspace=plugin.app.workspace;
-  try{
-   let leaf;
-   if(pending.has(placement))leaf=await pending.get(placement);
-   else{
-    leaf=workspace.getLeavesOfType(WRITER_V83_CAL_VIEW)
-     .find(item=>(writerV1010SideForLeaf(workspace,item)||'tab')===placement);
-    if(!leaf){
-     leaf=placement==='left'?workspace.getLeftLeaf?.(true):
-      placement==='right'?workspace.getRightLeaf?.(true):workspace.getLeaf('tab');
-     if(!leaf)throw Error('Calendar pane unavailable');
-     const ready=leaf.setViewState({type:WRITER_V83_CAL_VIEW,active:true}).then(()=>leaf);
-     pending.set(placement,ready);
-     try{await ready;}finally{pending.delete(placement);}
-    }
-   }
-   const anchor=writerV83Date(date);
-   if(anchor&&leaf.view instanceof WriterV83CalendarView){leaf.view.anchor=anchor;leaf.view.render();}
-   await workspace.revealLeaf?.(leaf);
-   return leaf;
-  }catch(error){
-   console.warn('[Basic] Could not open calendar:',error);
-   new Notice(writerUi('Não foi possível abrir o calendário neste painel.','Could not open the calendar in this pane.'));
-   return null;
-  }
- };
- plugin.writerCalendarOpenIn=(placement,date)=>open(WRITER_V9_CAL_LOCATIONS.some(([id])=>id===placement)?placement:'tab',date);
- plugin.writerCalendarOpen=date=>plugin.writerCalendarOpenIn(plugin.settings.v9Calendar?.openLocation,date);
- plugin.addCommand({id:'v83-calendar-open',name:writerUi('Calendário: abrir agenda','Calendar: open agenda'),callback:()=>void plugin.writerCalendarOpen()});
- for(const [placement,pt,en] of WRITER_V9_CAL_LOCATIONS){
-  plugin.addCommand({id:'v901-calendar-open-'+placement,name:writerUi('Calendário: abrir na '+pt.toLowerCase(),'Calendar: open in '+en.toLowerCase()),
-   callback:()=>void plugin.writerCalendarOpenIn(placement)});
- }
 }
 
 // v3 module: src/v8/writing-study.js
@@ -14609,7 +14003,7 @@ function writerV83StudySettings(plugin,panel){
 // v3 module: src/v8/writing-home.js
 /* Lightweight local-first writing dashboard, inspired by Harbor Tab + Genkan. */
 const WRITER_V8_HOME_VIEW='writer-writing-home';
-const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+const WRITER_V8_HOME_SECTIONS=['soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
 function writerV8HomeActiveSession(settings,today=new Date().toDateString()){
  const data=settings?.projectsData;
  if(!data||typeof data!=='object'||Array.isArray(data))return null;
@@ -14658,7 +14052,6 @@ function writerV8HomePick(items,previous=''){
  return (others.length?others:items)[Math.floor(Math.random()*(others.length?others:items).length)];
 }
 const WRITER_V8_HOME_CATALOG={
- calendar:['calendar-days','Relógio e calendário','Clock and calendar','Mês atual e acesso à agenda','Current month and calendar'],
  soundscape:['headphones','Rádio de escrita','Writing radio','Rádios e música local no computador','Desktop radio and local music'],
  continue:['book-open','Continuar escrevendo','Continue writing','Retome sua última nota ou projeto','Resume your last note or project'],
  recent:['history','Notas recentes','Recent notes','Notas abertas e editadas recentemente','Recently opened and edited notes'],
@@ -14785,7 +14178,7 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- // Use the vault's local calendar day, like tasks and calendar events, so a
+ // Use the vault's local day, consistent with task dates, so a
  // quick note written near midnight does not land on the UTC day instead.
  const now=new Date();
  const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
@@ -14923,7 +14316,6 @@ class WriterV8HomeView extends ItemView{
    if(v?.currentProject)v.addScene(v.currentProject);
   });
   action('Revisão','Review','spell-check',()=>this.plugin.openReview());
-  action('Calendário','Calendar','calendar-days',()=>void this.plugin.writerCalendarOpen?.());
   action('Estudos','Study','graduation-cap',()=>void this.plugin.writerStudyOpen?.());
   const toolbar=this.contentEl.createDiv({cls:'writer-v903-widgets-toolbar'});
   toolbar.createEl('strong',{text:writerUi('Meu painel','My dashboard')});
@@ -14935,7 +14327,6 @@ class WriterV8HomeView extends ItemView{
   grid.dataset.widgetAlignment=widgetCfg.homeWidgetAlignment==='free'?'free':'grid';
   const markdownFiles=writerV16HomeMarkdownSnapshot(this.app.vault);
   const cards={
-   calendar:p=>this.renderCalendarWidget(p),
    soundscape:p=>writerV91HomeSoundscape(this,p),
    continue:p=>this.renderContinue(p),
    recent:p=>this.renderFiles(p,'recent',markdownFiles),
@@ -15231,7 +14622,7 @@ class WriterV8HomeView extends ItemView{
    card.addEventListener('click',event=>{
     if(!selected||selected===key||event.target.closest('.writer-v903-widget-controls'))return;
     // Only use the heading, avoiding accidental moves while editing widget contents.
-    if(!event.target.closest('.writer-v903-widget-heading,.writer-v903-calendar-controls'))return;
+    if(!event.target.closest('.writer-v903-widget-heading'))return;
     this.reorderWidget(selected,key,false);selected=null;
    });
   }
@@ -15308,17 +14699,6 @@ class WriterV8HomeView extends ItemView{
   heading.createEl('h3',{text:writerUi(pt,en)});
   this.widgetControls(top,key);
   return section;
- }
- renderCalendarWidget(parent){
-  const shell=parent.createDiv({cls:'writer-v903-calendar-widget',attr:{'data-section':'calendar',role:'region','aria-label':writerUi('Relógio e calendário','Clock and calendar')}});
-  const hover=shell.createDiv({cls:'writer-v903-calendar-controls'});
-  const heading=hover.createDiv({cls:'writer-v903-widget-heading'});
-  const icon=heading.createSpan({cls:'writer-v903-widget-icon'});
-  require('obsidian').setIcon?.(icon,'calendar-days');
-  heading.createEl('h3',{text:writerUi('Relógio e calendário','Clock and calendar')});
-  this.widgetControls(hover,'calendar');
-  const schedule=shell.createDiv({cls:'writer-v8-home-clock-card'});
-  writerV8HomeRenderCalendar(this,schedule);
  }
  renderContinue(parent){
   const box=this.card(parent,'continue','Continuar escrevendo','Continue writing');
@@ -16327,8 +15707,6 @@ function writerV8FinishSettings(plugin,panel){
    if(!Number.isFinite(number)||number<50)return;
    cfg.homeWordGoal=Math.min(20000,number);await plugin.saveSettings();refreshHome();
   }));
- new Setting(panel).setName(writerUi('Abrir calendário completo','Open full calendar'))
-  .addButton(btn=>btn.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerCalendarOpen?.()));
  new Setting(panel).setName(writerUi('Abrir homepage agora','Open homepage now'))
   .addButton(x=>x.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerV8HomeOpen?.()));
 }
@@ -18894,648 +18272,6 @@ function writerV9LockSettings(plugin,panel){
   .addSlider(s=>s.setLimits(0,120,5).setValue(cfg.autoLockMinutes).setDynamicTooltip().onChange(async value=>{
    cfg.autoLockMinutes=value;await plugin.saveSettings();
   }));
-}
-
-// v3 module: src/v9/calendar-core.js
-/* v9 calendar engine, independent adaptation of Full Calendar / Remastered workflows.
-   Local Markdown only; no FullCalendar bundle, provider credentials or external sync. */
-const WRITER_V9_CAL_COLORS=['rose','orange','amber','green','blue','purple','slate'];
-const WRITER_V9_CAL_FIELDS=['title','date','time','endTime','repeat','category','repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate'];
-const writerV9PriorParse=writerV83CalParse;
-const writerV9PriorFormat=writerV83CalFormat;
-const writerV9PriorValid=writerV83CalValid;
-function writerV9CalDayNumber(day){
- if(!writerV83Date(day))return NaN;
- const [y,m,d]=day.split('-').map(Number);
- return Math.floor(Date.UTC(y,m-1,d)/86400000);
-}
-function writerV9CalWeekday(day){
- const [y,m,d]=day.split('-').map(Number);
- return new Date(Date.UTC(y,m-1,d)).getUTCDay();
-}
-function writerV9CalDates(raw){
- const parts=Array.isArray(raw)?raw:String(raw||'').split(',');
- return [...new Set(parts.map(x=>String(x||'').trim()).filter(writerV83Date))].sort().slice(0,300);
-}
-function writerV9CalWeekdays(raw){
- const parts=Array.isArray(raw)?raw:String(raw||'').split(',');
- return [...new Set(parts.map(x=>String(x).trim()).filter(Boolean).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))].sort((a,b)=>a-b);
-}
-function writerV9CalExtras(event){
- return {
-  repeatInterval:Math.min(52,Math.max(1,Math.floor(Number(event?.repeatInterval)||1))),
-  repeatUntil:writerV83Date(event?.repeatUntil)||'',
-  repeatDays:writerV9CalWeekdays(event?.repeatDays),
-  exceptions:writerV9CalDates(event?.exceptions),
-  location:String(event?.location||'').slice(0,250),
-  details:String(event?.details||'').slice(0,3000),
-  color:WRITER_V9_CAL_COLORS.includes(event?.color)?event.color:'rose',
-  recurrenceParent:String(event?.recurrenceParent||'').slice(0,450),
-  recurrenceDate:writerV83Date(event?.recurrenceDate)||''
- };
-}
-function writerV9CalParseExtraField(frontmatter,name){
- const re=new RegExp('^'+name+':\\s*(.*)$','m'),match=re.exec(frontmatter);
- if(!match)return '';
- const text=match[1].trim();
- try{return JSON.parse(text);}catch(_){return text.replace(/^['"]|['"]$/g,'');}
-}
-writerV83CalParse=function(text,path){
- const original=writerV9PriorParse(text,path);
- if(!original)return null;
- const front=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
- const values={};
- for(const name of ['repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate']){
-  values[name]=writerV9CalParseExtraField(front,name);
- }
- return {...original,...writerV9CalExtras(values)};
-};
-writerV83CalFormat=function(event,body=''){
- const original=writerV9PriorFormat(event,body);
- const extra=writerV9CalExtras(event);
- const lines=Object.entries(extra).map(([key,value])=>key+': '+JSON.stringify(Array.isArray(value)?value.join(','):value));
- // Preserve the existing event Markdown body, never replace it when changing metadata.
- return original.replace(/\n---\n/,'\n'+lines.join('\n')+'\n---\n');
-};
-writerV83CalValid=function(input){
- const original=writerV9PriorValid(input);
- if(!original)return null;
- const extra=writerV9CalExtras(input);
- if(input.repeatUntil&&!extra.repeatUntil)return null;
- if(extra.repeatUntil&&extra.repeatUntil<original.date)return null;
- return {...original,...extra};
-};
-function writerV9CalOccurrence(event,start,end){
- if(!event||!writerV83Date(event.date)||!writerV83Date(start)||!writerV83Date(end)||end<start)return [];
- const a=writerV9CalDayNumber(event.date),until=writerV83Date(event.repeatUntil)||'';
- const interval=Math.max(1,Math.min(52,Math.floor(Number(event.repeatInterval)||1)));
- const weekdays=writerV9CalWeekdays(event.repeatDays);
- const exclusions=new Set(writerV9CalDates(event.exceptions));
- const firstWeekday=writerV9CalWeekday(event.date),selected=weekdays.length?weekdays:[firstWeekday];
- const [firstYear,firstMonth,firstDay]=event.date.split('-').map(Number);
- const startN=writerV9CalDayNumber(start),endN=writerV9CalDayNumber(end);
- const lastN=Math.min(endN,startN+3659);
- if(a>lastN||until&&until<start)return [];
- if(!['daily','weekly','monthly','yearly'].includes(event.repeat)){
-  if(a<startN||until&&event.date>until||exclusions.has(event.date))return [];
-  return [{...event,occurs:event.date}];
- }
- const results=[];
- for(let dayN=Math.max(startN,a);dayN<=lastN;dayN++){
-  const date=new Date(dayN*86400000);
-  const day=[date.getUTCFullYear(),String(date.getUTCMonth()+1).padStart(2,'0'),String(date.getUTCDate()).padStart(2,'0')].join('-');
-  if(until&&day>until)break;
-  if(exclusions.has(day))continue;
-  const diff=dayN-a;
-  const months=(date.getUTCFullYear()-firstYear)*12+(date.getUTCMonth()+1-firstMonth);
-  let match=false;
-  switch(event.repeat){
-   case 'daily':match=diff%interval===0;break;
-   case 'weekly':{
-    const weekStart=a-((firstWeekday+6)%7);
-    const weeks=Math.floor((dayN-weekStart)/7);
-    match=weeks%interval===0&&selected.includes(date.getUTCDay());break;
-   }
-   case 'monthly':match=months>=0&&months%interval===0&&date.getUTCDate()===firstDay;break;
-   case 'yearly':match=months>=0&&months%(12*interval)===0&&date.getUTCDate()===firstDay;break;
-   default:match=diff===0;
-  }
-  if(match)results.push({...event,occurs:day});
- }
- return results;
-}
-writerV83CalOccurrence=writerV9CalOccurrence;
-function writerV9CalSame(a,b){
- if(!a||!b)return false;
- for(const key of WRITER_V9_CAL_FIELDS){
-  const x=a[key],y=b[key];
-  if(Array.isArray(x)||Array.isArray(y)){
-   if(JSON.stringify(x||[])!==JSON.stringify(y||[]))return false;
-  }else if(String(x??'')!==String(y??''))return false;
- }
- return true;
-}
-async function writerV9CalUpdateSeries(view,old,transform){
- const file=view.app.vault.getAbstractFileByPath(old?.path);
- if(!(file instanceof TFile))throw Error(writerUi('Nota do evento não encontrada.','Event note not found.'));
- await view.app.vault.process(file,source=>{
-  const latest=writerV83CalParse(source,file.path);
-  if(!writerV9CalSame(latest,old))throw Error(writerUi('Evento alterado em outro lugar. Reabra antes de editar.','Event changed elsewhere. Reopen before editing.'));
-  const changed=transform(latest);
-  const valid=writerV83CalValid(changed);
-  if(!valid)throw Error(writerUi('Dados do evento inválidos.','Invalid event data.'));
-  const body=source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\s*/,'');
-  return writerV83CalFormat(valid,body);
- });
-}
-async function writerV9CalCreate(view,event){
- if(!view.app.vault.getAbstractFileByPath(WRITER_V83_CAL_FOLDER))
-  await view.app.vault.createFolder(WRITER_V83_CAL_FOLDER);
- const base=WRITER_V83_CAL_FOLDER+'/'+event.date+'-event';
- let filePath=base+'.md',index=2;
- while(view.app.vault.getAbstractFileByPath(filePath))filePath=base+'-'+index+++'.md';
- return view.app.vault.create(filePath,writerV83CalFormat(event));
-}
-async function writerV9CalExclude(view,event,date){
- if(!writerV83Date(date))throw Error('Invalid occurrence date.');
- await writerV9CalUpdateSeries(view,event,current=>({
-  ...current,exceptions:writerV9CalDates([...(current.exceptions||[]),date])
- }));
- await view.load();
-}
-function writerV9CalEventColor(event){
- const color=WRITER_V9_CAL_COLORS.includes(event.color)?event.color:'rose';
- return color;
-}
-
-// v3 module: src/v9/calendar-studio.js
-/* v9 calendar workspace: responsive mini-calendar, agenda, day/3-day/week timeline,
- * recurrence-aware event editor and localized settings. Only local Markdown data. */
-const WRITER_V9_CAL_VIEWS=['month','week','three','day','agenda'];
-const WRITER_V9_CAL_VIEW_OPTIONS=[['month','Mês','Month'],['week','Semana','Week'],['three','3 dias','3 days'],['day','Dia','Day'],['agenda','Agenda','Agenda']];
-const WRITER_V9_CAL_LOCATIONS=[['tab','Aba principal','Main tab'],['left','Barra lateral esquerda','Left sidebar'],['right','Barra lateral direita','Right sidebar']];
-const WRITER_V9_CAL_REPEAT=[['none','Não repetir','Does not repeat'],['daily','Diariamente','Daily'],['weekly','Semanalmente','Weekly'],['monthly','Mensalmente','Monthly'],['yearly','Anualmente','Yearly']];
-function writerV9CalendarMerge(settings){
- const prior=settings.v9Calendar&&typeof settings.v9Calendar==='object'&&!Array.isArray(settings.v9Calendar)?settings.v9Calendar:{};
- const cfg=settings.v9Calendar=Object.assign(prior,{
-  defaultView:'month',openLocation:'tab',showSidebar:true,showSidebarMobile:false,compactMonth:true,
-  startHour:7,endHour:21,maxMonthEvents:3,...prior
- });
- cfg.defaultView=WRITER_V9_CAL_VIEWS.includes(cfg.defaultView)?cfg.defaultView:'month';
- if(!WRITER_V9_CAL_LOCATIONS.some(([id])=>id===cfg.openLocation))cfg.openLocation='tab';
- cfg.showSidebar=cfg.showSidebar!==false;cfg.showSidebarMobile=cfg.showSidebarMobile===true;
- cfg.compactMonth=cfg.compactMonth!==false;
- cfg.startHour=Math.max(0,Math.min(20,Number.isFinite(Number(cfg.startHour))?Math.floor(Number(cfg.startHour)):7));
- cfg.endHour=Math.max(cfg.startHour+1,Math.min(24,Math.floor(Number(cfg.endHour)||21)));
- cfg.maxMonthEvents=Math.max(1,Math.min(5,Math.floor(Number(cfg.maxMonthEvents)||3)));
- return cfg;
-}
-const WRITER_V9_CALENDAR_FORMATTERS=new Map();
-function writerV9CalendarFormatter(locale,format){
- const key=String(locale)+'\u0000'+JSON.stringify(format||{});
- let formatter=WRITER_V9_CALENDAR_FORMATTERS.get(key);
- if(!formatter){
-  formatter=new Intl.DateTimeFormat(locale,format);
-  if(WRITER_V9_CALENDAR_FORMATTERS.size>=32)WRITER_V9_CALENDAR_FORMATTERS.clear();
-  WRITER_V9_CALENDAR_FORMATTERS.set(key,formatter);
- }
- return formatter;
-}
-function writerV9CalendarLabel(date,format){
- return writerV9CalendarFormatter(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
-}
-function writerV9CalendarWeek(date){
- const diff=(writerV9CalWeekday(date)+6)%7;
- return writerV83ShiftDay(date,-diff);
-}
-function writerV9CalendarPeriod(view){
- const selected=view.anchor,mode=view.mode;
- if(mode==='day')return {start:selected,end:selected};
- if(mode==='three')return {start:selected,end:writerV83ShiftDay(selected,2)};
- if(mode==='week')return {start:writerV9CalendarWeek(selected),end:writerV83ShiftDay(writerV9CalendarWeek(selected),6)};
- if(mode==='agenda')return {start:selected,end:writerV83ShiftDay(selected,29)};
- const d=new Date(selected+'T12:00:00');
- return {start:writerV83DateOf(new Date(d.getFullYear(),d.getMonth(),1)),
-  end:writerV83DateOf(new Date(d.getFullYear(),d.getMonth()+1,0))};
-}
-function writerV9CalRows(view,start,end){
- const rows=[];
- const category=view.writerV9CategoryFilter;
- for(const event of view.events){
-  if(category&&(event.category||'')!==category)continue;
-  rows.push(...writerV83CalOccurrence(event,start,end));
- }
- rows.sort((a,b)=>a.occurs.localeCompare(b.occurs)||(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title));
- return rows;
-}
-function writerV9CalButton(parent,label,icon,click,title){
- const btn=parent.createEl('button',{cls:'writer-v9-calendar-button',attr:{type:'button','aria-label':title||label,title:title||label}});
- if(icon)require('obsidian').setIcon(btn,icon);
- if(label)btn.createSpan({text:label});
- btn.addEventListener('click',click);
- return btn;
-}
-function writerV9CalEditor(view,occurrence){
- const event=occurrence||{date:view.anchor,repeat:'none'},old=event.path?{...event}:null;
- const recurring=Boolean(old&&old.repeat&&old.repeat!=='none');
- const occurrenceDate=event.occurs||event.date;
- const modal=new Modal(view.app),plugin=view.plugin;
- modal.onOpen=()=>{
-  modal.setTitle(old?writerUi('Editar evento','Edit event'):writerUi('Novo evento','New event'));
-  const root=modal.contentEl;root.empty();root.addClass('writer-v9-event-modal');
-  let scope='series';
-  const data={title:event.title||'',date:recurring?event.date:(event.date||view.anchor),
-   time:event.time||'',endTime:event.endTime||'',category:event.category||'',
-   location:event.location||'',details:event.details||'',color:event.color||'rose',
-   repeat:event.repeat||'none',repeatInterval:event.repeatInterval||1,
-   repeatUntil:event.repeatUntil||'',repeatDays:writerV9CalWeekdays(event.repeatDays),
-   exceptions:writerV9CalDates(event.exceptions),
-   recurrenceParent:event.recurrenceParent||'',recurrenceDate:event.recurrenceDate||''};
-  const addInput=(key,pt,en,type='text')=>{
-   const row=root.createEl('label',{cls:'writer-v9-event-field'});
-   row.createSpan({text:writerUi(pt,en)});
-   const control=row.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   control.value=String(data[key]||'');
-   control.addEventListener('input',()=>{data[key]=control.value;});
-   return control;
-  };
-  addInput('title','Título','Title');
-  const times=root.createDiv({cls:'writer-v9-event-grid'});
-  const field=(key,pt,en,type='text')=>{
-   const row=times.createEl('label',{cls:'writer-v9-event-field'});
-   row.createSpan({text:writerUi(pt,en)});
-   const input=row.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   input.value=String(data[key]||'');
-   input.addEventListener('input',()=>{data[key]=input.value;});
-   return input;
-  };
-  const dateInput=field('date','Data','Date','date');
-  field('time','Início · deixe vazio para dia inteiro','Starts · blank for all day','time');
-  field('endTime','Término','End time','time');
-  field('category','Categoria / calendário','Category / calendar');
-  addInput('location','Local','Location');
-  const colorRow=root.createEl('label',{cls:'writer-v9-event-field'});
-  colorRow.createSpan({text:writerUi('Cor','Color')});
-  const color=colorRow.createEl('select',{attr:{'aria-label':writerUi('Cor','Color')}});
-  for(const [id,pt,en] of [['rose','Rosa','Rose'],['orange','Laranja','Orange'],['amber','Amarelo','Amber'],['green','Verde','Green'],['blue','Azul','Blue'],['purple','Roxo','Purple'],['slate','Cinza','Slate']]){
-   const option=color.createEl('option',{text:writerUi(pt,en)});option.value=id;
-  }
-  color.value=data.color;
-  color.addEventListener('change',()=>{data.color=color.value;});
-  const repeatRow=root.createEl('label',{cls:'writer-v9-event-field'});
-  repeatRow.createSpan({text:writerUi('Repetição','Repeat')});
-  const repeat=repeatRow.createEl('select',{attr:{'aria-label':writerUi('Repetição','Repeat')}});
-  for(const [id,pt,en] of WRITER_V9_CAL_REPEAT){
-   const option=repeat.createEl('option',{text:writerUi(pt,en)});option.value=id;
-  }
-  repeat.value=data.repeat;
-  const recur=root.createDiv({cls:'writer-v9-event-recurrence'});
-  const recGrid=recur.createDiv({cls:'writer-v9-event-grid'});
-  const every=recGrid.createEl('label',{cls:'writer-v9-event-field'});
-  every.createSpan({text:writerUi('A cada (intervalo)','Every (interval)')});
-  const interval=every.createEl('input',{attr:{type:'number',min:'1',max:'52','aria-label':writerUi('Intervalo','Interval')}});
-  interval.value=String(data.repeatInterval);
-  interval.addEventListener('input',()=>{data.repeatInterval=interval.value;});
-  const until=recGrid.createEl('label',{cls:'writer-v9-event-field'});
-  until.createSpan({text:writerUi('Repetir até (opcional)','Repeat until (optional)')});
-  const untilInput=until.createEl('input',{attr:{type:'date','aria-label':writerUi('Repetir até','Repeat until')}});
-  untilInput.value=data.repeatUntil;untilInput.addEventListener('input',()=>{data.repeatUntil=untilInput.value;});
-  const days=recur.createDiv({cls:'writer-v9-event-weekdays'});
-  const weekdays=[['seg','Mon',1],['ter','Tue',2],['qua','Wed',3],['qui','Thu',4],['sex','Fri',5],['sáb','Sat',6],['dom','Sun',0]];
-  for(const [pt,en,n] of weekdays){
-   const label=days.createEl('label');
-   const check=label.createEl('input',{attr:{type:'checkbox','aria-label':writerUi(pt,en)}});
-   check.checked=data.repeatDays.includes(n);
-   check.addEventListener('change',()=>{
-    data.repeatDays=check.checked?[...new Set([...data.repeatDays,n])]:data.repeatDays.filter(x=>x!==n);
-   });
-   label.createSpan({text:writerUi(pt,en)});
-  }
-  const adjustRepeat=()=>{
-   recur.hidden=repeat.value==='none';
-   days.hidden=repeat.value!=='weekly';
-  };
-  repeat.addEventListener('change',()=>{data.repeat=repeat.value;adjustRepeat();});adjustRepeat();
-  const details=root.createEl('label',{cls:'writer-v9-event-field'});
-  details.createSpan({text:writerUi('Descrição','Description')});
-  const textarea=details.createEl('textarea',{attr:{rows:'3','aria-label':writerUi('Descrição','Description')}});
-  textarea.value=data.details;textarea.addEventListener('input',()=>{data.details=textarea.value;});
-  if(recurring){
-   const scopeRow=root.createEl('label',{cls:'writer-v9-event-field'});
-   scopeRow.createSpan({text:writerUi('Alterar','Change')});
-   const pick=scopeRow.createEl('select',{attr:{'aria-label':writerUi('Escopo da alteração','Change scope')}});
-   for(const [id,pt,en] of [['single','Somente esta ocorrência','This occurrence only'],['series','Toda a série','Entire series']]){
-    const opt=pick.createEl('option',{text:writerUi(pt,en)});opt.value=id;
-   }
-   scope='single';pick.value=scope;
-   const sync=()=>{
-    scope=pick.value;
-    if(scope==='single'){
-     dateInput.value=occurrenceDate;data.date=occurrenceDate;
-     repeat.value='none';data.repeat='none';
-     repeat.disabled=true;adjustRepeat();
-    }else{
-     dateInput.value=old.date;data.date=old.date;
-     repeat.disabled=false;repeat.value=old.repeat;data.repeat=old.repeat;adjustRepeat();
-    }
-   };
-   pick.addEventListener('change',sync);sync();
-  }
-  const status=root.createEl('p',{cls:'writer-v83-cal-status',attr:{role:'status'}});
-  const actions=root.createDiv({cls:'writer-v83-cal-form-actions'});
-  const save=writerV9CalButton(actions,writerUi('Salvar','Save'),'check',async()=>{
-   const valid=writerV83CalValid(data);
-   if(!valid){status.setText(writerUi('Confira título, data, intervalo e horários.','Check title, date, interval and times.'));return;}
-   save.disabled=true;
-   try{
-    if(recurring&&scope==='single'){
-     const single={...valid,repeat:'none',repeatInterval:1,repeatUntil:'',repeatDays:[],exceptions:[],
-      recurrenceParent:old.path,recurrenceDate:occurrenceDate};
-     // Create first, then exclude original occurrence; rollback a newly created note on conflict.
-     const created=await writerV9CalCreate(view,single);
-     try{await writerV9CalExclude(view,old,occurrenceDate);}
-     catch(error){await view.app.vault.trash(created,false);throw error;}
-    }else await view.save(valid,old);
-    modal.close();
-   }catch(error){status.setText(String(error.message||error));save.disabled=false;}
-  });
-  save.addClass('mod-cta');
-  if(old?.path){
-   writerV9CalButton(actions,writerUi('Nota','Open note'),'file-text',()=>{
-    const file=view.app.vault.getAbstractFileByPath(old.path);
-    if(file instanceof TFile){modal.close();void view.app.workspace.getLeaf('tab').openFile(file);}
-   });
-   const remove=writerV9CalButton(actions,recurring?writerUi('Excluir ocorrência','Delete occurrence'):writerUi('Excluir evento','Delete event'),'trash-2',async()=>{
-    if(remove.dataset.confirm!=='yes'){
-     remove.dataset.confirm='yes';
-     remove.setText(writerUi('Confirmar exclusão','Confirm deletion'));
-     return;
-    }
-    remove.disabled=true;
-    try{
-     if(recurring&&scope==='single')await writerV9CalExclude(view,old,occurrenceDate);
-     else{
-      const file=view.app.vault.getAbstractFileByPath(old.path);
-      if(!(file instanceof TFile))throw Error(writerUi('Nota não encontrada.','Note not found.'));
-      const content=await view.app.vault.cachedRead(file);
-      if(!writerV9CalSame(writerV83CalParse(content,file.path),old))
-       throw Error(writerUi('Evento alterado em outro lugar.','Event changed elsewhere.'));
-      await view.app.vault.trash(file,false);await view.load();
-     }
-     modal.close();
-    }catch(e){status.setText(String(e.message||e));remove.disabled=false;}
-   });
-   remove.addClass('writer-v9-event-delete');
-  }
-  writerV9CalButton(actions,writerUi('Cancelar','Cancel'),null,()=>modal.close());
- };
- modal.open();
-}
-const writerV9OldCalendarOpen=WriterV83CalendarView.prototype.onOpen;
-WriterV83CalendarView.prototype.onOpen=async function(){
- const cfg=writerV9CalendarMerge(this.plugin.settings);
- const docked=Boolean(writerV1010SideForLeaf(this.app.workspace,this.leaf));
- this.mode=docked?'agenda':cfg.defaultView;
- this.writerV9SidebarOpen=!docked&&(writerV8HomeIsMobile(this.plugin)?cfg.showSidebarMobile:cfg.showSidebar);
- this.writerV9CategoryFilter='';
- await writerV9OldCalendarOpen.call(this);
-};
-WriterV83CalendarView.prototype.range=function(){return writerV9CalendarPeriod(this);};
-WriterV83CalendarView.prototype.save=async function(event,old){
- const valid=writerV83CalValid(event);
- if(!valid)throw Error(writerUi('Dados de evento inválidos.','Invalid event data.'));
- let file;
- if(old?.path){
-  await writerV9CalUpdateSeries(this,old,()=>valid);
-  file=this.app.vault.getAbstractFileByPath(old.path);
- }else file=await writerV9CalCreate(this,valid);
- await this.load();return file;
-};
-WriterV83CalendarView.prototype.edit=function(event){writerV9CalEditor(this,event);};
-function writerV9MiniMonth(view,parent){
- const d=new Date(view.anchor+'T12:00:00'),year=d.getFullYear(),month=d.getMonth();
- const header=parent.createDiv({cls:'writer-v9-mini-header'});
- header.createEl('strong',{text:writerV9CalendarLabel(writerV83DateOf(new Date(year,month,1)),{month:'long',year:'numeric'})});
- const grid=parent.createDiv({cls:'writer-v9-mini-month'});
- for(let i=0;i<7;i++)grid.createSpan({text:writerV9CalendarLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'narrow'})});
- const first=new Date(year,month,1),pad=(first.getDay()+6)%7;
- for(let i=0;i<pad;i++)grid.createSpan({text:''});
- const count=new Date(year,month+1,0).getDate();
- for(let i=1;i<=count;i++){
-  const date=writerV83DateOf(new Date(year,month,i));
-  const btn=grid.createEl('button',{text:String(i),cls:'writer-v9-mini-date'+(date===view.anchor?' is-selected':'')+(date===writerV83DateOf(new Date())?' is-today':'')});
-  btn.addEventListener('click',()=>{view.anchor=date;view.render();});
- }
-}
-function writerV9CalendarSidebar(view,parent){
- const section=parent.createEl('aside',{cls:'writer-v9-calendar-side',attr:{'aria-label':writerUi('Navegação e eventos','Navigation and events')}});
- writerV9MiniMonth(view,section);
- const add=writerV9CalButton(section,writerUi('Criar evento','Create event'),'plus',()=>view.edit({date:view.anchor}));
- add.addClass('writer-v9-calendar-create');
- const categories=[...new Set(view.events.map(e=>e.category||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b));
- const filter=section.createDiv({cls:'writer-v9-calendar-filters'});
- filter.createEl('h4',{text:writerUi('Calendários','Calendars')});
- const select=filter.createEl('select',{attr:{'aria-label':writerUi('Filtrar calendário','Filter calendar')}});
- const all=select.createEl('option',{text:writerUi('Todos os eventos','All events')});all.value='';
- for(const name of categories){const option=select.createEl('option',{text:name});option.value=name;}
- select.value=view.writerV9CategoryFilter||'';
- select.addEventListener('change',()=>{view.writerV9CategoryFilter=select.value;view.render();});
- const up=section.createDiv({cls:'writer-v9-calendar-upcoming'});
- up.createEl('h4',{text:writerUi('Próximos eventos','Upcoming events')});
- const from=writerV83DateOf(new Date()),rows=writerV9CalRows(view,from,writerV83ShiftDay(from,29)).slice(0,12);
- if(!rows.length)up.createEl('p',{text:writerUi('Nenhum evento nos próximos 30 dias.','No events in the next 30 days.'),cls:'writer-v83-cal-muted'});
- for(const row of rows){
-  const btn=up.createEl('button',{cls:'writer-v9-upcoming-event'});
-  const day=writerV9CalendarLabel(row.occurs,{day:'2-digit',month:'short'});
-  btn.createSpan({cls:'writer-v9-upcoming-date',text:day});
-  const detail=btn.createSpan({cls:'writer-v9-upcoming-info'});
-  detail.createEl('strong',{text:row.title});
-  if(row.time)detail.createSpan({text:row.time});
-  btn.addEventListener('click',()=>view.edit(row));
- }
-}
-function writerV9CalendarEntry(view,parent,event,short=false){
- const btn=parent.createEl('button',{cls:'writer-v9-calendar-event color-'+writerV9CalEventColor(event),
-  attr:{type:'button',title:[event.time,event.title,event.location].filter(Boolean).join(' · ')}});
- if(event.repeat!=='none'){
-  const mark=btn.createSpan({cls:'writer-v9-calendar-repeat'});
-  require('obsidian').setIcon(mark,'repeat-2');
- }
- btn.createSpan({text:(event.time?event.time+' ':'')+event.title});
- if(!short&&event.location)btn.createSpan({cls:'writer-v9-calendar-event-meta',text:event.location});
- btn.addEventListener('click',()=>view.edit(event));
- return btn;
-}
-function writerV9CalendarMonth(view,parent,range,rows){
- const dayMap=new Map();
- for(const event of rows){if(!dayMap.has(event.occurs))dayMap.set(event.occurs,[]);dayMap.get(event.occurs).push(event);}
- const grid=parent.createDiv({cls:'writer-v9-calendar-month'});
- for(let i=0;i<7;i++)grid.createSpan({cls:'writer-v9-calendar-weekday',text:writerV9CalendarLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'})});
- const firstDay=writerV9CalendarWeek(range.start),lastDay=writerV83ShiftDay(range.end,(7-(writerV9CalWeekday(range.end)+6)%7-1)%7);
- const cfg=view.plugin.settings.v9Calendar,today=writerV83DateOf(new Date());
- for(let day=firstDay;day<=lastDay;day=writerV83ShiftDay(day,1)){
-  const outside=day<range.start||day>range.end,selected=day===view.anchor;
-  const box=grid.createDiv({cls:'writer-v9-calendar-month-day'+(outside?' is-outside':'')+
-   (day===today?' is-today':'')+(selected?' is-selected':'')});
-  const header=box.createDiv({cls:'writer-v9-calendar-month-dayhead'});
-  const dateButton=writerV9CalButton(header,String(Number(day.slice(-2))),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  },writerV9CalendarLabel(day,{weekday:'long',day:'numeric',month:'long'}));
-  if(selected)dateButton.setAttribute('aria-current','date');
-  const events=dayMap.get(day)||[];
-  const visible=cfg.compactMonth?cfg.maxMonthEvents:5;
-  for(const event of events.slice(0,visible))writerV9CalendarEntry(view,box,event,true);
-  if(events.length>visible)writerV9CalButton(box,'+'+(events.length-visible),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  },writerUi('Ver todos os eventos','See all events'));
-  if(!outside)box.addEventListener('click',event=>{
-   if(event.target===box&&event.detail<2)view.edit({date:day});
-  });
- }
-}
-function writerV9CalendarAgenda(view,parent,range,rows){
- const list=parent.createDiv({cls:'writer-v9-calendar-agenda'});
- const grouped=new Map();
- for(const event of rows){if(!grouped.has(event.occurs))grouped.set(event.occurs,[]);grouped.get(event.occurs).push(event);}
- for(let day=range.start;day<=range.end;day=writerV83ShiftDay(day,1)){
-  if(!grouped.has(day)&&view.mode==='agenda')continue;
-  const group=list.createDiv({cls:'writer-v9-calendar-agenda-day'});
-  const head=group.createDiv({cls:'writer-v9-calendar-agenda-header'});
-  writerV9CalButton(head,writerV9CalendarLabel(day,{weekday:'long',day:'numeric',month:'long'}),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  });
-  writerV9CalButton(head,'','plus',()=>view.edit({date:day}),writerUi('Criar evento','Create event'));
-  const events=group.createDiv({cls:'writer-v9-calendar-agenda-events'});
-  if(!grouped.has(day))events.createEl('span',{cls:'writer-v83-cal-muted',text:writerUi('Sem eventos','No events')});
-  for(const event of grouped.get(day)||[])writerV9CalendarEntry(view,events,event);
- }
- if(!rows.length)list.createEl('p',{text:writerUi('Não há eventos neste período.','No events in this period.'),cls:'writer-v83-cal-muted'});
-}
-function writerV9CalTimeSlot(view,parent,date,time=''){
- const day=writerV9CalendarLabel(date,{weekday:'long',day:'numeric',month:'long'});
- const label=time?writerUi('Criar evento em ','Create event on ')+day+writerUi(' às ',' at ')+time:
-  writerUi('Criar evento para o dia inteiro: ','Create all-day event: ')+day;
- const button=parent.createEl('button',{cls:'writer-v9-calendar-slot-add',attr:{type:'button','aria-label':label,title:label}});
- button.addEventListener('click',()=>view.edit(time?{date,time}:{date}));
-}
-function writerV9CalendarTimegrid(view,parent,range,rows){
- const days=[];
- for(let date=range.start;date<=range.end;date=writerV83ShiftDay(date,1))days.push(date);
- const cfg=view.plugin.settings.v9Calendar;
- const board=parent.createDiv({cls:'writer-v9-calendar-timegrid',attr:{role:'group','aria-label':writerUi('Agenda por horário','Time schedule')}});
- board.style.setProperty('--writer-v9-day-count',String(days.length));
- board.createDiv({cls:'writer-v9-calendar-time-corner'});
- for(const day of days){
-  const head=board.createDiv({cls:'writer-v9-calendar-time-head'});
-  writerV9CalButton(head,writerV9CalendarLabel(day,{weekday:'short',day:'numeric',month:'short'}),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  });
- }
- const daily=new Map(days.map(d=>[d,rows.filter(e=>e.occurs===d)]));
- board.createDiv({cls:'writer-v9-calendar-all-day-label',text:writerUi('Dia inteiro','All day')});
- for(const day of days){
-  const all=board.createDiv({cls:'writer-v9-calendar-time-slot is-all-day'});
-  for(const event of daily.get(day).filter(e=>!e.time))writerV9CalendarEntry(view,all,event,true);
-  writerV9CalTimeSlot(view,all,day);
- }
- for(let hour=cfg.startHour;hour<cfg.endHour;hour++){
-  const time=String(hour).padStart(2,'0')+':00';
-  board.createDiv({cls:'writer-v9-calendar-hour-label',text:time});
-  for(const day of days){
-   const cell=board.createDiv({cls:'writer-v9-calendar-time-slot'});
-   for(const event of daily.get(day).filter(e=>e.time&&Number(e.time.slice(0,2))===hour))
-    writerV9CalendarEntry(view,cell,event,true);
-   writerV9CalTimeSlot(view,cell,day,time);
-  }
- }
- const other=rows.filter(e=>e.time&&(Number(e.time.slice(0,2))<cfg.startHour||Number(e.time.slice(0,2))>=cfg.endHour));
- if(other.length){
-  const outside=parent.createDiv({cls:'writer-v9-calendar-other-times'});
-  outside.createEl('h4',{text:writerUi('Eventos fora dos horários exibidos','Events outside visible hours')});
-  for(const event of other)writerV9CalendarEntry(view,outside,event);
- }
-}
-WriterV83CalendarView.prototype.render=function(){
- if(this.disposed)return;
- const scroll=this.contentEl.scrollTop||0,root=this.contentEl;
- root.empty();root.addClass('writer-v83-calendar','writer-v9-calendar');
- const top=root.createDiv({cls:'writer-v9-calendar-header'});
- const heading=top.createDiv({cls:'writer-v9-calendar-heading'});
- heading.createEl('h2',{text:writerUi('Calendário','Calendar')});
- heading.createEl('p',{cls:'writer-v9-calendar-subtitle',text:writerUi('Planeje seu tempo, sem sair do cofre','Plan your time, inside your vault')});
- const toolbar=top.createDiv({cls:'writer-v9-calendar-actions'});
- writerV9CalButton(toolbar,'','panel-left',()=>{
-  this.writerV9SidebarOpen=!this.writerV9SidebarOpen;this.render();
- },writerUi('Mostrar/ocultar painel lateral','Toggle calendar sidebar'));
- writerV9CalButton(toolbar,writerUi('Hoje','Today'),null,()=>{this.anchor=writerV83DateOf(new Date());this.render();});
- if(writerV1010SideForLeaf(this.app.workspace,this.leaf)!=='right'){
-  writerV9CalButton(toolbar,'','panel-right-open',()=>void this.plugin.writerCalendarOpenIn?.('right',this.anchor),
-   writerUi('Abrir na barra lateral direita','Open in right sidebar'));
- }
- const move=delta=>{
-  if(this.mode==='month'){
-   const d=new Date(this.anchor+'T12:00:00');d.setDate(1);d.setMonth(d.getMonth()+delta);
-   this.anchor=writerV83DateOf(d);
-  }else this.anchor=writerV83ShiftDay(this.anchor,delta*(this.mode==='week'?7:this.mode==='three'?3:this.mode==='agenda'?30:1));
-  this.render();
- };
- writerV9CalButton(toolbar,'','chevron-left',()=>move(-1),writerUi('Período anterior','Previous period'));
- writerV9CalButton(toolbar,'','chevron-right',()=>move(1),writerUi('Próximo período','Next period'));
- const select=toolbar.createEl('select',{cls:'writer-v9-calendar-view-select',attr:{'aria-label':writerUi('Visualização','View')}});
- for(const [id,pt,en] of WRITER_V9_CAL_VIEW_OPTIONS){const option=select.createEl('option',{text:writerUi(pt,en)});option.value=id;}
- select.value=this.mode;
- select.addEventListener('change',()=>{this.mode=select.value;this.render();});
- const add=writerV9CalButton(toolbar,writerUi('Evento','Event'),'plus',()=>this.edit({date:this.anchor}));
- add.addClass('mod-cta');
- const range=this.range(),rows=writerV9CalRows(this,range.start,range.end);
- const title=root.createDiv({cls:'writer-v9-calendar-period'});
- const periodText=this.mode==='month'?
-  writerV9CalendarLabel(range.start,{month:'long',year:'numeric'}):
-  writerV9CalendarLabel(range.start,{day:'numeric',month:'short',year:'numeric'})+
-   (range.start!==range.end?' — '+writerV9CalendarLabel(range.end,{day:'numeric',month:'short',year:'numeric'}):'');
- title.createEl('h3',{text:periodText});
- title.createSpan({text:rows.length+' '+writerUi(rows.length===1?'evento':'eventos',rows.length===1?'event':'events')});
- const layout=root.createDiv({cls:'writer-v9-calendar-layout'+(this.writerV9SidebarOpen?' has-sidebar':'')});
- if(this.writerV9SidebarOpen)writerV9CalendarSidebar(this,layout);
- const content=layout.createDiv({cls:'writer-v9-calendar-main'});
- if(this.mode==='month')writerV9CalendarMonth(this,content,range,rows);
- else if(this.mode==='agenda')writerV9CalendarAgenda(this,content,range,rows);
- else writerV9CalendarTimegrid(this,content,range,rows);
- root.scrollTop=scroll;
-};
-function writerV9CalendarSettings(plugin,panel){
- const cfg=plugin.settings.v9Calendar;
- panel.createEl('h3',{text:writerUi('Calendário · visualização e eventos','Calendar · layout and events')});
- const refresh=()=>{
-  for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V83_CAL_VIEW)||[]){
-   if(leaf.view instanceof WriterV83CalendarView)leaf.view.render();
-  }
- };
- new Setting(panel).setName(writerUi('Abrir o calendário em','Open calendar in'))
-  .setDesc(writerUi('Escolha onde o comando principal abre o calendário.','Choose where the main calendar command opens.'))
-  .addDropdown(drop=>{
-   for(const [id,pt,en] of WRITER_V9_CAL_LOCATIONS)drop.addOption(id,writerUi(pt,en));
-   drop.setValue(cfg.openLocation).onChange(async value=>{cfg.openLocation=value;await plugin.saveSettings();});
-  });
- new Setting(panel).setName(writerUi('Vista inicial','Default view')).addDropdown(drop=>{
-  for(const [id,pt,en] of WRITER_V9_CAL_VIEW_OPTIONS)drop.addOption(id,writerUi(pt,en));
-  drop.setValue(cfg.defaultView).onChange(async value=>{cfg.defaultView=value;await plugin.saveSettings();});
- });
- for(const [key,pt,en] of [
-  ['showSidebar','Painel lateral no computador','Desktop sidebar'],
-  ['showSidebarMobile','Painel lateral no celular inicialmente','Initial mobile sidebar'],
-  ['compactMonth','Mês compacto','Compact month']
- ]){
-  new Setting(panel).setName(writerUi(pt,en)).addToggle(toggle=>toggle.setValue(cfg[key]).onChange(async value=>{
-   cfg[key]=value;await plugin.saveSettings();
-   if(key==='showSidebar'||key==='showSidebarMobile'){
-    const mobile=writerV8HomeIsMobile(plugin);
-    if((mobile&&key==='showSidebarMobile')||(!mobile&&key==='showSidebar')){
-     for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V83_CAL_VIEW)||[])
-      if(leaf.view instanceof WriterV83CalendarView)leaf.view.writerV9SidebarOpen=value;
-    }
-   }
-   refresh();
-  }));
- }
- new Setting(panel).setName(writerUi('Máximo de eventos por dia no mês','Maximum month events per day'))
-  .addSlider(slider=>slider.setLimits(1,5,1).setValue(cfg.maxMonthEvents).setDynamicTooltip().onChange(async value=>{
-   cfg.maxMonthEvents=value;await plugin.saveSettings();refresh();
-  }));
- const hourSliders={};
- for(const [key,pt,en,min,max] of [['startHour','Hora inicial da grade','Timeline start hour',0,20],
-  ['endHour','Hora final da grade','Timeline end hour',1,24]]){
-  new Setting(panel).setName(writerUi(pt,en)).addSlider(slider=>{
-   hourSliders[key]=slider;
-   slider.setLimits(min,max,1).setValue(cfg[key]).setDynamicTooltip().onChange(async value=>{
-    cfg[key]=value;writerV9CalendarMerge(plugin.settings);
-    for(const [field,control] of Object.entries(hourSliders))control.setValue(cfg[field]);
-    await plugin.saveSettings();refresh();
-   });
-  });
- }
- new Setting(panel).setName(writerUi('Abrir calendário de escrita','Open writing calendar'))
-  .addButton(button=>button.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerCalendarOpen?.()));
 }
 
 // v3 module: src/v9/soundscapes.js
@@ -24140,7 +22876,6 @@ function writerV9215SlashActions(){
   block('character-voice','Voz da personagem','Character voice','writing diálogo dialogue','name: Ana\n---\nWrite a line of dialogue.','name: Ana\n---\nEscreva uma fala.'),
   block('beat-sheet','Batidas da história','Story beats','writing outline','---\nOpening | Ana finds a map.','---\nAbertura | Ana encontra um mapa.'),
   block('editor-note','Nota de revisão','Editorial note','writing revisão edit','---\nWhat needs revision?','---\nO que precisa de revisão?'),
-  block('media-gallery','Galeria de mídias','Media gallery','writer-media-gallery fotos imagens pictures','type: all'),
   block('folder-overview','Visão geral da pasta','Folder overview','writer-folder-overview explorer','style: cards'),
   block('columns','Colunas Markdown','Markdown columns','layout','columns: 2\n### Notes\n--- end-column ---\n### References',
    'columns: 2\n### Notas\n--- end-column ---\n### Referências'),
@@ -26607,158 +25342,6 @@ function writerV101EnhancementsSettings(plugin,panel,{includeAdvanced=true}={}){
  if(typeof writerV1010Settings==='function')writerV1010Settings(plugin,panel);
 }
 
-// v3 module: src/v10/calendar-exchange.js
-/* RFC 5545 subset for offline .ics import/export; never connects to remote calendars. */
-function writerV101CalendarExchangeMerge(settings){
- const old=settings.v101CalendarExchange&&typeof settings.v101CalendarExchange==='object'?settings.v101CalendarExchange:{};
- const cfg=settings.v101CalendarExchange={enabled:true,maxImport:150, ...old};
- cfg.maxImport=Math.max(10,Math.min(300,Number(cfg.maxImport)||150));
- return cfg;
-}
-function writerV101IcsUnescape(raw){
- return String(raw||'').replace(/\\n/gi,'\n').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
-}
-function writerV101IcsDate(value){
- const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(value||''));
- if(!m)return null;
- const day=m[1]+'-'+m[2]+'-'+m[3],time=m[4]?m[4]+':'+m[5]:'';
- if(typeof writerV83Date==='function'&&!writerV83Date(day))return null;
- if(m[7]){
-  const date=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5]),Number(m[6]||0)));
-  if(!Number.isFinite(date.getTime()))return null;
-  return {date:writerV83DateOf(date),time:String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0')};
- }
- return {date:day,time};
-}
-function writerV101IcsParse(text,limit=150){
- const raw=String(text||'');
- if(raw.length>500000||!raw.includes('BEGIN:VCALENDAR'))return [];
- const lines=raw.replace(/\r\n[ \t]/g,'').replace(/\r/g,'').split('\n');
- let current=null;const events=[];
- for(const line of lines){
-  if(line.trim()==='BEGIN:VEVENT'){current={};continue;}
-  if(line.trim()==='END:VEVENT'){
-   if(current){
-    const from=writerV101IcsDate(current.DTSTART);
-    if(from&&current.SUMMARY){
-     const to=writerV101IcsDate(current.DTEND);
-     const type=/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(current.RRULE||'')?.[1]?.toLowerCase()||'none';
-     events.push({title:writerV101IcsUnescape(current.SUMMARY).slice(0,160),
-      date:from.date,time:from.time,endTime:to?.date===from.date?to.time:'',
-      repeat:type,description:writerV101IcsUnescape(current.DESCRIPTION||'').slice(0,2000),
-      uid:String(current.UID||'').slice(0,250)});
-    }
-   }
-   current=null;if(events.length>=limit)break;continue;
-  }
-  if(!current)continue;
-  const m=/^([A-Z-]+)(?:;[^:]*)?:(.*)$/.exec(line);
-  if(m&&['SUMMARY','DTSTART','DTEND','RRULE','DESCRIPTION','UID'].includes(m[1]))current[m[1]]=m[2];
- }
- return events;
-}
-function writerV101IcsEscape(value){
- return String(value||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;').slice(0,10000);
-}
-function writerV101IcsEncodeDate(date,time){
- return String(date||'').replace(/-/g,'')+(time?'T'+String(time).replace(':','')+'00':'');
-}
-function writerV101IcsExport(events){
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Basic AI Tool for Writers//Calendar Exchange//EN','CALSCALE:GREGORIAN'];
- for(const event of events.slice(0,900)){
-  if(!event.date||!event.title)continue;
-  const uid='basic-ai-'+String(event.path||event.title+'-'+event.date).replace(/[^a-zA-Z0-9-]/g,'-').slice(0,170)+'@local';
-  lines.push('BEGIN:VEVENT','UID:'+uid,'SUMMARY:'+writerV101IcsEscape(event.title),
-   (event.time?'DTSTART:':'DTSTART;VALUE=DATE:')+writerV101IcsEncodeDate(event.date,event.time));
-  // Set a valid one-hour default for timed events; one-day for all-day dates.
-  if(event.time){
-   const [h,m]=event.time.split(':').map(Number);
-   const end=event.endTime||String((h+1)%24).padStart(2,'0')+':'+String(m).padStart(2,'0');
-   lines.push('DTEND:'+writerV101IcsEncodeDate(event.date,end));
-  }
-  if(['daily','weekly','monthly','yearly'].includes(event.repeat))lines.push('RRULE:FREQ='+event.repeat.toUpperCase());
-  lines.push('END:VEVENT');
- }
- lines.push('END:VCALENDAR');
- return lines.join('\r\n')+'\r\n';
-}
-async function writerV101IcsSave(plugin,text,pathPrefix){
- const folder=WRITER_V83_CAL_FOLDER;
- if(!plugin.app.vault.getAbstractFileByPath(folder))await plugin.app.vault.createFolder(folder);
- const stamp=new Date().toISOString().replace(/[:.]/g,'-');
- let path=folder+'/'+pathPrefix+'-'+stamp+'.ics',i=2;
- while(plugin.app.vault.getAbstractFileByPath(path))path=folder+'/'+pathPrefix+'-'+stamp+'-'+i+++'.ics';
- return plugin.app.vault.create(path,text);
-}
-async function writerV101IcsImport(plugin,source){
- const text=await plugin.app.vault.read(source);
- const events=writerV101IcsParse(text,plugin.settings.v101CalendarExchange.maxImport);
- if(!events.length){new Notice(writerUi('Nenhum evento válido encontrado.','No valid events found.'));return;}
- const folder=WRITER_V83_CAL_FOLDER,modal=new Modal(plugin.app);
- modal.setTitle(writerUi('Importar eventos do ICS','Import ICS calendar events'));
- modal.onOpen=()=>{
-  const root=modal.contentEl;root.empty();
-  root.createEl('p',{text:events.length+' '+writerUi('eventos serão importados como notas Markdown novas. Notas existentes nunca são substituídas.','events will be imported as new Markdown notes. Existing notes are never overwritten.')});
-  root.createEl('small',{text:events.slice(0,12).map(e=>e.date+' · '+e.title).join('\n'),cls:'writer-v101-ics-preview'});
-  new Setting(root).addButton(btn=>btn.setButtonText(writerUi('Criar eventos','Create events')).setCta().onClick(async()=>{
-   btn.setDisabled(true);let count=0;
-   try{
-    if(!plugin.app.vault.getAbstractFileByPath(folder))await plugin.app.vault.createFolder(folder);
-    const existing=await writerV83CalEvents(plugin);
-    const signatures=new Set(existing.map(e=>e.title+'|'+e.date+'|'+e.time));
-    for(const event of events){
-     const signature=event.title+'|'+event.date+'|'+event.time;
-     if(signatures.has(signature))continue;
-     const valid=writerV83CalValid(event);if(!valid)continue;
-     let path=folder+'/'+event.date+'-ics-event.md',n=2;
-     while(plugin.app.vault.getAbstractFileByPath(path))path=folder+'/'+event.date+'-ics-event-'+n+++'.md';
-     const body=(event.description||'').replace(/^---/gm,'\\---');
-     await plugin.app.vault.create(path,writerV83CalFormat(valid,body));
-     signatures.add(signature);count++;
-    }
-    modal.close();new Notice(count+' '+writerUi('novos eventos importados.','new events imported.'));
-   }catch(error){new Notice(writerUi('Importação interrompida após ','Import stopped after ')+count+': '+String(error.message||error));}
-   finally{btn.setDisabled(false);}
-  }));
- };
- modal.open();
-}
-function writerV101IcsChoose(plugin){
- const files=plugin.app.vault.getFiles?.().filter(f=>String(f.extension).toLowerCase()==='ics'&&Number(f.stat?.size||0)<500000)||[];
- if(!files.length){new Notice(writerUi('Coloque um arquivo .ics no cofre para importá-lo.','Place a .ics file in your vault to import it.'));return;}
- const ModalClass=require('obsidian').FuzzySuggestModal;
- const modal=new (class extends ModalClass{
-  getItems(){return files;}
-  getItemText(file){return file.path;}
-  onChooseItem(file){void writerV101IcsImport(plugin,file).catch(error=>new Notice(String(error.message||error)));}
- })(plugin.app);
- modal.setPlaceholder(writerUi('Escolha um arquivo ICS do cofre…','Choose an ICS file from the vault…'));modal.open();
-}
-function writerV101RegisterCalendarExchange(plugin){
- plugin.addCommand({id:'v101-calendar-import-ics',name:writerUi('Calendário: importar arquivo ICS local','Calendar: import local ICS file'),
-  callback:()=>writerV101IcsChoose(plugin)});
- plugin.addCommand({id:'v101-calendar-export-ics',name:writerUi('Calendário: exportar agenda para ICS','Calendar: export schedule to ICS'),
-  callback:async()=>{
-   const events=await writerV83CalEvents(plugin);
-   if(!events.length){new Notice(writerUi('Nenhum evento para exportar.','No events to export.'));return;}
-   try{const file=await writerV101IcsSave(plugin,writerV101IcsExport(events),'calendar-export');
-    new Notice(writerUi('ICS criado em ','ICS created at ')+file.path);}
-   catch(error){new Notice(String(error.message||error));}
-  }});
-}
-function writerV101CalendarExchangeSettings(plugin,panel){
- const cfg=plugin.settings.v101CalendarExchange;
- panel.createEl('h3',{text:writerUi('Intercâmbio de calendário (.ics)','Calendar exchange (.ics)')});
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('Importação/exportação manual e offline. Não sincroniza Google Calendar ou outros serviços online.','Manual offline import/export; does not sync Google Calendar or online services.')});
- new Setting(panel).setName(writerUi('Limite de importação por vez','Events per import'))
-  .addSlider(s=>s.setLimits(10,300,10).setDynamicTooltip().setValue(cfg.maxImport)
-   .onChange(async v=>{cfg.maxImport=v;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Importar ICS','Import ICS'))
-  .addButton(b=>b.setButtonText(writerUi('Escolher arquivo','Choose file')).onClick(()=>writerV101IcsChoose(plugin)));
- new Setting(panel).setName(writerUi('Exportar agenda','Export calendar'))
-  .addButton(b=>b.setButtonText(writerUi('Exportar','Export')).onClick(()=>plugin.app.commands.executeCommandById(plugin.manifest.id+':v101-calendar-export-ics')));
-}
-
 // v3 module: src/v10/image-inserter.js
 /* v10.2 built-in image search and insertion. Does not use third-party proxy.
  * Online queries are explicit; photo credits and licenses must be respected. */
@@ -28896,155 +27479,6 @@ function writerV107StudySettings(plugin,panel){
  panel.createEl('p',{cls:'setting-item-description',text:writerUi('Exporta texto TSV compatível com importação Anki. Não lê arquivos .apkg nem inclui sincronização AnkiWeb.','Exports Anki-compatible TSV text. Does not read .apkg or sync with AnkiWeb.')});
 }
 
-// v3 module: src/v10/calendar-feeds.js
-/* Optional HTTPS iCalendar subscriptions. Read-only upstream, append-only local imports. */
-const writerV107CalendarSessions=new WeakMap();
-function writerV107CalendarSession(plugin,renew=false){
- const previous=writerV107CalendarSessions.get(plugin);
- if(previous&&(!previous.closed||!renew))return previous;
- const session={closed:false,registered:false,run:null,revision:0,automaticRevision:0,lastAutomatic:null,stopInterval:null};
- writerV107CalendarSessions.set(plugin,session);
- plugin.register?.(()=>{
-  session.closed=true;
-  session.stopInterval?.();
-  session.stopInterval=null;
- });
- return session;
-}
-function writerV107CalendarConfig(settings){
- const old=settings.v107Feeds&&typeof settings.v107Feeds==='object'&&!Array.isArray(settings.v107Feeds)?settings.v107Feeds:{};
- const urls=Array.isArray(old.urls)?Array.from(old.urls.slice(0,5),value=>typeof value==='string'?value:''):[];
- return settings.v107Feeds=Object.assign(old,{enabled:false,autoSync:false,intervalHours:6,urls,maxEvents:160,...old,
-  urls,intervalHours:Math.max(1,Math.min(24,Number(old.intervalHours)||6)),maxEvents:Math.max(20,Math.min(300,Number(old.maxEvents)||160))});
-}
-function writerV107CalendarUrl(value){
- const text=String(value||'').trim();
- if(text.length>1500||!/^https:\/\//i.test(text))return '';
- try{
-  const url=new URL(text);
-  if(url.username||url.password||url.port&&url.port!=='443'||url.hash)return '';
-  if(!url.hostname.includes('.')||/^(localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1)/i.test(url.hostname))return '';
-  return url.toString();
- }catch(_){return '';}
-}
-function writerV107CalendarHash(value){
- let hash=2166136261;
- for(const ch of String(value)){hash=Math.imul(hash^ch.charCodeAt(0),16777619);}
- return (hash>>>0).toString(36);
-}
-async function writerV107CalendarFetch(url){
- const safe=writerV107CalendarUrl(url);if(!safe)throw Error('Invalid HTTPS iCalendar feed URL');
- const res=await require('obsidian').requestUrl({url:safe,headers:{Accept:'text/calendar'},method:'GET',throw:false});
- if(res.status!==200)throw Error('iCalendar returned HTTP '+res.status);
- if(String(res.text||'').length>1000000)throw Error('iCalendar feed too large');
- return res.text;
-}
-async function writerV107CalendarImport(plugin,run,current){
- let imported=0,skipped=0,errors=0;
- const folder=WRITER_V83_CAL_FOLDER,vault=plugin.app.vault;
- if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- for(const url of run.urls){
-  if(!current())break;
-  if(!url)continue;
-  if(!writerV107CalendarUrl(url)){errors++;continue;}
-  try{
-   const response=await writerV107CalendarFetch(url);
-   if(!current())break;
-   const items=writerV101IcsParse(response,run.maxEvents);
-   const prefix='feed-'+writerV107CalendarHash(url)+'-';
-   for(const event of items){
-    if(!current())break;
-    const valid=writerV83CalValid(event);if(!valid){skipped++;continue;}
-    const id=writerV107CalendarHash(String(event.uid||'')||event.date+'|'+event.time+'|'+event.title);
-    const path=folder+'/'+prefix+id+'.md';
-    if(vault.getAbstractFileByPath(path)){skipped++;continue;}
-    const body=['> [!info] '+writerUi('Assinatura iCalendar','iCalendar subscription'),
-     '> '+writerUi('Evento importado. Mudanças locais são preservadas; atualizações não sobrescrevem notas existentes.','Imported event. Local edits are preserved; updates never overwrite existing notes.'),'',event.description||''].join('\n');
-    await vault.create(path,writerV83CalFormat({...valid,category:valid.category||'iCalendar'},body));
-    imported++;
-   }
-  }catch(_){
-   if(!current())break;
-   errors++;
-   console.warn('[Basic AI] Calendar subscription failed.');
-  }
- }
- if(current()&&run.notify)new Notice(imported+' '+writerUi('eventos novos, ','new events, ')+skipped+' '+writerUi('já importados, ','already imported, ')+errors+' '+writerUi('fontes com erro.','feeds failed.'));
- return {imported,skipped,errors};
-}
-async function writerV107CalendarSynchronize(plugin,quiet=false,session=writerV107CalendarSession(plugin),automatic=false){
- if(session.closed)return {imported:0,skipped:0,errors:0};
- const cfg=writerV107CalendarConfig(plugin.settings);
- if(!cfg.enabled||(automatic&&!cfg.autoSync))return {imported:0,skipped:0,errors:0};
- const pending=session.run;
- if(pending){
-  if(pending.current()){
-   if(!quiet)pending.notify=true;
-   return pending.promise;
-  }
-  // An already-dispatched vault write can still finish. Wait before another import starts.
-  pending.invalidated=true;
-  const {revision,automaticRevision}=session;
-  await pending.promise;
-  if(session.revision!==revision||(automatic&&session.automaticRevision!==automaticRevision))return {imported:0,skipped:0,errors:0};
-  return writerV107CalendarSynchronize(plugin,quiet,session,automatic);
- }
- const {revision,automaticRevision}=session;
- const run={notify:!quiet,automatic,invalidated:false,urls:cfg.urls.slice(),maxEvents:cfg.maxEvents};
- const current=()=>!session.closed&&session.run===run&&!run.invalidated&&session.revision===revision&&plugin.settings.v107Feeds===cfg&&cfg.enabled&&
-  (!run.automatic||run.notify||(cfg.autoSync&&session.automaticRevision===automaticRevision))&&cfg.maxEvents===run.maxEvents&&cfg.urls.length===run.urls.length&&
-  run.urls.every((url,index)=>cfg.urls[index]===url);
- run.current=current;
- session.run=run;
- run.promise=writerV107CalendarImport(plugin,run,current).catch(error=>{
-  if(current()&&run.notify)new Notice(String(error.message||error));
-  return {imported:0,skipped:0,errors:1};
- }).finally(()=>{if(session.run===run)session.run=null;});
- return run.promise;
-}
-function writerV107CalendarRegister(plugin){
- const session=writerV107CalendarSession(plugin,true);
- if(session.registered)return;
- session.registered=true;
- writerV107CalendarConfig(plugin.settings);
- plugin.addCommand({id:'v107-sync-ical-subscriptions',name:writerUi('Calendário: atualizar assinaturas HTTPS','Calendar: sync HTTPS subscriptions'),callback:()=>void writerV107CalendarSynchronize(plugin,false,session)});
- const win=plugin.app.workspace.containerEl?.ownerDocument?.defaultView;
- if(typeof win?.setInterval==='function'){
-  const handler=()=>{const c=plugin.settings.v107Feeds;if(!session.closed&&c?.enabled&&c?.autoSync&&(session.lastAutomatic===null||Date.now()-session.lastAutomatic>=c.intervalHours*3600000)){
-   session.lastAutomatic=Date.now();void writerV107CalendarSynchronize(plugin,true,session,true);
-  }};
-  const id=win.setInterval(handler,3600000);
-  session.stopInterval=()=>win.clearInterval(id);
- }
-}
-function writerV107CalendarSettings(plugin,panel){
- const cfg=plugin.settings.v107Feeds;
- const session=writerV107CalendarSession(plugin);
- panel.createEl('h3',{text:writerUi('Calendário · assinaturas HTTPS','Calendar · HTTPS subscriptions')});
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('URLs privadas podem conter tokens: são guardadas localmente nas configurações do cofre. Não envie URLs de outras pessoas. Sincronização somente de leitura; notas locais nunca são sobrescritas.','Private URLs may contain tokens and are stored locally in vault settings. Read-only import; existing local notes are never overwritten.')});
- new Setting(panel).setName(writerUi('Ativar assinaturas externas','Enable external subscriptions')).addToggle(t=>t.setValue(cfg.enabled).onChange(async v=>{
-  cfg.enabled=v;
-  if(!v)session.revision++;
-  await plugin.saveSettings();
- }));
- new Setting(panel).setName(writerUi('Atualizar automaticamente','Automatic refresh')).addToggle(t=>t.setValue(cfg.autoSync).onChange(async v=>{
-  cfg.autoSync=v;
-  if(!v)session.automaticRevision++;
-  await plugin.saveSettings();
- }));
- new Setting(panel).setName(writerUi('Intervalo (horas)','Refresh interval (hours)')).addSlider(s=>s.setLimits(1,24,1).setValue(cfg.intervalHours).setDynamicTooltip().onChange(async v=>{cfg.intervalHours=v;await plugin.saveSettings();}));
- for(let i=0;i<5;i++){
-  new Setting(panel).setName(writerUi('Fonte ICS HTTPS ','HTTPS ICS feed ')+(i+1))
-   .addText(t=>t.setValue(cfg.urls[i]||'').setPlaceholder('https://example.com/calendar.ics').onChange(async v=>{
-    const list=[...cfg.urls];if(v&&!writerV107CalendarUrl(v))return;
-    while(list.length<=i)list.push('');
-    if(list[i]!==v)session.revision++;
-    list[i]=v;cfg.urls=list;await plugin.saveSettings();
-   }));
- }
- new Setting(panel).setName(writerUi('Sincronizar agora','Sync now')).addButton(b=>b.setButtonText(writerUi('Atualizar','Refresh')).onClick(()=>void writerV107CalendarSynchronize(plugin,false,session)));
-}
-
 // v3 module: src/v10/story-graph.js
 /* StoryLine: interactive, local-first relationship canvas using vault metadata. */
 const WRITER_V107_GRAPH_VIEW='writer-story-graph';
@@ -29494,7 +27928,6 @@ function writerV107SpeechAllowed(plugin){
 }
 function writerV107SpeechStop(plugin){
  if(typeof plugin.writerFinalFeatures?.stop==='function'){plugin.writerFinalFeatures.stop();return;}
- if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(plugin,'stop');
  plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1;
  if(plugin._writerV107SpeechActive)plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis?.cancel();
  plugin._writerV107SpeechActive=false;
@@ -29502,8 +27935,6 @@ function writerV107SpeechStop(plugin){
 function writerV107SpeechStart(plugin,text){
  if(!writerV107SpeechAllowed(plugin))return false;
  plugin.writerFinalFeatures?.stop();
- if(typeof writerCompanionConfig==='function'&&writerCompanionConfig(plugin).ttsProvider==='ahmed-toolkit')return writerCompanionSpeechStart(plugin,text);
- if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(plugin,'stop');
  const speech=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis;
  const Utterance=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.SpeechSynthesisUtterance;
  if(!speech||!Utterance){new Notice(writerUi('O Android/WebView não disponibilizou voz local. Use a opção Edge TTS do Basic.','No local speech voice in this WebView. Try Basic Edge TTS.'));return false;}
@@ -29533,14 +27964,11 @@ async function writerV107SpeechReadNote(plugin){
  if(!(file instanceof TFile)||file.extension!=='md')return false;
  const path=file.path,mtime=file.stat?.mtime,size=file.stat?.size,cfg=plugin.settings.v107Speech;
  const keys=['enabled','lang','voice','rate','pitch'],values=keys.map(key=>cfg?.[key]);
- const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(plugin).ttsProvider:'basic',selectedProvider=provider();
- const companion=plugin.app.plugins?.plugins?.['ahmed-toolkit'];
  const leaves=workspace.getLeavesOfType?.('markdown')||[];
  const view=[workspace.activeLeaf?.view,workspace.getMostRecentLeaf?.()?.view,...leaves.map(leaf=>leaf.view)]
   .find(item=>item?.file===file&&typeof item.editor?.getValue==='function');
  const editor=view?.editor;
- const current=()=>writerV107SpeechAllowed(plugin)&&token===plugin._writerV107SpeechId&&provider()===selectedProvider&&
-  (selectedProvider!=='ahmed-toolkit'||plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion)&&
+ const current=()=>writerV107SpeechAllowed(plugin)&&token===plugin._writerV107SpeechId&&
   cfg===plugin.settings.v107Speech&&keys.every((key,index)=>cfg?.[key]===values[index])&&
   workspace.getActiveFile?.()===file&&file.path===path&&
   (!view||view.file===file&&view.editor===editor&&(workspace.getLeavesOfType?.('markdown')||[]).some(leaf=>leaf.view===view))&&
@@ -29557,7 +27985,6 @@ function writerV107SpeechPanel(plugin){
  const modal=new Modal(plugin.app);modal.setTitle(writerUi('Leitura em voz alta','Text to speech'));
  modal.onOpen=()=>{
   const root=modal.contentEl,cfg=plugin.settings.v107Speech;
-  if(typeof writerCompanionSpeechSettings==='function')writerCompanionSpeechSettings(plugin,root);
   root.createEl('p',{cls:'setting-item-description',text:writerUi('Usa vozes disponibilizadas pelo sistema ou navegador. A disponibilidade e o uso de rede dependem da voz escolhida e do dispositivo.','Uses voices provided by the system or browser. Availability and network use depend on the selected voice and device.')});
   const speech=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis;
   const list=speech?.getVoices?.()||[];
@@ -29569,8 +27996,8 @@ function writerV107SpeechPanel(plugin){
   new Setting(root).setName(writerUi('Idioma','Language')).addText(t=>t.setValue(cfg.lang).onChange(async v=>{cfg.lang=v.slice(0,18);await plugin.saveSettings();}));
   new Setting(root).setName(writerUi('Velocidade','Rate')).addSlider(s=>s.setLimits(.5,2,.05).setValue(cfg.rate).setDynamicTooltip().onChange(async v=>{cfg.rate=v;await plugin.saveSettings();}));
   const commands=root.createDiv({cls:'writer-v10-discovery-actions'});
-  commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerCompanionSpeechHandle?writerCompanionSpeechControl(plugin,'pause'):plugin._writerV107SpeechActive&&speech?.pause());
-  commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerCompanionSpeechHandle?writerCompanionSpeechControl(plugin,'resume'):plugin._writerV107SpeechActive&&speech?.resume());
+  commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.pause());
+  commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.resume());
   commands.createEl('button',{text:writerUi('Parar','Stop')}).addEventListener('click',()=>{if(!plugin._writerV107SpeechDisposed)writerV107SpeechStop(plugin);});
  };
  modal.open();
@@ -29752,7 +28179,6 @@ function writerV107Register(plugin){
   ['databases',typeof writerV107DbRegister==='function'?writerV107DbRegister:null],
   ['zotero',typeof writerV107ZoteroRegister==='function'?writerV107ZoteroRegister:null],
   ['study',typeof writerV107StudyRegister==='function'?writerV107StudyRegister:null],
-  ['calendar',typeof writerV107CalendarRegister==='function'?writerV107CalendarRegister:null],
   ['story-graph',typeof writerV107GraphRegister==='function'?writerV107GraphRegister:null],
   ['editor',typeof writerV107EditorRegister==='function'?writerV107EditorRegister:null],
   ['speech',typeof writerV107SpeechRegister==='function'?writerV107SpeechRegister:null],
@@ -29853,7 +28279,6 @@ function writerV107Settings(plugin,panel){
   ['databases',typeof writerV107DbSettings==='function'?writerV107DbSettings:null],
   ['zotero',typeof writerV107ZoteroSettings==='function'?writerV107ZoteroSettings:null],
   ['study',typeof writerV107StudySettings==='function'?writerV107StudySettings:null],
-  ['calendar',typeof writerV107CalendarSettings==='function'?writerV107CalendarSettings:null],
   ['story-graph',typeof writerV107GraphSettings==='function'?writerV107GraphSettings:null],
   ['editor',typeof writerV107EditorSettings==='function'?writerV107EditorSettings:null],
   ['speech',typeof writerV107SpeechSettings==='function'?writerV107SpeechSettings:null],
@@ -32357,20 +30782,9 @@ function writerV112SidebarWire(plugin,side,entries,bar){
 /* Basic v12: compatibility-first toolkit integrations.
  * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
  * Syncthing Integration/Manager, Obsidian Git and FIT. No upstream code vendored.
- * Native features operate without companion plugins; sensitive transports and
+ * Native features operate without optional third-party plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
-const WRITER_V12_COMPANIONS=[
- {id:'ahmed-toolkit',name:'Ultimate Toolkit',role:'toolkit',mobile:true},
- {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
- {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
- {id:'dropit',name:'dropit',role:'transfer',mobile:true},
- {id:'syncthing-integration',name:'Syncthing Integration',role:'sync',mobile:true},
- {id:'syncthing-manager',name:'Syncthing Manager',role:'sync',mobile:true},
- {id:'obsidian-git',name:'Obsidian Git',role:'sync',mobile:true},
- {id:'fit',name:'FIT',role:'sync',mobile:true}
-];
-const WRITER_V12_SYNC=['none','syncthing-manager','syncthing-integration','obsidian-git','fit'];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};
@@ -32378,11 +30792,10 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,syncProvider:'none',maxTaskFiles:250,
+  folderFocus:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
- if(!WRITER_V12_SYNC.includes(cfg.syncProvider))cfg.syncProvider='none';
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
@@ -32392,9 +30805,6 @@ function writerV12Config(plugin){
 function writerV12On(plugin,key){
  const cfg=writerV12Config(plugin);
  return cfg.enabled!==false&&cfg[key]!==false;
-}
-function writerV12CompanionInstalled(plugin,id){
- return !!plugin.app.plugins?.plugins?.[id];
 }
 function writerV12Commands(plugin,id){
  const list=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
@@ -32564,7 +30974,6 @@ function writerV12RegisterImageViewer(plugin){
    img.setAttribute('title',writerUi('Toque para ampliar','Tap to enlarge'));
    img.addEventListener('click',event=>{
     if(!writerV12On(plugin,'imageTools'))return;
-    if(typeof writerCompanionEnabled==='function'&&writerCompanionEnabled(plugin,'ahmed-toolkit')&&plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableImageControl===true)return;
     event.preventDefault();event.stopPropagation();
     writerV12Lightbox(plugin,img);
    });
@@ -32822,33 +31231,6 @@ function writerV12RegisterFocus(plugin){
  plugin._writerV12FocusSession={refresh:run,stop};plugin.register(stop);
  workspace.onLayoutReady?.(()=>{if(!stopped)run();});
 }
-function writerV12ConflictViewer(plugin){
- const files=plugin.app.vault.getFiles().filter(file=>/\.sync-conflict-/i.test(file.name)).slice(0,100);
- const modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Conflitos Syncthing · somente leitura','Syncthing conflicts · read-only'));
- modal.contentEl.createEl('p',{text:files.length+' '+writerUi('arquivos de conflito encontrados. Nenhum será apagado ou mesclado.','conflict files found. None will be deleted or merged.')});
- for(const file of files){
-  const button=modal.contentEl.createEl('button',{text:file.path,attr:{type:'button',style:'display:block;width:100%;text-align:left;margin:6px 0;'}});
-  button.addEventListener('click',async()=>{
-   if(file.extension!=='md'&&file.extension!=='txt'){new Notice(writerUi('Abra o arquivo manualmente para comparar.','Open the file manually to compare.'));return;}
-   const child=new Modal(plugin.app);
-   child.titleEl.setText(file.name);
-   const originalPath=file.path.replace(/\.sync-conflict-[^.]+(?=\.[^.]+$)/i,'');
-   const original=plugin.app.vault.getAbstractFileByPath(originalPath);
-   const max=50000;
-   for(const [name,source] of [[writerUi('Conflito','Conflict'),file],[writerUi('Original','Original'),original]]){
-    child.contentEl.createEl('h4',{text:name});
-    const data=source?.extension===file.extension?await plugin.app.vault.cachedRead(source).catch(()=>null):null;
-    const pre=child.contentEl.createEl('pre',{text:data===null?writerUi('Não encontrado','Not found'):data.slice(0,max)});
-    pre.style.cssText='white-space:pre-wrap;max-height:25vh;overflow:auto;';
-   }
-   child.contentEl.createEl('p',{text:writerUi('Compare e resolva manualmente; Basic não altera os arquivos de conflito.','Compare and resolve manually; Basic does not change conflict files.')});
-   child.open();
-  });
- }
- modal.open();
-}
-
 function writerV12BasicTools(plugin,modal){
  const all=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
  const prefix=(plugin.manifest?.id||'basic-ai-tool-for-writers')+':';
@@ -32869,9 +31251,6 @@ function writerV12BasicTools(plugin,modal){
    .addEventListener('click',()=>plugin.app.commands.executeCommandById(action.command.id));
 }
 
-function writerV12OpenIntegrationHub(plugin,role){
- if(role==='sync'&&typeof writerCompanionOpen==='function')return writerCompanionOpen(plugin,'sync');
-}
 function writerV12Templates(plugin,editor){
  if(!editor)return;
  const templates=[
@@ -32894,7 +31273,6 @@ function writerV12Templates(plugin,editor){
 function writerV12Register(plugin){
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
- command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));
  command('v12-tasks','Tarefas: localizar em notas','Tasks: find in notes',()=>void writerV12OpenTasks(plugin));
  command('v12-capture','Captura: guardar na Inbox local','Capture: save to local inbox',()=>writerV12Capture(plugin,false));
  command('v12-brainstorm','Ideias: criar brainstorm local','Ideas: create local brainstorm',()=>writerV12Capture(plugin,true));
@@ -32913,8 +31291,8 @@ function writerV12Settings(plugin,panel){
  const cfg=writerV12Config(plugin);
  panel.createEl('h3',{text:writerUi('Ações rápidas e utilitários','Quick actions and utilities')});
  panel.createEl('p',{cls:'setting-item-description',text:writerUi(
-  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes. Sincronização externa e criptografia não são duplicadas.',
-  'Reuses existing formatting, TTS, explorer, Spaces and AI. External sync and encryption engines are not duplicated.')});
+  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes no Basic.',
+  'Reuses Basic’s existing formatting, TTS, explorer, Spaces and AI.')});
  for(const [key,pt,en] of [
   ['enabled','Ativar ações rápidas e utilitários','Enable quick actions and utilities'],
   ['palette','Paleta de formatação','Formatting palette'],
@@ -32922,14 +31300,11 @@ function writerV12Settings(plugin,panel){
   ['taskNavigator','Navegação de tarefas','Task navigation'],
   ['localInbox','Captura e brainstorm locais','Local capture and brainstorm'],
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
-  ['integrations','Central de integrações externas','External integration center']
  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
   .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Central de sincronização','Synchronization center'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open')).onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
 }
 
 // v3 module: src/v12/secure-notes.js
@@ -33852,11 +32227,8 @@ function writerV1201Read(plugin){
  else plugin.writerFinalFeatures?.stop();
  const token=plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1,cfg=plugin.settings.v107Speech;
  const keys=['enabled','lang','voice','rate','pitch'],values=keys.map(key=>cfg?.[key]);
- const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(plugin).ttsProvider:'basic',selectedProvider=provider();
- const companion=plugin.app.plugins?.plugins?.['ahmed-toolkit'];
  const current=()=>allowed()&&token===plugin._writerV107SpeechId&&cfg===plugin.settings.v107Speech&&
-  keys.every((key,index)=>cfg?.[key]===values[index])&&provider()===selectedProvider&&
-  (selectedProvider!=='ahmed-toolkit'||plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+  keys.every((key,index)=>cfg?.[key]===values[index]);
  const editor=writerV1201Editor(plugin),selected=editor?.getSelection?.()||'';
  const domText=typeof writerV12SelectedText==='function'?writerV12SelectedText(plugin):'';
  const play=source=>{
@@ -34201,35 +32573,6 @@ function writerV1201SettingsReader(plugin,panel){
  new Setting(panel).setName(writerUi('Controles de voz local','Local speech controls'))
   .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
    .onClick(()=>typeof writerV107SpeechPanel==='function'&&writerV107SpeechPanel(plugin)));
-}
-function writerV1201SettingsConnections(plugin,panel){
- if(typeof writerCompanionSettings==='function')return writerCompanionSettings(plugin,panel);
- const cfg=writerV12Config(plugin);
- panel.createEl('h3',{text:writerUi('Integrações e sincronização','Integrations and synchronization')});
- writerV1201SettingToggle(plugin,panel,'integrations','Central de integrações','Integration center',
-  ['Comandos dos plugins externos exigem instalação separada.','External plugin commands require separate installation.']);
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui não desativa sincronizadores externos automáticos.',
-   'Selecting a provider does not disable external automatic sync jobs.'))
-  .addDropdown(d=>{
-   for(const id of WRITER_V12_SYNC){
-    const label=id==='none'?writerUi('Nenhum','None'):WRITER_V12_COMPANIONS.find(x=>x.id===id)?.name||id;
-    d.addOption(id,label);
-   }
-   d.setValue(cfg.syncProvider).onChange(async value=>{cfg.syncProvider=value;await plugin.saveSettings();});
-  });
- for(const item of WRITER_V12_COMPANIONS){
-  const installed=writerV12CompanionInstalled(plugin,item.id);
-  new Setting(panel).setName(item.name).setDesc(installed?
-   writerUi('Plugin externo instalado e ativo.','External plugin installed and active.'):
-   writerUi('Exige instalar e ativar o plugin original.','Requires installing and enabling the original plugin.'));
- }
- new Setting(panel).setName(writerUi('Sincronização manual','Manual synchronization'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
-   .onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
- new Setting(panel).setName(writerUi('Inspecionar conflitos','Inspect conflicts'))
-  .addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect'))
-   .onClick(()=>writerV12ConflictViewer(plugin)));
 }
 function writerV1201SettingsSuite(plugin,panel,id){
  const functions={
@@ -35360,7 +33703,7 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'modules',group:'general',pt:'Recursos',en:'Features',descriptionPt:'Escolha quais recursos aparecem nos painéis, menus e comandos.',descriptionEn:'Choose the features shown in panes, menus and commands.',keywords:'módulos modules visibility ocultar hide ativar enabled'},
  {id:'workspaceProfiles',group:'general',pt:'Perfis de escrita',en:'Writing profiles',descriptionPt:'Salve combinações de preferências e desfaça a última aplicação.',descriptionEn:'Save combinations of preferences and undo the last application.'},
  {id:'diagnostics',group:'general',pt:'Diagnóstico e atalhos',en:'Diagnostics & shortcuts',descriptionPt:'Confira o estado local e possíveis conflitos de atalhos.',descriptionEn:'Check local status and possible shortcut conflicts.'},
- {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot companion toolbar'},
+ {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot toolbar'},
  {id:'compatibility',group:'general',pt:'Compatibilidade',en:'Compatibility',descriptionPt:'Controle o carregamento dos recursos avançados após reiniciar.',descriptionEn:'Control advanced feature loading after restarting.'},
  {id:'homepage',group:'customize',pt:'Página inicial',en:'Homepage',descriptionPt:'Busca, atalhos, widgets e livros na página inicial.',descriptionEn:'Search, shortcuts, widgets and books on the homepage.',modules:['writingHome']},
  {id:'v9Explorer',group:'customize',pt:'Explorador de arquivos',en:'File explorer',descriptionPt:'Ícones, cores, prévias e apresentação das pastas.',descriptionEn:'Icons, colors, previews and folder presentation.',modules:['nativeExplorer']},
@@ -35389,7 +33732,6 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'toc',group:'markdown',pt:'Sumário da nota',en:'Note table of contents',descriptionPt:'Gere e configure o sumário dos títulos da nota.',descriptionEn:'Generate and configure a table of note headings.',modules:['templates']},
  {id:'v6Linter',group:'markdown',pt:'Padronização de Markdown',en:'Markdown cleanup',descriptionPt:'Revise regras de formatação antes de aplicar mudanças.',descriptionEn:'Preview formatting rules before applying changes.',modules:['linter'],keywords:'linter'},
  {id:'v9Spaces',group:'workflow',pt:'Espaços de trabalho',en:'Workspaces',descriptionPt:'Coleções por pasta, etiqueta e propriedades, com layouts próprios.',descriptionEn:'Collections by folder, tag and properties, with independent layouts.',modules:['smartSpaces'],keywords:'spaces coleções collections'},
- {id:'v9Calendar',group:'workflow',pt:'Calendário e eventos',en:'Calendar & events',descriptionPt:'Agenda, importação e feeds de calendário.',descriptionEn:'Agenda, imports and calendar feeds.',modules:['calendar']},
  {id:'tasks',group:'workflow',pt:'Tarefas e captura',en:'Tasks & capture',descriptionPt:'Pesquise tarefas, organize pendências e capture ideias.',descriptionEn:'Find tasks, organize to-dos and capture ideas.'},
  {id:'databases',group:'workflow',pt:'Tabelas e bancos de dados',en:'Tables & databases',descriptionPt:'Visualizações, propriedades, consultas e criação de bases locais.',descriptionEn:'Views, properties, queries and local database creation.',keywords:'notion suite make.md database'},
  {id:'v9Flow',group:'workflow',pt:'Comandos e inserção com /',en:'Slash commands & insertion',descriptionPt:'Composição por blocos e menu de comandos na escrita.',descriptionEn:'Block composition and slash command menus.',keywords:'flow composer'},
@@ -36249,11 +34591,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "homepage",
-  "titlePt": "Abrir calendário completo",
-  "titleEn": "Open full calendar"
- },
- {
-  "id": "homepage",
   "titlePt": "Abrir homepage em toda nova aba vazia",
   "titleEn": "Open homepage in every new empty tab",
   "descriptionPt": "Ativado por padrão. Apenas abas vazias: nunca substitui arquivos ou outras visualizações.",
@@ -36503,13 +34840,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "modules",
-  "titlePt": "Calendário e eventos",
-  "titleEn": "Calendar and events",
-  "descriptionPt": "Agenda local de eventos em notas Markdown.",
-  "descriptionEn": "Local calendar events stored in Markdown notes."
- },
- {
-  "id": "modules",
   "titlePt": "Navegação de capítulos",
   "titleEn": "Chapter navigation",
   "descriptionPt": "Capítulos e subcapítulos na ordem do índice do projeto.",
@@ -36636,13 +34966,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Markdown timelines",
   "descriptionPt": "Cronologias verticais e horizontais, temas, imagens e filtros.",
   "descriptionEn": "Vertical and horizontal timelines, themes, images and filters."
- },
- {
-  "id": "modules",
-  "titlePt": "Galeria de mídias",
-  "titleEn": "Media gallery",
-  "descriptionPt": "Galeria local para imagens, vídeos, PDFs e áudio.",
-  "descriptionEn": "Local galleries for images, videos, PDFs and audio."
  },
  {
   "id": "modules",
@@ -37887,13 +36210,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Permitir voz online do Toolkit",
-  "titleEn": "Allow Toolkit online speech",
-  "descriptionPt": "Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.",
-  "descriptionEn": "Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit."
- },
- {
-  "id": "tts",
   "titlePt": "Verificar vozes disponíveis",
   "titleEn": "Check available voices"
  },
@@ -37965,22 +36281,10 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Provedor de leitura",
-  "titleEn": "Speech provider",
-  "descriptionPt": "Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.",
-  "descriptionEn": "Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately."
- },
- {
-  "id": "tts",
   "titlePt": "Voz do sistema",
   "titleEn": "System voice",
   "descriptionPt": "As vozes dependem do WebView; talvez não estejam disponíveis no Android.",
   "descriptionEn": "Voices depend on the WebView and might be unavailable on Android."
- },
- {
-  "id": "tts",
-  "titlePt": "Vozes e player do Toolkit",
-  "titleEn": "Toolkit voices and player"
  },
  {
   "id": "tts",
@@ -38295,13 +36599,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v10Tools",
   "titlePt": "Permitir edição de arquivos de texto (até 512 KiB)",
   "titleEn": "Allow text-file edits (up to 512 KiB)"
- },
- {
-  "id": "v10Tools",
-  "titlePt": "Organizar controles flutuantes no mobile",
-  "titleEn": "Arrange floating controls on mobile",
-  "descriptionPt": "Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.",
-  "descriptionEn": "Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available."
  },
  {
   "id": "v10Tools",
@@ -38624,88 +36921,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Tag-driven compendium"
  },
  {
-  "id": "v9Calendar",
-  "titlePt": "Atualizar automaticamente",
-  "titleEn": "Automatic refresh"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Mês compacto",
-  "titleEn": "Compact month"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Vista inicial",
-  "titleEn": "Default view"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no computador",
-  "titleEn": "Desktop sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Ativar assinaturas externas",
-  "titleEn": "Enable external subscriptions"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Limite de importação por vez",
-  "titleEn": "Events per import"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Exportar agenda",
-  "titleEn": "Export calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Importar ICS",
-  "titleEn": "Import ICS"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no celular inicialmente",
-  "titleEn": "Initial mobile sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Máximo de eventos por dia no mês",
-  "titleEn": "Maximum month events per day"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir o calendário em",
-  "titleEn": "Open calendar in",
-  "descriptionPt": "Escolha onde o comando principal abre o calendário.",
-  "descriptionEn": "Choose where the main calendar command opens."
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir calendário de escrita",
-  "titleEn": "Open writing calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Intervalo (horas)",
-  "titleEn": "Refresh interval (hours)"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Sincronizar agora",
-  "titleEn": "Sync now"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora final da grade",
-  "titleEn": "Timeline end hour"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora inicial da grade",
-  "titleEn": "Timeline start hour"
- },
- {
   "id": "v9Explorer",
   "titlePt": "Propriedade YAML padrão",
   "titleEn": "Default YAML sorting property"
@@ -38719,13 +36934,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v9Explorer",
   "titlePt": "Arrastar para reordenar manualmente",
   "titleEn": "Drag to reorder manually"
- },
- {
-  "id": "v9Explorer",
-  "titlePt": "Prioridade dos ícones duplicados",
-  "titleEn": "Duplicate icon priority",
-  "descriptionPt": "Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.",
-  "descriptionEn": "When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences."
  },
  {
   "id": "v9Explorer",
@@ -39974,8 +38182,8 @@ function writerWhatsNewCards(){
    'Remover duplicatas, aparar espaços, dividir/juntar linhas e converter listas/tabelas como botões opcionais da barra de formatação.',
    'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.'],
   ['whatsNew','Integrações ao vivo','Live integrations',
-   'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
-   'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.'],
+   'Tradução, dicionário e síntese de voz aparecem como comandos opcionais, desligados por padrão, para uso sob demanda.',
+   'Translation, dictionary and speech tools appear as optional, off-by-default commands for on-demand use.'],
   ['review','Ponte com o LanguageTool','LanguageTool bridge',
    'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',
    'Choose between the built-in checker and separately installed LanguageTool plugins, without changing text automatically.'],
@@ -40008,8 +38216,8 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
   'Remove duplicates, trim spaces, split/merge lines and convert lists/tables as optional formatting toolbar buttons.');
  card('whatsNew',
   'Integrações ao vivo','Live integrations',
-  'Copilot e Companion aparecem como comandos opcionais, desligados por padrão, para chat rápido e conclusão no editor.',
-  'Copilot and Companion appear as optional, off-by-default commands for Quick Chat and in-editor completion.');
+  'Tradução, dicionário e síntese de voz aparecem como comandos opcionais, desligados por padrão, para uso sob demanda.',
+  'Translation, dictionary and speech tools appear as optional, off-by-default commands for on-demand use.');
  card('review',
   'Ponte com o LanguageTool','LanguageTool bridge',
   'Escolha entre o corretor integrado e plugins LanguageTool instalados separadamente, sem mudar o texto automaticamente.',
@@ -40033,7 +38241,7 @@ function writerV13RenderWhatsNew(plugin,panel,showTab){
 const WRITER_QUICK_START_PRESETS={
  essentials:['dictionary','translation','chat','review','snapshots','templates','cursorMemory','easyTyping','smartTypography','writingHome'],
  books:['dictionary','translation','chat','review','projects','writingHome','writingWidgets','bookNavigation','virtualContent','comments','snapshots','templates','cursorMemory','easyTyping','smartTypography','complements'],
- study:['dictionary','translation','review','study','calendar','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
+ study:['dictionary','translation','review','study','writingHome','readingTime','tts','zoteroIntegration','styleMate','snapshots','templates','cursorMemory','easyTyping','extendedSyntax','pandocSyntax']
 };
 function writerQuickStartChoices(settings,preset='custom'){
  const enabled=WRITER_QUICK_START_PRESETS[preset];
@@ -41341,527 +39549,6 @@ function writerV13ArcRender(view,panel,project,rows){
  }
 }
 
-// v3 module: src/v13/companion-toolkit.js
-/* Independently implemented compatibility descriptors. No companion code is bundled.
- * Capabilities below were verified against the source revisions in each descriptor.
- * Companion settings remain owned and persisted by the companion itself.
- */
-const WRITER_COMPANION_TOOLKIT_SPECS=[
- {
-  id:'ahmed-toolkit',name:'Ultimate Toolkit',mobile:true,
-  source:{repo:'https://github.com/ahmdmusa/obsidian-toolkit',sha:'70506a95a9059aa86da1c7688ea24f8df3dd4899',version:'2.9.17',license:'MIT'},
-  description:{pt:'Leitura pelo motor do Toolkit, player flutuante e ferramentas de escrita do plugin instalado.',en:'Speech through Toolkit’s engine, its floating player and the installed plugin’s writing tools.'},
-  notes:{pt:'O player é uma janela flutuante nativa, não um painel lateral. O motor online auditado envia trechos ao Google Translate e usa árabe ou inglês. Vozes e rede são controladas pelo Toolkit.',en:'The player is a native floating window, not a sidebar view. The audited online engine sends passages to Google Translate and uses Arabic or English. Toolkit controls voices and networking.'},
-  commands:[
-   {id:'ahmed-toolkit:flowkit-tts-show-player',pt:'Abrir player do Toolkit',en:'Open Toolkit player',kind:'panel',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-selection',pt:'Toolkit: ler seleção',en:'Toolkit: read selection',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-note',pt:'Toolkit: ler nota atual',en:'Toolkit: read current note',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-from-cursor',pt:'Toolkit: ler a partir do cursor',en:'Toolkit: read from cursor',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:open-formatting-palette',pt:'Abrir paleta de formatação',en:'Open formatting palette',kind:'menu',requiresSetting:'enableFormatting'},
-   {id:'ahmed-toolkit:focus-current-folder',pt:'Focar pasta atual',en:'Focus current folder',kind:'action',requiresSetting:'enableFolderFocus'},
-   {id:'ahmed-toolkit:clear-folder-focus',pt:'Limpar foco da pasta',en:'Clear folder focus',kind:'action',requiresSetting:'enableFolderFocus'}
-  ],
-  views:[],
-  saveMethod:'saveSettings',
-  settings:[
-   {key:'enableTTS',type:'boolean',pt:'Leitura do Toolkit',en:'Toolkit speech',requiresReload:true,description:{pt:'O motor responde imediatamente; atalhos e menus nativos exigem recarregar o Toolkit.',en:'The engine updates immediately; native commands and menus require reloading Toolkit.'}},
-   {key:'ttsEngine',type:'select',pt:'Motor de voz do Toolkit',en:'Toolkit speech engine',options:[{value:'offline',pt:'Vozes do sistema',en:'System voices'},{value:'online',pt:'Motor online do Toolkit',en:'Toolkit online engine'}]},
-   {key:'ttsRate',type:'number',pt:'Velocidade do Toolkit',en:'Toolkit speech rate',min:0.5,max:2,step:0.05},
-   {key:'ttsPitch',type:'number',pt:'Tom do Toolkit',en:'Toolkit pitch',min:0.5,max:1.5,step:0.05},
-   {key:'ttsShowFloatingPlayer',type:'boolean',pt:'Player flutuante durante a leitura',en:'Floating player during speech'},
-   {key:'enableImageControl',type:'boolean',pt:'Controles de imagem do Toolkit',en:'Toolkit image controls'},
-   {key:'enableFormatting',type:'boolean',pt:'Formatação do Toolkit',en:'Toolkit formatting',requiresReload:true},
-   {key:'enableFolderFocus',type:'boolean',pt:'Foco de pastas do Toolkit',en:'Toolkit folder focus',requiresReload:true},
-   {key:'enableFileTree',type:'boolean',pt:'Ícones de arquivos e pastas do Toolkit',en:'Toolkit file and folder icons',requiresReload:true},
-   {key:'fileTreeThumbnails',type:'boolean',pt:'Miniaturas de imagens no explorador',en:'Image thumbnails in file explorer',requiresReload:true},
-   {key:'fileTreeRowHeight',type:'select',pt:'Espaçamento do explorador do Toolkit',en:'Toolkit explorer spacing',requiresReload:true,options:[{value:'compact',pt:'Compacto',en:'Compact'},{value:'default',pt:'Padrão',en:'Default'},{value:'spacious',pt:'Espaçoso',en:'Spacious'}]}
-  ]
- },
- {
-  id:'visual-kit',name:'Visual Kit',mobile:false,
-  source:{repo:'https://github.com/pedrohf-dev/visual-kit',sha:'e5766c85a36c7895bf775ae597ec05f8edb88217',version:'0.9.0',license:'MIT'},
-  description:{pt:'Editor e visualizador HTML, anotações em imagens e colagem de imagens do Visual Kit instalado.',en:'HTML editor and viewer, image annotation and image pasting through the installed Visual Kit.'},
-  notes:{pt:'Anotações abrem a janela nativa sobre a imagem no cursor. A visualização HTML usa o arquivo HTML atual. O plugin original é exclusivo de desktop.',en:'Annotation opens the native dialog for the image at the cursor. HTML viewing uses the current HTML file. The original plugin is desktop only.'},
-  commands:[
-   {id:'visual-kit:annotate-image',pt:'Anotar imagem no cursor',en:'Annotate image at cursor',kind:'editor',editor:true},
-   {id:'visual-kit:normalize-image-sizes',pt:'Configurar tamanhos de imagem',en:'Configure image sizes',kind:'editor',editor:true},
-   {id:'visual-kit:copy-with-images',pt:'Copiar com imagens',en:'Copy with images',kind:'clipboard',editor:true},
-   {id:'visual-kit:create-html-note',pt:'Criar nota HTML',en:'Create HTML note',kind:'create',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:save-html-template',pt:'Salvar nota HTML como modelo',en:'Save HTML note as template',kind:'create',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:copy-as-rich-html',pt:'Copiar seleção HTML formatada',en:'Copy formatted HTML selection',kind:'clipboard',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:copy-whole-html-note',pt:'Copiar nota HTML completa',en:'Copy whole HTML note',kind:'clipboard',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:rebuild-image-duplicate-index',pt:'Reconstruir índice de imagens duplicadas',en:'Rebuild duplicate image index',kind:'action'}
-  ],
-  views:[{type:'visual-kit-html-note',id:'visual-kit-html-note',pt:'Abrir HTML no Visual Kit',en:'Open HTML in Visual Kit',file:true,extensions:['html','htm'],requiresSetting:'htmlNotes'}],
-  saveMethod:'persist',
-  settings:[
-   {key:'htmlNotes',type:'boolean',pt:'Editor de notas HTML',en:'HTML note editor',requiresReload:true},
-   {key:'htmlRegisterExtensions',type:'boolean',pt:'Abrir HTML automaticamente no Visual Kit',en:'Open HTML automatically in Visual Kit',requiresReload:true},
-   {key:'htmlDefaultMode',type:'select',pt:'Modo inicial do HTML',en:'Initial HTML mode',options:[{value:'visual',pt:'Visual',en:'Visual'},{value:'source',pt:'Código',en:'Source'},{value:'preview',pt:'Prévia',en:'Preview'}]},
-   {key:'htmlImportImages',type:'boolean',pt:'Importar imagens ao colar HTML',en:'Import images when pasting HTML'},
-   {key:'htmlExternalImages',type:'select',pt:'Imagens externas em HTML',en:'External HTML images',options:[{value:'download',pt:'Baixar para o cofre',en:'Download into vault'},{value:'block',pt:'Bloquear',en:'Block'}]},
-   {key:'multiPaste',type:'boolean',pt:'Colar várias imagens',en:'Paste multiple images'},
-   {key:'pasteWidth',type:'boolean',pt:'Aplicar largura ao colar',en:'Apply width when pasting'},
-   {key:'width',type:'number',pt:'Largura padrão de imagem',en:'Default image width',min:1,max:10000,step:1},
-   {key:'preserveHeight',type:'boolean',pt:'Preservar altura ao normalizar',en:'Preserve height when normalizing'},
-   {key:'duplicates',type:'boolean',pt:'Detectar imagens duplicadas',en:'Detect duplicate images'},
-   {key:'duplicateAction',type:'select',pt:'Ao encontrar imagem duplicada',en:'When a duplicate image is found',options:[{value:'reuse',pt:'Reutilizar',en:'Reuse'},{value:'ask',pt:'Perguntar',en:'Ask'},{value:'save',pt:'Salvar outra cópia',en:'Save another copy'}]},
-   {key:'quickTools',type:'boolean',pt:'Ferramentas rápidas de imagem',en:'Quick image tools'},
-   {key:'autoMarkers',type:'boolean',pt:'Marcadores para reabrir anotações',en:'Markers for reopening annotations'},
-   {key:'editable',type:'boolean',pt:'Manter anotações editáveis',en:'Keep annotations editable'},
-   {key:'ribbon',type:'boolean',pt:'Botão de imagens na barra lateral',en:'Image button in ribbon',afterSave:'updateRibbon'}
-  ]
- }
-];
-
-const WRITER_COMPANION_TOOLKIT_SESSIONS=new WeakMap();
-const WRITER_COMPANION_TOOLKIT_OWNERS=new WeakMap();
-function writerCompanionToolkitMessage(pt,en){return typeof writerUi==='function'?writerUi(pt,en):en;}
-function writerCompanionToolkitAllowed(plugin){
- if(!plugin?.settings)return false;
- const settings=plugin.settings,cfg=settings.v12Toolkit;
- if(cfg?.enabled===false||cfg?.integrations===false)return false;
- if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,'ahmed-toolkit'))return false;
- if(settings.companionCompatibility?.enabledById?.['ahmed-toolkit']===false)return false;
- if(settings.visibleModules?.tts===false||settings.finalSuite?.tts?.enabled===false)return false;
- if(typeof writerModuleOn==='function'&&!writerModuleOn(plugin,'tts'))return false;
- return settings.companionCompatibility?.ttsProvider==='ahmed-toolkit';
-}
-function writerCompanionToolkitInstance(plugin){return plugin?.app?.plugins?.plugins?.['ahmed-toolkit']||null;}
-function writerCompanionToolkitManagerReady(manager){
- return !!manager&&['playText','pause','resume','stop'].every(key=>typeof manager[key]==='function')&&Array.isArray(manager.sentences);
-}
-function writerCompanionToolkitOwns(plugin,handle){
- const owner=handle&&WRITER_COMPANION_TOOLKIT_OWNERS.get(handle);
- if(!owner||owner.plugin!==plugin||WRITER_COMPANION_TOOLKIT_SESSIONS.get(plugin)!==handle)return null;
- const live=writerCompanionToolkitInstance(plugin);
- // A replacement instance or a native Toolkit read must never inherit Basic controls.
- if(live!==owner.instance||live?.ttsMgr!==owner.manager||owner.manager.sentences!==owner.sentences)return null;
- return owner;
-}
-function writerCompanionToolkitSpeechStatus(plugin,handle){
- const instance=writerCompanionToolkitInstance(plugin),manager=instance?.ttsMgr;
- const available=!!instance&&writerCompanionToolkitManagerReady(manager),enabled=writerCompanionToolkitAllowed(plugin)&&instance?.settings?.enableTTS===true;
- const owner=writerCompanionToolkitOwns(plugin,handle||WRITER_COMPANION_TOOLKIT_SESSIONS.get(plugin));
- return {available,enabled,owned:!!owner,speaking:!!owner&&manager.isPlaying===true,paused:!!owner&&manager.isPlaying===true&&manager.isPaused===true,
-  engine:instance?.settings?.ttsEngine==='offline'?'offline':'online',onlineAllowed:plugin?.settings?.companionCompatibility?.allowToolkitOnline===true};
-}
-function writerCompanionToolkitSpeech(plugin,text,title){
- if(!writerCompanionToolkitAllowed(plugin))throw new Error(writerCompanionToolkitMessage('Ative a integração e o módulo de leitura e escolha o Toolkit como provedor.','Enable the integration and speech module, and select Toolkit as the provider.'));
- const instance=writerCompanionToolkitInstance(plugin),manager=instance?.ttsMgr;
- if(!instance||!writerCompanionToolkitManagerReady(manager))throw new Error(writerCompanionToolkitMessage('O motor de leitura do Toolkit não está disponível nesta versão ou o plugin está desligado.','Toolkit’s speech engine is unavailable in this version or the plugin is disabled.'));
- if(instance.settings?.enableTTS!==true)throw new Error(writerCompanionToolkitMessage('Ative a leitura nas configurações do Toolkit.','Enable speech in Toolkit settings.'));
- const online=instance.settings.ttsEngine!=='offline';
- if(online&&plugin.settings.companionCompatibility?.allowToolkitOnline!==true)throw new Error(writerCompanionToolkitMessage('O motor online do Toolkit envia texto ao Google Translate. Ative a permissão específica do Toolkit nas integrações do Basic ou selecione vozes do sistema no Toolkit.','Toolkit’s online engine sends text to Google Translate. Enable Toolkit’s specific permission in Basic integrations or select system voices in Toolkit.'));
- const passage=typeof text==='string'?text.trim():'';
- if(!passage)throw new Error(writerCompanionToolkitMessage('Não há texto para ler.','There is no text to read.'));
- const max=Number(plugin.settings.finalSuite?.tts?.maxCharacters);
- if(Number.isFinite(max)&&max>0&&passage.length>max)throw new Error(writerCompanionToolkitMessage('A seleção excede o limite de leitura configurado no Basic.','The selection exceeds Basic’s configured speech limit.'));
- const previous=manager.sentences;
- manager.playText(passage,typeof title==='string'&&title.trim()?title:writerCompanionToolkitMessage('Leitura do Basic','Basic speech'));
- if(manager.sentences===previous||!Array.isArray(manager.sentences)||manager.isPlaying!==true)throw new Error(writerCompanionToolkitMessage('O Toolkit não iniciou a leitura deste texto.','Toolkit did not start reading this text.'));
- const handle=Object.freeze({provider:'ahmed-toolkit'});
- WRITER_COMPANION_TOOLKIT_OWNERS.set(handle,{plugin,instance,manager,sentences:manager.sentences});
- WRITER_COMPANION_TOOLKIT_SESSIONS.set(plugin,handle);
- return handle;
-}
-function writerCompanionToolkitControl(plugin,handle,action){
- if(!['pause','resume','stop'].includes(action))return false;
- const owner=writerCompanionToolkitOwns(plugin,handle);
- if(!owner)return false;
- // Stop remains available when a Basic switch is disabled, for owned-session cleanup.
- if(action!=='stop'&&(!writerCompanionToolkitAllowed(plugin)||owner.instance.settings?.enableTTS!==true))return false;
- if(action!=='stop'&&owner.manager.isPlaying!==true)return false;
- if(action==='stop'){
-  WRITER_COMPANION_TOOLKIT_SESSIONS.delete(plugin);
-  WRITER_COMPANION_TOOLKIT_OWNERS.delete(handle);
-  // Toolkit stop() cancels global Web Speech; do not call it after native playback ended.
-  if(owner.manager.isPlaying===true)owner.manager.stop(true);
- }else owner.manager[action]();
- return true;
-}
-
-// v3 module: src/v13/companion-notes.js
-/**
- * Companion contracts checked against the original sources, not copied from them.
- * Native commands keep their own checks, settings, transport and confirmation flows.
- * No task is changed, file sent, process started or network request made on registration.
- */
-const WRITER_COMPANION_NOTES=[
- {
-  id:'snailkit',name:'Snailkit',repository:'https://github.com/arnaudgastelblum/snailkit',
-  revision:'ef857e50f501dc7cfa9cda47b63919259e1b06ed',license:'MIT',version:'0.2.9',
-  settingsTabId:'snailkit',mobile:true,viewTypes:['snailkit-tasks'],
-  settingsSections:[
-   {id:'workbench',pt:'Painel e abas',en:'Workbench and tabs'},
-   {id:'note-rail',pt:'Botões flutuantes das notas',en:'Floating note buttons'},
-   {id:'tasks',pt:'Tarefas e captura',en:'Tasks and capture'},
-   {id:'home',pt:'Página inicial e notas',en:'Home and notes'},
-   {id:'sessions',pt:'Sessões de ideias',en:'Brainstorm sessions'}
-  ],
-  actions:[
-   {id:'home',pt:'Abrir página inicial',en:'Open home',command:'snailkit:workbench-home',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'tasks',pt:'Abrir tarefas',en:'Open tasks',command:'snailkit:workbench-tasks',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'tasks-side',pt:'Tarefas na lateral',en:'Tasks in sidebar',command:'snailkit:tasks-open-side',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'today',pt:'Tarefas de hoje',en:'Today’s tasks',command:'snailkit:tasks-open-today',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'brainstorms',pt:'Abrir sessões de ideias',en:'Open brainstorm sessions',command:'snailkit:workbench-brainstorms',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'note-menu',pt:'Menu flutuante da nota',en:'Floating note menu',command:'snailkit:note-rail-open-menu',effect:'panel',requiresEditor:true},
-   {id:'note-contents',pt:'Sumário da nota',en:'Note contents',command:'snailkit:note-rail-open-contents',effect:'panel',requiresEditor:true},
-   {id:'note-tasks',pt:'Tarefas da nota',en:'Note tasks',command:'snailkit:note-rail-open-tasks',effect:'panel',requiresEditor:true},
-   {id:'note-bookmarks',pt:'Favoritos da nota',en:'Note bookmarks',command:'snailkit:note-rail-open-bookmarks',effect:'panel',requiresEditor:true},
-   {id:'note-actions',pt:'Ações da nota',en:'Note actions',command:'snailkit:note-rail-open-actions',effect:'panel',requiresEditor:true},
-   {id:'note-calendar',pt:'Calendário do menu da nota',en:'Note menu calendar',command:'snailkit:note-rail-open-calendar',effect:'panel',requiresEditor:true},
-   {id:'new-task',pt:'Nova tarefa',en:'New task',command:'snailkit:tasks-new-task',effect:'create'},
-   {id:'new-note',pt:'Nova nota',en:'New note',command:'snailkit:home-new-note',effect:'create'},
-   {id:'new-session',pt:'Nova sessão de ideias',en:'New brainstorm session',command:'snailkit:sessions-new',effect:'create'},
-   {id:'adopt-session',pt:'Usar nota como sessão de ideias',en:'Use note as brainstorm session',command:'snailkit:sessions-adopt',effect:'write',requiresEditor:true}
-  ]
- },
- {
-  id:'companion',name:'Companion',repository:'https://github.com/rizerphe',
-  revision:'installed-1.8.0',license:'not-stated',version:'1.8.0',
-  settingsTabId:'companion',mobile:true,viewTypes:[],
-  descriptionPt:'Conclusão de texto com IA no editor. O Basic apenas abre comandos existentes; não lê chaves, presets ou estado do plugin.',
-  descriptionEn:'AI text completion in the editor. Basic only opens existing commands; it never reads keys, presets or plugin state.',
-  notesPt:'Desligado por padrão. Ative somente se quiser usar os comandos do Companion; configure modelos e credenciais nas configurações dele.',
-  notesEn:'Off by default. Enable only to use Companion commands; configure models and credentials in its own settings.',
-  actions:[
-   {id:'toggle',pt:'Ativar ou desativar conclusão',en:'Toggle completion',command:'companion:toggle',effect:'inspect'},
-   {id:'suggest',pt:'Gerar conclusão',en:'Generate completion',command:'companion:suggest',effect:'ai',requiresEditor:true},
-   {id:'accept',pt:'Aceitar conclusão',en:'Accept completion',command:'companion:accept',effect:'write',requiresEditor:true},
-   {id:'presets',pt:'Carregar preset',en:'Load preset',command:'companion:load-preset',effect:'inspect'}
-  ]
- },
- {
-  id:'copilot',name:'Copilot',repository:'https://github.com/logancyang/obsidian-copilot',
-  revision:'installed-4.2.0',license:'not-stated',version:'4.2.0',settingsTabId:'copilot',mobile:true,
-  viewTypes:['copilot-chat-view','copilot-relevant-notes-view'],
-  descriptionPt:'Atalhos para abrir o chat rápido do Copilot e adicionar uma seleção ao contexto. O Basic não acessa modelos, credenciais, agentes ou ferramentas autônomas.',
-  descriptionEn:'Shortcuts to open Copilot Quick Chat and add a selection to its context. Basic does not access models, credentials, agents or autonomous tools.',
-  notesPt:'Desligado por padrão. O texto só é enviado quando você usa o próprio Copilot para enviar a mensagem.',
-  notesEn:'Off by default. Text is sent only when you use Copilot itself to submit a message.',
-  actions:[
-   {id:'open-chat',pt:'Abrir chat rápido do Copilot',en:'Open Copilot Quick Chat',command:'copilot:chat-open-window',effect:'panel'},
-   {id:'new-chat',pt:'Nova conversa rápida do Copilot',en:'New Copilot Quick Chat',command:'copilot:new-chat',effect:'create'},
-   {id:'add-selection',pt:'Adicionar seleção ao contexto do Copilot',en:'Add selection to Copilot context',command:'copilot:add-selection-to-chat-context',effect:'context',requiresEditor:true,requiresSelection:true,desktopOnly:true}
-  ]
- },
- {
-  id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
-  revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
-  settingsTabId:'dropit',mobile:true,viewTypes:[],
-  actions:[
-   {id:'sync',pt:'Receber agora',en:'Receive now',command:'dropit:sync',effect:'network'},
-   {id:'send-note',pt:'Enviar nota atual',en:'Send current note',command:'dropit:send-note',effect:'send',requiresEditor:true},
-   {id:'send-selection',pt:'Enviar seleção',en:'Send selection',command:'dropit:send-selection',effect:'send',requiresEditor:true,requiresSelection:true},
-   {id:'process-note',pt:'Processar nota com regra do dropit',en:'Process note with a dropit rule',command:'dropit:process-note',effect:'process',requiresEditor:true,desktopOnly:true},
-   {id:'rerun-last',pt:'Repetir último processamento',en:'Repeat last processing',command:'dropit:rerun-last',effect:'process',desktopOnly:true}
-  ]
- }
-];
-
-/** Open the companion's own settings so credentials, pairing and rules stay native. */
-function writerCompanionNotesOpenSettings(plugin,id,section){
- const descriptor=WRITER_COMPANION_NOTES.find(item=>item.id===id);
- const companion=plugin?.app?.plugins?.plugins?.[id];
- if(!descriptor||!companion)return false;
- try{
-  if(id==='snailkit'&&typeof companion.openSettings==='function'){
-   const selected=descriptor.settingsSections.some(item=>item.id===section)?section:undefined;
-   companion.openSettings(selected);return true;
-  }
-  if(id==='dropit'&&typeof companion.openSettings==='function'){
-   companion.openSettings();return true;
-  }
-  const setting=plugin?.app?.setting;
-  if(typeof setting?.open!=='function'||typeof setting?.openTabById!=='function')return false;
-  setting.open();setting.openTabById(descriptor.settingsTabId);return true;
- }catch(_){return false;}
-}
-
-/** Always resolve the running service: Snailkit removes it when Tasks is disabled. */
-function writerCompanionSnailkitService(plugin){
- try{
-  if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,'snailkit'))return null;
-  const api=plugin?.app?.plugins?.plugins?.snailkit?.api;
-  if(api?.version!==1||typeof api.isEnabled!=='function'||!api.isEnabled('tasks')||typeof api.service!=='function')return null;
-  const service=api.service('tasks');
-  return service?.version===1?service:null;
- }catch(_){return null;}
-}
-function writerCompanionSnailkitLocation(value){
- return value&&typeof value.path==='string'&&value.path.length>0&&
-  Number.isInteger(value.line)&&value.line>=0&&typeof value.raw==='string'&&value.raw.length>0?
-  {path:value.path,line:value.line,raw:value.raw}:null;
-}
-function writerCompanionSnailkitTask(value){
- const location=writerCompanionSnailkitLocation(value);
- if(!location||typeof value.done!=='boolean')return null;
- const task={...location,done:value.done};
- for(const key of ['key','text','title','plainTitle','description','tag'])task[key]=typeof value[key]==='string'?value[key]:'';
- for(const key of ['due','doneDate','notePath'])task[key]=typeof value[key]==='string'?value[key]:null;
- task.priority=['high','medium','low'].includes(value.priority)?value.priority:null;
- task.tags=Array.isArray(value.tags)?value.tags.filter(tag=>typeof tag==='string'):[];
- task.markers=Object.fromEntries(Object.entries(value.markers||{}).filter(([key,item])=>typeof key==='string'&&typeof item==='string'));
- return task;
-}
-/** Read a detached snapshot; the external service remains the source of truth. */
-function writerCompanionSnailkitTasks(plugin,includeDone=false){
- const service=writerCompanionSnailkitService(plugin);
- try{
-  if(typeof service?.isReady!=='function'||!service.isReady()||typeof service.getTasks!=='function')return [];
-  const tasks=service.getTasks({includeDone:includeDone===true});
-  return Array.isArray(tasks)?tasks.map(writerCompanionSnailkitTask).filter(Boolean):[];
- }catch(_){return [];}
-}
-/** Called only by a user action; native find/setDone preserve concurrent edits. */
-async function writerCompanionSnailkitSetDone(plugin,value,done){
- const location=writerCompanionSnailkitLocation(value);
- if(!location||typeof done!=='boolean')return null;
- const service=writerCompanionSnailkitService(plugin);
- try{
-  if(typeof service?.isReady!=='function'||!service.isReady()||typeof service.find!=='function'||typeof service.setDone!=='function')return null;
-  const current=service.find(location);
-  if(!current||current.path!==location.path||current.raw!==location.raw)return null;
-  // Resolve again after find: disabling/replacing the companion must invalidate old UI.
-  if(writerCompanionSnailkitService(plugin)!==service)return null;
-  const result=await service.setDone(location,done);
-  return writerCompanionSnailkitTask(result);
- }catch(_){return null;}
-}
-
-/**
- * A Basic tab in Snailkit's native page/sidebar. Returns an idempotent lifecycle.
- * The common companion manager calls refresh() after preferences or plugins change.
- */
-function writerCompanionSnailkitRegister(plugin,isEnabled=()=>true){
- let stopped=false,service=null,removeTab=null,refreshing=false;
- const events=[];
- const moduleOn=id=>typeof writerModuleOn==='function'?writerModuleOn(plugin,id):plugin?.settings?.visibleModules?.[id]!==false;
- const enabled=()=>{try{return !stopped&&isEnabled()===true;}catch(_){return false;}};
- const label=(pt,en)=>typeof writerUi==='function'?writerUi(pt,en):en;
- const mounts=new Set();
- const cleanup=()=>{
-  const remove=removeTab;removeTab=null;service=null;
-  try{remove?.();}catch(_){}
-  for(const mounted of [...mounts])mounted.destroy();
- };
- const mount=el=>{
-  let destroyed=false;
-  el.addClass?.('basic-companion-snailkit');
-  const heading=el.createEl('h3',{text:label('Escrita com Basic','Writing with Basic')});
-  const description=el.createEl('p',{text:label('Abra seu projeto e suas ferramentas sem sair do painel de tarefas.','Open your project and writing tools from your task workspace.')});
-  const actions=el.createDiv({cls:'basic-companion-snailkit-actions'});
-  const buttons=[];
-  const add=(pt,en,module,method,arg)=>{
-   const button=actions.createEl('button',{text:label(pt,en),attr:{type:'button'}});
-   button.addEventListener('click',()=>{
-   if(destroyed||!enabled()||!writerCompanionSnailkitService(plugin)||module&&!moduleOn(module))return;
-    if(typeof plugin?.[method]!=='function')return;
-    try{Promise.resolve(plugin[method](arg)).catch(()=>{});}catch(_){}
-   });
-   buttons.push({button,module,method});
-  };
-  add('Projetos e manuscritos','Projects and manuscripts','projects','openProjects');
-  add('Ferramentas de escrita','Writing tools','tools','openWritingTools');
-  add('Opções de escrita','Writing options',null,'openCoreSettings','editorAdvanced');
-  const instance={
-   update(){
-    if(destroyed)return;
-    for(const {button,module,method} of buttons){
-     const available=enabled()&&(!module||moduleOn(module))&&typeof plugin?.[method]==='function';
-     button.hidden=!available;button.disabled=!available;
-    }
-   },
-   destroy(){
-    if(destroyed)return;destroyed=true;mounts.delete(instance);
-    el.removeClass?.('basic-companion-snailkit');
-    heading.remove?.();description.remove?.();actions.remove?.();
-   }
-  };
-  mounts.add(instance);instance.update();return instance;
- };
- const refresh=()=>{
-  if(refreshing||stopped)return;
-  refreshing=true;
-  try{
-   const next=enabled()?writerCompanionSnailkitService(plugin):null;
-   if(next===service){for(const mounted of mounts)mounted.update();return;}
-   cleanup();
-   if(typeof next?.addViewTab!=='function')return;
-   const remove=next.addViewTab({id:'basic-writing',icon:'pen-line',label:label('Escrita · Basic','Writing · Basic'),mount});
-   if(typeof remove!=='function')return;
-   service=next;removeTab=remove;
-   if(!enabled()||writerCompanionSnailkitService(plugin)!==next)cleanup();
-  }catch(_){cleanup();}
-  finally{refreshing=false;}
- };
- const stop=()=>{
-  if(stopped)return;stopped=true;cleanup();
-  for(const {emitter,ref} of events.splice(0))try{emitter.offref?.(ref);}catch(_){}
- };
- const workspace=plugin?.app?.workspace;
- if(typeof workspace?.on==='function'){
-  for(const event of ['snailkit:services-changed','layout-ready']){
-   try{events.push({emitter:workspace,ref:workspace.on(event,refresh)});}catch(_){}
-  }
- }
- plugin?.register?.(stop);
- refresh();return {refresh,stop};
-}
-
-// v3 module: src/v13/companion-sync.js
-/**
- * Contracts observed in the original companion sources; no upstream code is copied.
- * Commands keep the companion's own editor checks, settings and transport lifecycle.
- * Registration and snapshots never invoke a command, transport, shell or sync task.
- */
-const WRITER_COMPANION_SYNC=[
- {
-  id:'syncthing-integration',name:'Syncthing Integration',role:'sync',
-  repository:'https://github.com/LBF38/obsidian-syncthing-integration',
-  revision:'12ca9b8bdb60a5d6527894aec802be11da06e3c8',license:'MIT',version:'2.4.0',
-  minAppVersion:'1.0.0',mobile:true,settingsTabId:'syncthing-integration',viewTypes:[],
-  descriptionPt:'Conflitos, diferenças e configuração do Syncthing nas telas originais. Este plugin não oferece um comando de sincronização manual.',
-  descriptionEn:'Syncthing conflicts, differences and configuration in the original dialogs. This plugin does not expose a manual sync command.',
-  panels:[
-   {id:'conflicts',pt:'Abrir conflitos',en:'Open conflicts',command:'syncthing-integration:syncthing-conflicts-modal'}
-  ],
-  actions:[
-   {id:'conflicts',pt:'Abrir conflitos',en:'Open conflicts',command:'syncthing-integration:syncthing-conflicts-modal',kind:'inspect',effect:'inspect'},
-   {id:'diff',pt:'Comparar nota atual',en:'Compare current note',command:'syncthing-integration:syncthing-diff-modal',kind:'inspect',effect:'inspect',requiresEditor:true},
-   {id:'configuration',pt:'Abrir configuração do Syncthing',en:'Open Syncthing configuration',command:'syncthing-integration:syncthing-configuration-modal',kind:'network',effect:'network'},
-   {id:'settings',pt:'Abrir configurações da integração',en:'Open integration settings',command:'syncthing-integration:syncthing-plugin-settings',kind:'panel',effect:'panel'}
-  ]
- },
- {
-  id:'syncthing-manager',name:'Syncthing Manager',role:'sync',
-  repository:'https://github.com/gustjose/obsidian-syncthing-manager',
-  revision:'0e1e612982b21a27323e2f62a228689cdcdc6a13',license:'MIT',version:'1.4.5',
-  minAppVersion:'1.11.4',mobile:true,settingsTabId:'syncthing-manager',viewTypes:['syncthing-view'],
-  statusEvents:['syncthing:status-changed'],
-  descriptionPt:'Painel, versões e diagnóstico do Syncthing. A leitura do estado usa apenas informações já mantidas pelo plugin.',
-  descriptionEn:'Syncthing dashboard, versions and diagnostics. Status reads only information already maintained by the plugin.',
-  panels:[
-   {id:'dashboard',pt:'Abrir painel do Syncthing',en:'Open Syncthing dashboard',command:'syncthing-manager:open-syncthing-view',viewType:'syncthing-view'}
-  ],
-  actions:[
-   {id:'dashboard',pt:'Abrir painel do Syncthing',en:'Open Syncthing dashboard',command:'syncthing-manager:open-syncthing-view',viewType:'syncthing-view',kind:'panel',effect:'panel'},
-   {id:'versions',pt:'Ver versões da nota atual',en:'View current note versions',command:'syncthing-manager:view-file-versions',kind:'network',effect:'network',requiresEditor:true},
-   {id:'scan',pt:'Solicitar sincronização agora',en:'Request sync now',command:'syncthing-manager:syncthing-force-scan',kind:'sync',effect:'sync'},
-   {id:'test-connection',pt:'Testar conexão',en:'Test connection',command:'syncthing-manager:test-syncthing-connection',kind:'network',effect:'network'},
-   {id:'diagnostics',pt:'Abrir diagnóstico de conexão',en:'Open connection diagnostics',command:'syncthing-manager:copy-debug-info',kind:'network',effect:'network'}
-  ]
- },
- {
-  id:'obsidian-git',name:'Obsidian Git',role:'sync',
-  repository:'https://github.com/Vinzent03/obsidian-git',
-  revision:'8d1144aef2d41ffca6245a60199656e7a0c5ab17',license:'MIT',version:'2.43.0',
-  minAppVersion:'1.13.0',mobile:true,settingsTabId:'obsidian-git',
-  viewTypes:['git-view','git-history-view','diff-view','split-diff-view','git-read-only-file-view'],
-  statusEvents:['obsidian-git:refreshed','obsidian-git:repository-state-changed'],
-  descriptionPt:'Controle de versão, histórico e diferenças. No celular, as operações dependem do backend Git disponível e inicializado pelo plugin.',
-  descriptionEn:'Source control, history and differences. On mobile, operations depend on the Git backend being available and initialized by the plugin.',
-  panels:[
-   {id:'source-control',pt:'Abrir controle de versão',en:'Open source control',command:'obsidian-git:open-git-view',viewType:'git-view'},
-   {id:'history',pt:'Abrir histórico',en:'Open history',command:'obsidian-git:open-history-view',viewType:'git-history-view'}
-  ],
-  actions:[
-   {id:'source-control',pt:'Abrir controle de versão',en:'Open source control',command:'obsidian-git:open-git-view',viewType:'git-view',kind:'panel',effect:'panel'},
-   {id:'history',pt:'Abrir histórico',en:'Open history',command:'obsidian-git:open-history-view',viewType:'git-history-view',kind:'panel',effect:'panel'},
-   {id:'diff',pt:'Comparar nota atual',en:'Compare current note',command:'obsidian-git:open-diff-view',kind:'inspect',effect:'inspect',requiresEditor:true,requiresReady:true},
-   {id:'changed-files',pt:'Listar arquivos alterados',en:'List changed files',command:'obsidian-git:list-changed-files',kind:'inspect',effect:'inspect',requiresReady:true},
-   {id:'fetch',pt:'Buscar referências remotas',en:'Fetch remote references',command:'obsidian-git:fetch',kind:'network',effect:'network',requiresReady:true},
-   {id:'pull',pt:'Receber alterações remotas',en:'Pull remote changes',command:'obsidian-git:pull',kind:'sync',effect:'sync',requiresReady:true},
-   {id:'push',pt:'Enviar commits existentes',en:'Push existing commits',command:'obsidian-git:push2',kind:'sync',effect:'sync',requiresReady:true},
-   {id:'commit-and-sync',pt:'Criar commit e sincronizar',en:'Commit and sync',command:'obsidian-git:push',kind:'sync',effect:'sync',requiresReady:true}
-  ]
- },
- {
-  id:'fit',name:'FIT',role:'sync',repository:'https://github.com/joshuakto/fit',
-  revision:'e0b7af61393ef9cb973fc01d431b24fd2e9877fc',license:'MIT',version:'1.5.0',
-  minAppVersion:'1.11.4',mobile:true,settingsTabId:'fit',viewTypes:[],
-  descriptionPt:'Sincronização com GitHub e explicação do estado na janela original do FIT. Consultar o estado completo pode acessar o servidor.',
-  descriptionEn:'GitHub sync and status explanations in FIT’s original dialog. Inspecting full status may contact the server.',
-  panels:[],
-  actions:[
-   {id:'explain-status',pt:'Consultar e explicar estado',en:'Inspect and explain status',command:'fit:fit-explain-status',kind:'network',effect:'network'},
-   {id:'sync',pt:'Sincronizar com FIT',en:'Sync with FIT',command:'fit:fit-sync',kind:'sync',effect:'sync'}
-  ]
- }
-];
-
-function writerCompanionSyncInstance(plugin,id){
- try{
-  if(!WRITER_COMPANION_SYNC.some(item=>item.id===id))return null;
-  if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,id))return null;
-  return plugin?.app?.plugins?.plugins?.[id]||null;
- }catch(_){return null;}
-}
-
-/**
- * Availability is observed, never probed by executing a native callback.
- * The common manager additionally checks module/preferences, selected sync provider
- * and editor context immediately before dispatching an explicit user action.
- */
-function writerCompanionSyncActionAvailable(plugin,id,actionId){
- try{
-  const descriptor=WRITER_COMPANION_SYNC.find(item=>item.id===id);
-  const action=descriptor?.actions.find(item=>item.id===actionId);
-  if(!action)return false;
-  const companion=writerCompanionSyncInstance(plugin,id);
-  if(!companion)return false;
-  const command=plugin?.app?.commands?.commands?.[action.command];
-  if(!command||!['callback','checkCallback','editorCallback','editorCheckCallback'].some(key=>typeof command[key]==='function'))return false;
-  if(id==='obsidian-git'&&action.requiresReady&&(companion.gitReady!==true||companion.repositoryMissing===true))return false;
-  return true;
- }catch(_){return false;}
-}
-
-/**
- * Redacted cached snapshot only. No native settings, credentials, hostnames,
- * repository paths, device names, file lists, logs or transport methods are read.
- * lastSync is a native time label (Syncthing Manager) or epoch milliseconds (FIT).
- */
-function writerCompanionSyncStatus(plugin,id){
- const companion=writerCompanionSyncInstance(plugin,id);
- if(!companion)return {status:'unavailable'};
- try{
-  if(id==='syncthing-manager'){
-   const statuses={conectado:'synced',sincronizando:'syncing',escutando:'listening',pausado:'paused',
-    'pausado-remoto':'remote-paused','aguardando-dispositivos':'waiting',desconectado:'offline',
-    erro:'error',configurando:'setup',desconhecido:'unknown'};
-   const currentStatus=companion.currentStatus;
-   const result={status:typeof currentStatus==='string'&&Object.prototype.hasOwnProperty.call(statuses,currentStatus)?statuses[currentStatus]:'unknown'};
-   const paused=companion.isPaused,count=companion.connectedDevices,lastSync=companion.lastSyncTime;
-   if(typeof paused==='boolean')result.paused=paused;
-   if(Number.isSafeInteger(count)&&count>=0)result.connectedDevicesCount=count;
-   if(typeof lastSync==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\s?[ap]\.?m\.?)?$/i.test(lastSync))result.lastSync=lastSync;
-   return result;
-  }
-  if(id==='obsidian-git'){
-   const state=companion.state;
-   if(companion.repositoryMissing===true)return {status:'setup'};
-   if(state?.offlineMode===true)return {status:'offline'};
-   if(state?.mergeInProgress===true)return {status:'conflict'};
-   // GitOperation is the source enum idle=0, pull=1, commit=2, push=3,
-   // fetch=4, checkout=5. Unknown values remain unknown on future versions.
-   const operation=state?.operation;
-   if(Number.isInteger(operation)&&operation>=1&&operation<=5)return {status:'syncing'};
-   return {status:companion.gitReady===true&&operation===0?'idle':'unknown'};
-  }
-  if(id==='fit'){
-   const active=companion.fitSync?.isActive;
-   const result={status:active===true?'syncing':active===false?'idle':'unknown'};
-   const lastSync=companion.localStore?.lastSyncedAt;
-   if(Number.isSafeInteger(lastSync)&&lastSync>0&&lastSync<=8640000000000000)result.lastSync=lastSync;
-   return result;
-  }
- }catch(_){return {status:'unknown'};}
- // Syncthing Integration exposes dialogs, not a verified cached status contract.
- return {status:'unknown'};
-}
-
 // v3 module: src/v13/grammar-companion.js
 /* Independent bridge to the installed plugin. No LanguageTool source is bundled. */
 const WRITER_LT_ACTIONS=[
@@ -41870,7 +39557,7 @@ const WRITER_LT_ACTIONS=[
  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
 ];
-const WRITER_COMPANION_GRAMMAR=[{
+const WRITER_LANGUAGE_TOOL_PROVIDERS=[{
  id:'languagetool',name:'LanguageTool',repository:'https://github.com/wrenger/obsidian-languagetool',
  revision:'0d663b6c713ee88eeee35cc128a23c0277c72a69',version:'1.6.0',minAppVersion:'1.13.6',
  license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',settingsKey:'options',actions:WRITER_LT_ACTIONS
@@ -41893,12 +39580,12 @@ const WRITER_COMPANION_GRAMMAR=[{
   {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'obsidian-languagetool-plugin:ltautocheck-text',effect:'setting',module:'review'}
  ]
 }];
-function writerLanguageToolDescriptor(id){return WRITER_COMPANION_GRAMMAR.find(item=>item.id===id)||WRITER_COMPANION_GRAMMAR[0];}
+function writerLanguageToolDescriptor(id){return WRITER_LANGUAGE_TOOL_PROVIDERS.find(item=>item.id===id)||WRITER_LANGUAGE_TOOL_PROVIDERS[0];}
 function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
 function writerLanguageToolPreferredId(plugin){
  const chosen=String(plugin.settings?.reviewExternalTool||'');
  if(chosen&&writerLanguageToolDescriptor(chosen).id===chosen&&writerLanguageToolPlugin(plugin,chosen))return chosen;
- return WRITER_COMPANION_GRAMMAR.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
+ return WRITER_LANGUAGE_TOOL_PROVIDERS.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
 }
 function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
 function writerLanguageToolOptions(descriptor,instance){return descriptor?.settingsKey==='options'?instance?.settings?.options:instance?.settings;}
@@ -41915,9 +39602,7 @@ function writerLanguageToolInstalled(plugin){return writerLanguageToolPlugin(plu
 function writerLanguageToolEnabled(plugin){
  if(!writerModuleOn(plugin,'review'))return false;
  const id=writerLanguageToolPreferredId(plugin);
- if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,id);
- return plugin.settings?.v12Toolkit?.enabled!==false&&plugin.settings?.v12Toolkit?.integrations!==false&&
-  plugin.settings?.companionCompatibility?.enabledById?.[id]!==false&&!!writerLanguageToolPlugin(plugin,id);
+ return !!writerLanguageToolPlugin(plugin,id);
 }
 function writerLanguageToolState(plugin){
  const {id,descriptor,instance}=writerLanguageToolActive(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);
@@ -42016,7 +39701,7 @@ function writerLanguageToolSettings(plugin,panel){
  root.createEl('p',{cls:'setting-item-description',text:writerUi(
   'O idioma, a conta, o dicionário e a verificação automática do plugin externo são independentes dos do Basic. Propriedades lt-language, lt-autoCheck e lt-picky da nota podem substituir as preferências dele.',
   'The external plugin’s language, account, dictionary and automatic checking are independent of Basic. Note properties lt-language, lt-autoCheck and lt-picky can override its preferences.')});
- const available=WRITER_COMPANION_GRAMMAR.filter(item=>writerLanguageToolPlugin(plugin,item.id));
+ const available=WRITER_LANGUAGE_TOOL_PROVIDERS.filter(item=>writerLanguageToolPlugin(plugin,item.id));
  if(available.length)new Setting(root).setName(writerUi('Plugin preferido','Preferred plugin'))
   .setDesc(writerUi('Escolha qual integração externa o Basic controla neste modo.','Choose which external integration Basic controls in this mode.'))
   .addDropdown(dropdown=>{
@@ -42174,652 +39859,6 @@ function writerLanguageToolRegister(plugin){
  refresh();const timer=setInterval(refresh,1500);plugin.registerInterval?.(timer);
  const stop=()=>{stopped=true;clearInterval(timer);for(const body of bodies)body.classList.remove('writer-grammar-external-compat');bodies.clear();};
  plugin.register?.(stop);return {refresh,stop};
-}
-
-// v3 module: src/v13/companion-layout.js
-/* Native companion controls keep their own DOM, handlers and preferences.
- * Selectors audited in Toolkit 2.9.17 and Snailkit 0.2.9; no settings are rewritten. */
-function writerCompanionRect(rect){
- const left=Number(rect?.left),top=Number(rect?.top);
- const width=Number(rect?.width??(rect?.right-left)),height=Number(rect?.height??(rect?.bottom-top));
- return [left,top,width,height].every(Number.isFinite)&&width>0&&height>0?
-  {left,top,width,height,right:left+width,bottom:top+height}:null;
-}
-function writerCompanionRectsOverlap(a,b,gap=0){
- return a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
-}
-/** Find the nearest clear place, constrained to the owning pane and visible viewport.
- * Returns null when no complete fit exists: never move a control into another pane. */
-function writerCompanionControlPlace(rect,bounds,obstacles=[],gap=8){
- const source=writerCompanionRect(rect),area=writerCompanionRect(bounds);
- if(!source||!area||source.width>area.width||source.height>area.height)return null;
- const blocked=obstacles.map(writerCompanionRect).filter(Boolean);
- const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
- const xs=[source.left,area.left,area.right-source.width];
- const ys=[source.top,area.top,area.bottom-source.height];
- for(const o of blocked){xs.push(o.left-source.width-gap,o.right+gap);ys.push(o.top-source.height-gap,o.bottom+gap);}
- const candidates=[];
- for(const x of xs)for(const y of ys){
-  const left=clamp(x,area.left,area.right-source.width),top=clamp(y,area.top,area.bottom-source.height);
-  const candidate={left,top,width:source.width,height:source.height,right:left+source.width,bottom:top+source.height};
-  if(blocked.some(o=>writerCompanionRectsOverlap(candidate,o,gap)))continue;
-  candidates.push({...candidate,distance:(left-source.left)**2+(top-source.top)**2});
- }
- candidates.sort((a,b)=>a.distance-b.distance);
- return candidates[0]||null;
-}
-/** Passive screen coordination must survive disabling quick actions or command bridges. */
-function writerCompanionLayoutAllowed(plugin,id){
- return !!plugin?.app?.plugins?.plugins?.[id]&&plugin?.settings?.companionCompatibility?.enabledById?.[id]!==false;
-}
-function writerCompanionRectsUnion(rects){
- const all=rects.map(writerCompanionRect).filter(Boolean);if(!all.length)return null;
- const left=Math.min(...all.map(r=>r.left)),top=Math.min(...all.map(r=>r.top));
- return writerCompanionRect({left,top,width:Math.max(...all.map(r=>r.right))-left,height:Math.max(...all.map(r=>r.bottom))-top});
-}
-/** Shrink scrollable surfaces only to actual free vertical space; never drop obstacles. */
-function writerCompanionCompactPlace(rect,bounds,obstacles,minHeight=80){
- const direct=writerCompanionControlPlace(rect,bounds,obstacles);if(direct)return direct;
- const r=writerCompanionRect(rect),area=writerCompanionRect(bounds);if(!r||!area)return null;
- const edges=[area.top,area.bottom,...obstacles.flatMap(o=>[o.top-8,o.bottom+8])];
- const heights=[...new Set(edges.flatMap(a=>edges.map(b=>Math.min(r.height,Math.floor(b-a)))))].filter(h=>h>=minHeight&&h<r.height).sort((a,b)=>b-a);
- for(const height of heights){const candidate=writerCompanionControlPlace({...r,height},area,obstacles);if(candidate)return candidate;}
- return null;
-}
-function writerCompanionLayoutRegister(plugin){
- const doc=plugin?.app?.workspace?.containerEl?.ownerDocument||(typeof document==='object'?document:null),win=doc?.defaultView;
- if(!doc||!win)return {refresh(){},stop(){}};
- const shifted=new Map(),marked=new Set(),cleanups=[],ownedAttributes=new WeakMap(),fanAnchors=new WeakMap();
- let frame=null,stopped=false,dragging=false;
- const enabled=id=>writerCompanionLayoutAllowed(plugin,id),config=()=>plugin?.settings?.companionCompatibility||{};
- const query=selector=>Array.from(doc.querySelectorAll(selector));
- const attribute=(el,key)=>el.getAttribute?.(key)??null;
- const stamp=(el,key)=>{let values=ownedAttributes.get(el);if(!values){values=new Map();ownedAttributes.set(el,values);}values.set(key,attribute(el,key));};
- const remember=el=>{
-  let saved=shifted.get(el);
-  if(!saved){saved={props:new Map(),applied:new Map(),attrs:new Map(),attrApplied:new Map(),hadClass:el.classList.contains('writer-companion-managed'),hadSuspended:el.classList.contains('writer-companion-suspended')};shifted.set(el,saved);}
-  return saved;
- };
- const manage=(el,properties)=>{
-  const saved=remember(el);
-  for(const [key,value] of Object.entries(properties)){
-   if(!saved.props.has(key))saved.props.set(key,{value:el.style.getPropertyValue(key),priority:el.style.getPropertyPriority(key)});
-   if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value);
-   saved.applied.set(key,value);
-  }
-  stamp(el,'style');el.classList.add('writer-companion-managed');stamp(el,'class');
- };
- const setAttribute=(el,key,value)=>{
-  if(typeof el.setAttribute!=='function')return;
-  const saved=remember(el);if(!saved.attrs.has(key))saved.attrs.set(key,attribute(el,key));
-  el.setAttribute(key,value);saved.attrApplied.set(key,value);stamp(el,key);
- };
- const suspend=(el,reason)=>{
-  manage(el,{visibility:'hidden','pointer-events':'none'});
-  el.classList.add('writer-companion-suspended');stamp(el,'class');
-  setAttribute(el,'aria-hidden','true');setAttribute(el,'data-basic-companion-hidden',reason);
- };
- const restore=()=>{
-  const restoredFans=[];
-  for(const [el,saved] of shifted){
-   const fanBefore=el.matches('.sk-tasks-fab.is-fan')?writerCompanionRect(el.getBoundingClientRect()):null;
-   for(const [key,value] of saved.props){
-    if(el.style.getPropertyValue(key)!==saved.applied.get(key))continue;
-    if(value.value)el.style.setProperty(key,value.value,value.priority);else el.style.removeProperty(key);
-   }
-   stamp(el,'style');
-   for(const [key,value] of saved.attrs){
-    if(attribute(el,key)!==saved.attrApplied.get(key))continue;
-    if(value===null)el.removeAttribute?.(key);else el.setAttribute?.(key,value);stamp(el,key);
-   }
-   if(!saved.hadClass)el.classList.remove('writer-companion-managed');
-   if(!saved.hadSuspended)el.classList.remove('writer-companion-suspended');stamp(el,'class');
-   if(fanBefore){
-    const after=writerCompanionRect(el.getBoundingClientRect());
-    if(after&&['left','top','width','height'].some(key=>after[key]!==fanBefore[key]))restoredFans.push(el);
-   }
-  }
-  shifted.clear();
-  for(const el of marked){el.classList.remove('writer-companion-icon-toolkit','writer-companion-icon-basic');stamp(el,'class');}marked.clear();
-  return restoredFans;
- };
- const redrawRestoredFans=fabs=>{
-  let changed=false;
-  for(const fab of fabs){
-   if(fab.isConnected===false||!fab.matches('.sk-tasks-fab.is-fan'))continue;
-   const r=writerCompanionRect(fab.getBoundingClientRect());if(!r)continue;
-   fanAnchors.set(fab,[r.left,r.top,r.width,r.height].join(','));changed=true;
-  }
-  // Snailkit draws its SVG from the FAB rect only on open/resize. Restore its
-  // native anchor after an opt-out or Basic unload, without closing the fan.
-  if(changed&&typeof win.dispatchEvent==='function'&&typeof win.Event==='function')win.dispatchEvent(new win.Event('resize'));
- };
- const visible=el=>{
-  const r=writerCompanionRect(el.getBoundingClientRect());if(!r||el.hidden)return null;
-  const style=win.getComputedStyle(el);
-  // Opening transitions start at opacity zero; their open classes already express intent.
-  const opening=el.matches('.is-open,.is-active,.is-visible,[popover]');
-  return style.display!=='none'&&style.visibility!=='hidden'&&!(Number(style.opacity)===0&&style.pointerEvents==='none'&&!opening)?r:null;
- };
- const toolkit='.fs-float-btn,.fs-hint,.fk-tts-player,.fk-selection-toolbar,.fk-live-image-toolbar,.ic-lightbox-overlay';
- const snail='.sk-note-rail,.sk-note-rail-panel,.sk-note-rail-tooltip,.sk-tasks-fab,.sk-tasks-fan,.sk-pins-popup,.sk-tag-picker-pop,.sk-tag-picker-backdrop,.sk-tag-card,.sk-tasks-donepop,.sk-slash-menu-menu,.sk-tables-ui.sk-tables-toolbar,.sk-tables-popover,.sk-search-backdrop,.sk-search-dialog,.sk-sessions-panel.is-sheet,.sk-sessions-sheet-back,.sk-sessions-sheet,.sk-sessions-tri';
- const nativePriority='.modal-container,.menu,.popover,.suggestion-container,.bases-toolbar-menu,.writer-lt-mobile-modal,.cm-tooltip,.lt-tooltip';
- const snailModal='.sk-tag-picker-pop,.sk-tag-picker-backdrop,.sk-search-backdrop,.sk-search-dialog,.sk-sessions-panel.is-sheet,.sk-sessions-sheet-back,.sk-sessions-sheet,.sk-sessions-tri';
- const snailPopups='.sk-pins-popup,.sk-tag-picker-pop,.sk-tag-card,.sk-tasks-donepop,.sk-slash-menu-menu,.sk-tables-popover';
- const reserved='.mobile-navbar,.mobile-toolbar,.writer-v9-format-toolbar,.writer-review-floating,.writer-review-panel,.writer-v1201-zen-exit,.status-bar,.writer-mobile-status,.view-header,.workspace-tab-header-container,.writer-native-mobile-controls';
- const contains=(parent,child)=>parent===child||parent.contains?.(child)===true;
- const related=(el,roots)=>roots.some(root=>contains(root,el)||contains(el,root));
- const refresh=()=>{
-  if(stopped||dragging)return;
-  const restoredFans=restore();
-  if(enabled('ahmed-toolkit')&&config().explorerIcons!=='both'&&config().explorerIcons!==false){
-   for(const leaf of plugin.app.workspace.getLeavesOfType?.('file-explorer')||[]){
-    for(const row of leaf.view?.containerEl?.querySelectorAll?.('.nav-file-title,.nav-folder-title')||[]){
-     if(!row.querySelector(':scope > .ft-icon')||!row.querySelector(':scope > .writer-v9-explorer-icon'))continue;
-     row.classList.add(config().explorerIcons==='basic'?'writer-companion-icon-basic':'writer-companion-icon-toolkit');stamp(row,'class');marked.add(row);
-    }
-   }
-  }
-  const mobile=plugin.app.isMobile===true||doc.body.classList.contains('is-mobile')||(typeof Platform!=='undefined'&&Platform.isMobile===true);
-  if(!mobile||config().mobileLayout===false){redrawRestoredFans(restoredFans);return;}
-  if(!enabled('snailkit'))redrawRestoredFans(restoredFans);
-  const floats=[...new Set([...(enabled('snailkit')?query(snail):[]),...(enabled('ahmed-toolkit')?query(toolkit):[])])].filter(el=>visible(el));
-  if(!floats.length)return;
-  const primary=query(nativePriority).filter(el=>visible(el));
-  if(primary.length){for(const el of floats)if(!related(el,primary))suspend(el,'dialog');return;}
-  const vv=win.visualViewport,viewport={left:vv?.offsetLeft||0,top:vv?.offsetTop||0,width:vv?.width||win.innerWidth,height:vv?.height||win.innerHeight};
-  const probe=doc.createElement('div');probe.className='writer-companion-safe-area';doc.body.appendChild(probe);
-  const probeStyle=win.getComputedStyle(probe),bodyStyle=win.getComputedStyle(doc.body);
-  const safe=(padding,side)=>Math.max(parseFloat(padding)||0,parseFloat(bodyStyle.getPropertyValue?.('--safe-area-inset-'+side))||0);
-  const top=safe(probeStyle.paddingTop,'top'),bottom=safe(probeStyle.paddingBottom,'bottom'),left=safe(probeStyle.paddingLeft,'left'),right=safe(probeStyle.paddingRight,'right');probe.remove();
-  const area=writerCompanionRect({left:viewport.left+left+8,top:viewport.top+top+8,width:viewport.width-left-right-16,height:viewport.height-top-bottom-16});if(!area)return;
-  const obstacles=query(reserved).map(el=>visible(el)).filter(Boolean);
-  const boundsFor=el=>{
-   const pane=el.closest?.('.workspace-leaf-content'),r=pane&&writerCompanionRect(pane.getBoundingClientRect());
-   if(!r)return area;
-   const x=Math.max(area.left,r.left+4),y=Math.max(area.top,r.top+4);
-   return writerCompanionRect({left:x,top:y,width:Math.min(area.right,r.right-4)-x,height:Math.min(area.bottom,r.bottom-4)-y});
-  };
-  const restrict=(el,bounds)=>{
-   let r=visible(el);if(!r)return null;
-   const props={};
-   if(r.width>bounds.width)props['max-width']=Math.floor(bounds.width)+'px';
-   if(r.height>bounds.height){props['max-height']=Math.floor(bounds.height)+'px';props['overflow-y']='auto';}
-   if(Object.keys(props).length){manage(el,props);r=visible(el);}return r;
-  };
-  const applyMove=(el,from,to)=>{
-   const props={};
-   if(el.matches('.fk-tts-player')){props.left=Math.round(to.left)+'px';props.top=Math.round(to.top)+'px';props.right='auto';props.bottom='auto';}
-   else {props['--writer-companion-x']=Math.round(to.left-from.left)+'px';props['--writer-companion-y']=Math.round(to.top-from.top)+'px';}
-   manage(el,props);
-  };
-  const fit=(el,scrollable=false)=>{
-   const bounds=boundsFor(el);if(!bounds){suspend(el,'space');return null;}
-   let r=restrict(el,bounds);if(!r)return null;
-   const translated=win.getComputedStyle(el).translate;
-   if(translated&&!['none','0px','0px 0px'].includes(translated)){
-    if(obstacles.some(o=>writerCompanionRectsOverlap(r,o,8))||r.left<bounds.left||r.top<bounds.top||r.right>bounds.right||r.bottom>bounds.bottom){suspend(el,'space');return null;}
-    obstacles.push(r);return r;
-   }
-   const place=scrollable?writerCompanionCompactPlace(r,bounds,obstacles):writerCompanionControlPlace(r,bounds,obstacles);
-   if(!place){suspend(el,'space');return null;}
-   if(place.height<r.height){manage(el,{'max-height':Math.floor(place.height)+'px','overflow-y':'auto'});r=visible(el)||r;}
-   applyMove(el,r,place);obstacles.push(place);return place;
-  };
-  const exclusive=floats.filter(el=>el.matches(snailModal)||el.matches('.ic-lightbox-overlay'));
-  if(exclusive.length){for(const el of floats)if(!related(el,exclusive))suspend(el,'popup');return;}
-  const popups=floats.filter(el=>el.matches(snailPopups));
-  if(popups.length){for(const el of floats)if(!related(el,popups))suspend(el,'popup');for(const popup of popups)fit(popup,true);return;}
-  const fans=floats.filter(el=>el.matches('.sk-tasks-fan'));
-  if(fans.length){
-   const fabs=floats.filter(el=>el.matches('.sk-tasks-fab.is-fan'));
-   for(const el of floats)if(!related(el,[...fans,...fabs]))suspend(el,'popup');
-   let moved=false;
-   for(const fab of fabs){const place=fit(fab),before=fanAnchors.get(fab);if(!place){for(const fan of fans)suspend(fan,'space');continue;}
-    const key=[place.left,place.top,place.width,place.height].join(',');if(before!==key){fanAnchors.set(fab,key);moved=true;}}
-   for(const fan of fans){const r=visible(fan),bounds=boundsFor(fan);if(!r||!bounds)continue;
-    // Clip the native veil without translating SVG paths away from the FAB.
-    manage(fan,{'clip-path':'inset('+Math.max(0,bounds.top-r.top)+'px '+Math.max(0,r.right-bounds.right)+'px '+Math.max(0,r.bottom-bounds.bottom)+'px '+Math.max(0,bounds.left-r.left)+'px)'});}
-   if(moved&&typeof win.dispatchEvent==='function'&&typeof win.Event==='function')win.dispatchEvent(new win.Event('resize'));
-   return;
-  }
-  const panels=floats.filter(el=>el.matches('.sk-note-rail-panel'));
-  if(panels.length){
-   const roots=[];
-   for(const panel of panels){const host=panel.parentElement||panel.closest?.('.sk-note-rail-host'),rail=host?.querySelector?.('.sk-note-rail');roots.push(panel,...(rail?[rail]:[]));}
-   for(const el of floats)if(!related(el,roots))suspend(el,'popup');
-   for(const panel of panels){
-    const host=panel.parentElement||panel.closest?.('.sk-note-rail-host'),rail=host?.querySelector?.('.sk-note-rail'),bounds=boundsFor(panel);
-    if(!bounds){suspend(panel,'space');if(rail)suspend(rail,'space');continue;}
-    if(rail)restrict(rail,bounds);
-    const rr=rail&&visible(rail),width=Math.max(100,bounds.width-(rr?.width||0)-8);
-    manage(panel,{'max-width':Math.floor(width)+'px','max-height':Math.floor(bounds.height)+'px','overflow-y':'auto'});
-    let union=writerCompanionRectsUnion([visible(panel),rr].filter(Boolean)),place=union&&writerCompanionCompactPlace(union,bounds,obstacles);
-    if(place&&place.height<union.height){
-     for(const el of [panel,rail].filter(Boolean))manage(el,{'max-height':Math.floor(place.height)+'px','overflow-y':'auto'});
-     union=writerCompanionRectsUnion([visible(panel),rail&&visible(rail)].filter(Boolean));place=union&&writerCompanionControlPlace(union,bounds,obstacles);
-    }
-    if(!place){suspend(panel,'space');if(rail)suspend(rail,'space');continue;}
-    for(const el of [panel,rail].filter(Boolean))applyMove(el,union,place);obstacles.push(place);
-   }
-   return;
-  }
-  const bars=floats.filter(el=>el.matches('.fk-selection-toolbar,.fk-live-image-toolbar'));
-  const pickerBars=bars.filter(bar=>Array.from(bar.querySelectorAll?.('.fk-st-callout-picker,.fk-st-ai-picker')||[]).some(el=>visible(el)));
-  if(pickerBars.length){
-   for(const el of floats)if(!related(el,pickerBars))suspend(el,'popup');
-   for(const bar of pickerBars){const bounds=boundsFor(bar);if(!bounds){suspend(bar,'space');continue;}
-    manage(bar,{'max-width':Math.floor(bounds.width)+'px','flex-wrap':'wrap'});
-    const pickers=Array.from(bar.querySelectorAll?.('.fk-st-callout-picker,.fk-st-ai-picker')||[]).filter(el=>visible(el));
-    for(const picker of pickers)manage(picker,{'max-width':Math.floor(bounds.width)+'px','max-height':Math.max(60,Math.floor(bounds.height-(visible(bar)?.height||44)-8))+'px','overflow-y':'auto',left:'0px',right:'auto'});
-    const union=writerCompanionRectsUnion([visible(bar),...pickers.map(el=>visible(el))].filter(Boolean)),place=union&&writerCompanionControlPlace(union,bounds,obstacles);
-    if(!place)suspend(bar,'space');else {applyMove(bar,union,place);obstacles.push(place);}
-   }
-   return;
-  }
-  const priority=el=>el.matches('.fk-selection-toolbar,.fk-live-image-toolbar')?0:el.matches('.fk-tts-player')?1:el.matches('.sk-note-rail')?2:el.matches('.sk-tasks-fab')?3:4;
-  for(const el of floats.sort((a,b)=>priority(a)-priority(b))){
-   if(el.matches('.sk-note-rail-tooltip')){suspend(el,'space');continue;}
-   if(el.matches('.fk-selection-toolbar,.fk-live-image-toolbar'))manage(el,{'max-width':Math.floor(boundsFor(el)?.width||area.width)+'px','flex-wrap':'wrap'});
-   fit(el,el.matches('.fk-tts-player,.fs-hint'));
-  }
- };
- const schedule=()=>{if(stopped||frame!==null)return;frame=win.requestAnimationFrame(()=>{frame=null;refresh();});};
- const listen=(target,type,handler,opts)=>{target?.addEventListener?.(type,handler,opts);cleanups.push(()=>target?.removeEventListener?.(type,handler,opts));};
- listen(win,'resize',schedule,{passive:true});listen(win,'orientationchange',schedule,{passive:true});listen(doc,'scroll',schedule,{passive:true,capture:true});
- listen(win.visualViewport,'resize',schedule,{passive:true});listen(win.visualViewport,'scroll',schedule,{passive:true});
- listen(doc,'pointerdown',event=>{
-  if(!event.target?.closest?.('.fk-tts-header,.fs-float-btn,.sk-note-rail,.sk-tasks-fab'))return;
-  dragging=true;
-  const player=event.target.closest('.fk-tts-header')&&!event.target.closest('.fk-tts-close')?event.target.closest('.fk-tts-player'):null,saved=player&&shifted.get(player);
-  if(saved)for(const key of ['left','top','right','bottom']){saved.props.delete(key);saved.applied.delete(key);}
- },{passive:true});
- listen(win,'pointerup',()=>{dragging=false;schedule();},{passive:true});listen(win,'pointercancel',()=>{dragging=false;schedule();},{passive:true});
- const observed=[toolkit,snail,nativePriority,reserved].join(',');
- // Popover API state and CSS animation completion need not mutate any attribute.
- const surfaceState=event=>{if(event.target?.matches?.(observed)||event.target?.closest?.(observed))schedule();};
- for(const type of ['beforetoggle','toggle','transitionend','animationend'])listen(doc,type,surfaceState,{capture:true,passive:true});
- const Observer=win.MutationObserver;
- if(Observer){const observer=new Observer(records=>{
-  if(records.some(record=>{
-   if(record.type==='attributes'){
-    const target=record.target,key=record.attributeName,own=ownedAttributes.get(target);
-    if(own?.has(key)&&own.get(key)===attribute(target,key))return false;
-    return target?.matches?.(observed)||target===doc.body;
-   }
-   return [...(record.addedNodes||[]),...(record.removedNodes||[])].some(node=>node.nodeType===1&&!node.classList?.contains('writer-companion-safe-area'));
-  }))schedule();
- });observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-expanded','popover']});cleanups.push(()=>observer.disconnect());}
- const stop=()=>{if(stopped)return;stopped=true;if(frame!==null)win.cancelAnimationFrame(frame);frame=null;for(const cleanup of cleanups)cleanup();redrawRestoredFans(restore());};
- plugin.register?.(stop);schedule();return {refresh,schedule,stop};
-}
-
-// v3 module: src/v13/companion-bridge.js
-/* Explicit adapters for audited companion plugins. Never install, sync or send on load. */
-const WRITER_COMPANION_VIEW='basic-connected-plugins';
-let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
-function writerCompanionCatalog(){
- const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
-  typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
-  typeof WRITER_COMPANION_SYNC!=='undefined'?WRITER_COMPANION_SYNC:[],
-  typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
- // The sync modal refreshes periodically; layout and service adapters are event-driven.
- // The audited catalog is static; rebuild only when a source array is replaced.
- if(writerCompanionCatalogSources&&writerCompanionCatalogSources.length===groups.length&&
-  writerCompanionCatalogSources.every((source,index)=>source===groups[index]))return writerCompanionCatalogValue;
- writerCompanionCatalogSources=groups;
- return writerCompanionCatalogValue=groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
-  revision:item.revision||item.source?.sha,version:item.version||item.source?.version,
-  settingsTabId:item.settingsTabId||item.id,actions:(item.actions||item.commands||[]).map(action=>({...action,
-   command:action.command||(action.id?.includes(':')?action.id:item.id+':'+action.id),requiresEditor:action.requiresEditor||action.editor||action.kind==='speech',requiresSelection:action.requiresSelection||action.id==='ahmed-toolkit:flowkit-tts-play-selection',effect:action.effect||action.kind||'panel'}))}));
-}
-function writerCompanionConfig(plugin){
- const old=plugin.settings.companionCompatibility;
- const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
- if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=!['companion','copilot'].includes(item.id);
- if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
- if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
- if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
- if(typeof cfg.mobileLayout!=='boolean')cfg.mobileLayout=true;
- if(typeof cfg.allowToolkitOnline!=='boolean')cfg.allowToolkitOnline=false;
- return cfg;
-}
-function writerCompanionMobile(plugin){return plugin.app?.isMobile===true||(typeof Platform!=='undefined'&&Platform.isMobile===true);}
-function writerCompanionEnabled(plugin,id){
- const item=writerCompanionCatalog().find(item=>item.id===id);
- return !!item&&writerV12On(plugin,'integrations')&&writerCompanionConfig(plugin).enabledById[id]!==false&&
-  !!plugin.app.plugins?.plugins?.[id]&&!(item.mobile===false&&writerCompanionMobile(plugin));
-}
-function writerCompanionCommands(plugin){return plugin.app.commands?.commands||{};}
-function writerCompanionViewAvailable(plugin,type){
- const registry=plugin.app.viewRegistry||plugin.app.workspace.viewRegistry;
- const views=registry?.viewByType;
- return views instanceof Map?views.has(type):!!views?.[type];
-}
-function writerCompanionActionAvailable(plugin,item,action){
- if(!writerCompanionEnabled(plugin,item.id)||!writerCompanionCommands(plugin)[action.command])return false;
- if(action.desktopOnly&&writerCompanionMobile(plugin))return false;
- if(item.id==='languagetool'&&typeof writerLanguageToolEnabled==='function'&&!writerLanguageToolEnabled(plugin))return false;
- if(action.requiresSetting&&plugin.app.plugins.plugins[item.id]?.settings?.[action.requiresSetting]!==true)return false;
- if(action.module&&typeof writerModuleOn==='function'&&!writerModuleOn(plugin,action.module))return false;
- if(item.role==='sync'&&typeof writerCompanionSyncActionAvailable==='function'&&
-  !writerCompanionSyncActionAvailable(plugin,item.id,action.id))return false;
- return true;
-}
-function writerCompanionEditorContext(plugin){
- const ws=plugin.app.workspace,active=ws.activeLeaf;
- const leaves=ws.getLeavesOfType?.('markdown')||[],recent=ws.getMostRecentLeaf?.(),last=plugin._writerCompanionEditorContext;
- const leaf=active?.view?.editor&&active.view.file?active:
-  recent?.view?.editor&&recent.view.file&&leaves.includes(recent)?recent:
-  last&&leaves.includes(last.leaf)&&last.leaf.view?.editor===last.editor&&last.leaf.view.file?.path===last.path?last.leaf:
-  leaves.find(leaf=>leaf.view?.file?.path===ws.getActiveFile?.()?.path&&leaf.view?.editor);
- return leaf?{leaf,editor:leaf.view.editor,path:leaf.view.file.path}:null;
-}
-async function writerCompanionRun(plugin,id,actionId,context){
- const item=writerCompanionCatalog().find(item=>item.id===id),action=item?.actions.find(action=>action.id===actionId);
- if(!action||!writerCompanionActionAvailable(plugin,item,action))return false;
- if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
-  new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
- }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id){
-  new Notice(writerUi('Selecione este provedor de sincronização primeiro.','Select this synchronization provider first.'));return false;
- }
- if(action.requiresEditor){
-  const saved=context||writerCompanionEditorContext(plugin),live=plugin.app.workspace.getLeavesOfType?.('markdown')||[];
-  if(!saved||!live.includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||saved.leaf.view.file?.path!==saved.path){
-   new Notice(writerUi('Abra a nota no editor e tente novamente.','Open the note in the editor and try again.'));return false;
-  }
-  if(action.requiresSelection&&!saved.editor.getSelection?.().trim()){
-   new Notice(writerUi('Selecione o texto na nota primeiro.','Select text in the note first.'));return false;
-  }
-  if(item.id==='ahmed-toolkit'&&action.kind==='speech'){
-   const raw=action.command.endsWith('play-selection')?saved.editor.getSelection?.():
-    action.command.endsWith('play-from-cursor')?saved.editor.getValue?.().slice(saved.editor.posToOffset(saved.editor.getCursor())):saved.editor.getValue?.();
-   return writerCompanionSpeechStart(plugin,raw||'',saved.leaf.view.file.basename);
-  }
-  try{await plugin.app.workspace.setActiveLeaf(saved.leaf,{focus:true});}catch(_){return false;}
-  if(!writerCompanionActionAvailable(plugin,item,action)||plugin.app.workspace.activeLeaf!==saved.leaf||
-   !(plugin.app.workspace.getLeavesOfType?.('markdown')||[]).includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||
-   saved.leaf.view.file?.path!==saved.path||action.requiresSelection&&!saved.editor.getSelection?.().trim())return false;
- }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id)return false;
- try{
-  // Obsidian returns dispatch success, not a promise for the companion's transport.
-  return plugin.app.commands.executeCommandById(action.command)!==false;
- }catch(_){new Notice(writerUi('O plugin externo não conseguiu abrir esta ação. Confira suas configurações.','The companion could not open this action. Check its settings.'));return false;}
-}
-function writerCompanionOpenSettings(plugin,id,section){
- if(!plugin.app.plugins?.plugins?.[id])return false;
- if(writerCompanionCatalog().find(item=>item.id===id)?.mobile===false&&writerCompanionMobile(plugin))return false;
- if(typeof writerCompanionNotesOpenSettings==='function'&&['snailkit','dropit'].includes(id))return writerCompanionNotesOpenSettings(plugin,id,section);
- try{plugin.app.setting.open();plugin.app.setting.openTabById(id);return true;}catch(_){return false;}
-}
-async function writerCompanionOpenPanel(plugin,id,viewType){
- const item=writerCompanionCatalog().find(item=>item.id===id);
- const allowed=[...(item?.viewTypes||[]),...(item?.views||[]).map(view=>typeof view==='string'?view:view.viewType||view.id),
-  ...(item?.panels||[]).map(view=>view.viewType)].filter(Boolean);
- if(!writerCompanionEnabled(plugin,id)||!allowed.includes(viewType))return false;
- const descriptor=item.views?.find(view=>(view.type||view.viewType||view.id)===viewType);
- if(descriptor?.requiresSetting&&plugin.app.plugins.plugins[id]?.settings?.[descriptor.requiresSetting]!==true)return false;
- const ws=plugin.app.workspace,existing=ws.getLeavesOfType(viewType)?.[0];
- if(existing){try{await existing.loadIfDeferred?.();if(!writerCompanionEnabled(plugin,id))return false;await ws.revealLeaf(existing);return writerCompanionEnabled(plugin,id);}catch(_){return false;}}
- // Do not manufacture views when a module did not register its factory.
- if(!writerCompanionViewAvailable(plugin,viewType))return false;
- const file=descriptor?.file?ws.getActiveFile?.():null;
- if(descriptor?.file&&(!file||!descriptor.extensions?.includes(file.extension))){new Notice(writerUi('Abra um arquivo HTML primeiro.','Open an HTML file first.'));return false;}
- const place=writerCompanionConfig(plugin).panelPlacement;
- const leaf=place==='tab'?ws.getLeaf('tab'):place==='left'?ws.getLeftLeaf(false):ws.getRightLeaf(false);
- if(!leaf)return false;
- try{await leaf.setViewState({type:viewType,active:true,...(file?{state:{file:file.path}}:{})});if(!writerCompanionEnabled(plugin,id))return false;await ws.revealLeaf(leaf);return writerCompanionEnabled(plugin,id);}catch(_){return false;}
-}
-function writerCompanionSpeechControl(plugin,action){
- const handle=plugin._writerCompanionSpeechHandle;
- if(!handle||typeof writerCompanionToolkitControl!=='function')return false;
- const result=writerCompanionToolkitControl(plugin,handle,action);
- if(action==='stop')plugin._writerCompanionSpeechHandle=null;
- return result;
-}
-function writerCompanionSpeechStart(plugin,text,title){
- if(writerCompanionConfig(plugin).ttsProvider!=='ahmed-toolkit')return false;
- writerCompanionSpeechControl(plugin,'stop');
- if(typeof writerCompanionToolkitSpeech!=='function')return false;
- let handle;
- try{handle=writerCompanionToolkitSpeech(plugin,text,title);}catch(error){new Notice(error.message);return false;}
- if(!handle){new Notice(writerUi('Ative a compatibilidade e a leitura do Ultimate Toolkit. Confira também a permissão de voz online.','Enable Ultimate Toolkit compatibility and speech. Also check the online speech permission.'));return false;}
- plugin._writerCompanionSpeechHandle=handle;return true;
-}
-async function writerCompanionToolkitSet(plugin,id,key,value){
- const spec=typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS.find(item=>item.id===id):null;
- const field=spec?.settings.find(field=>field.key===key),instance=plugin.app.plugins?.plugins?.[id];
- if(!field||!writerCompanionEnabled(plugin,id)||!instance?.settings||typeof instance[spec.saveMethod]!=='function')return false;
- if(field.type==='boolean'&&typeof value!=='boolean'||field.type==='select'&&!field.options.some(option=>option.value===value)||
-  field.type==='number'&&(!Number.isFinite(value)||value<field.min||value>field.max))return false;
- const settings=instance.settings,previous=settings[key];settings[key]=value;
- try{await instance[spec.saveMethod]();
-  if(field.afterSave==='updateRibbon'&&typeof instance.updateRibbon==='function')instance.updateRibbon();
-  return true;
- }catch(_){if(settings[key]===value)settings[key]=previous;new Notice(writerUi('Não foi possível salvar no plugin externo.','Could not save in the companion plugin.'));return false;}
-}
-function writerCompanionToolkitSettings(plugin,panel,id){
- const spec=typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS.find(item=>item.id===id):null;
- const instance=plugin.app.plugins?.plugins?.[id];
- if(!spec||!writerCompanionEnabled(plugin,id)||typeof instance?.[spec.saveMethod]!=='function')return;
- const details=panel.createEl('details',{cls:'writer-companion-options'});details.createEl('summary',{text:writerUi('Opções de ','Options for ')+spec.name});
- for(const field of spec.settings){
-  if(!Object.prototype.hasOwnProperty.call(instance.settings||{},field.key))continue;
-  const row=new Setting(details).setName(writerUi(field.pt,field.en));
-  const note=field.description?writerUi(field.description.pt,field.description.en):'';
-  row.setDesc(note+(field.requiresReload?' '+writerUi('Recarregue o plugin externo para aplicar todos os atalhos e painéis.','Reload the companion to apply all commands and panels.') :''));
-  const change=async value=>{await writerCompanionToolkitSet(plugin,id,field.key,value);plugin._writerCompanionManager?.refresh();};
-  if(field.type==='boolean')row.addToggle(t=>t.setValue(instance.settings[field.key]===true).onChange(change));
-  else if(field.type==='select')row.addDropdown(d=>{for(const option of field.options)d.addOption(option.value,writerUi(option.pt,option.en));d.setValue(instance.settings[field.key]).onChange(change);});
-  else if(field.type==='number')row.addSlider(s=>s.setLimits(field.min,field.max,field.step||1).setValue(Number(instance.settings[field.key])).setDynamicTooltip().onChange(change));
- }
-}
-function writerCompanionSpeechSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Provedor de leitura','Speech provider'))
-  .setDesc(writerUi('Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.','Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately.'))
-  .addDropdown(d=>d.addOption('basic','Basic').addOption('ahmed-toolkit','Ultimate Toolkit').setValue(cfg.ttsProvider).onChange(async value=>{
-   if(!['basic','ahmed-toolkit'].includes(value))return;
-   writerCompanionSpeechControl(plugin,'stop');plugin.writerFinalFeatures?.stop();
-   plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1;
-   cfg.ttsProvider=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-  }));
- new Setting(panel).setName(writerUi('Permitir voz online do Toolkit','Allow Toolkit online speech'))
-  .setDesc(writerUi('Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.','Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit.'))
-  .addToggle(t=>t.setValue(cfg.allowToolkitOnline).onChange(async value=>{if(!value)writerCompanionSpeechControl(plugin,'stop');cfg.allowToolkitOnline=value;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Vozes e player do Toolkit','Toolkit voices and player')).addButton(b=>b.setButtonText(writerUi('Configurar','Configure')).setDisabled(!plugin.app.plugins?.plugins?.['ahmed-toolkit']).onClick(()=>writerCompanionOpenSettings(plugin,'ahmed-toolkit')));
-}
-function writerCompanionStatus(plugin,item){
- const instance=plugin.app.plugins?.plugins?.[item.id];
- if(item.mobile===false&&writerCompanionMobile(plugin))return writerUi('Disponível apenas no desktop','Desktop only');
- if(!instance)return writerUi('Instale e ative o plugin original','Install and enable the original plugin');
- if(!writerCompanionEnabled(plugin,item.id))return writerUi('Compatibilidade desligada no Basic','Compatibility disabled in Basic');
- const version=instance.manifest?.version||'?';
- if(item.role==='sync'&&typeof writerCompanionSyncStatus==='function'){
-   const status=writerCompanionSyncStatus(plugin,item.id);
-   const labels={setup:['Configure o provedor','Set up provider'],offline:['Sem conexão','Offline'],syncing:['Sincronizando','Syncing'],synced:['Sincronizado','Synced'],idle:['Pronto','Ready'],paused:['Pausado','Paused'],'remote-paused':['Pausado em outro dispositivo','Paused on another device'],conflict:['Conflito','Conflict'],error:['Erro de conexão','Connection error'],waiting:['Aguardando dispositivos','Waiting for devices'],listening:['Aguardando alterações','Listening for changes']};
-   if(labels[status?.status])return version+' · '+writerUi(...labels[status.status]);
- }
- return version+' · '+writerUi('Ativo','Active');
-}
-function writerCompanionButton(root,text,callback,disabled=false){
- const button=root.createEl('button',{text,attr:{type:'button'}});button.disabled=disabled;
- button.addEventListener('click',()=>{if(!button.disabled)Promise.resolve(callback()).catch(()=>{});});return button;
-}
-function writerCompanionRender(plugin,root,context){
- root.empty();root.addClass('writer-companion-center');
- if(!writerV12On(plugin,'integrations')){root.createEl('p',{text:writerUi('As integrações estão desligadas nas configurações do Basic.','Integrations are disabled in Basic settings.')});return;}
- writerCompanionSyncSelector(plugin,root);
- for(const item of writerCompanionCatalog().filter(item=>item.role==='sync')){
-  const card=root.createDiv({cls:'writer-companion-card'});card.dataset.companion=item.id;
-  card.createEl('h3',{text:item.name});card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
-  const description=item.description?writerUi(item.description.pt,item.description.en):writerUi(item.descriptionPt||'',item.descriptionEn||'');
-  if(description)card.createEl('p',{cls:'setting-item-description',text:description});
-  if(item.notes)card.createEl('p',{cls:'setting-item-description',text:writerUi(item.notes.pt,item.notes.en)});
-  const actions=card.createDiv({cls:'writer-companion-actions'});
-  if(plugin.app.plugins?.plugins?.[item.id])writerCompanionButton(actions,writerUi('Configurações originais','Native settings'),()=>writerCompanionOpenSettings(plugin,item.id),item.mobile===false&&writerCompanionMobile(plugin));
-  for(const action of item.actions){
-   if(!writerCompanionCommands(plugin)[action.command]||item.mobile===false&&writerCompanionMobile(plugin))continue;
-   if(action.desktopOnly&&writerCompanionMobile(plugin))continue;
-   const available=writerCompanionActionAvailable(plugin,item,action);
-   const selected=item.role!=='sync'||!['sync','network'].includes(action.effect)||writerV12Config(plugin).syncProvider===item.id;
-   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available||!selected);
-   if(!available)button.title=writerUi('O plugin ou módulo não disponibilizou este comando.','The plugin or module has not made this command available.');
-   else if(!selected)button.title=writerUi('Selecione este sincronizador primeiro.','Select this sync provider first.');
-  }
-  const panels=[...(item.panels||[]).map(view=>view.viewType),...(item.views||[]).map(view=>typeof view==='string'?view:view.type||view.viewType||view.id)].filter(Boolean);
-  for(const type of [...new Set(panels)]){
-   const view=item.views?.find(view=>(view.type||view.viewType||view.id)===type)||item.panels?.find(view=>view.viewType===type);
-   const available=writerCompanionViewAvailable(plugin,type)&&writerCompanionEnabled(plugin,item.id)&&(!view?.requiresSetting||plugin.app.plugins.plugins[item.id]?.settings?.[view.requiresSetting]===true);
-   if(writerCompanionViewAvailable(plugin,type))writerCompanionButton(actions,(view?writerUi(view.pt,view.en):writerUi('Abrir painel','Open panel')+' · '+item.name)+' · '+writerUi({left:'à esquerda',right:'à direita',tab:'em aba'}[writerCompanionConfig(plugin).panelPlacement],{left:'left',right:'right',tab:'tab'}[writerCompanionConfig(plugin).panelPlacement]),()=>writerCompanionOpenPanel(plugin,item.id,type),!available);
-  }
-
- }
- const footer=root.createDiv({cls:'writer-companion-actions'});
- writerCompanionButton(footer,writerUi('Atualizar recursos','Refresh capabilities'),()=>writerCompanionRender(plugin,root,context));
-}
-function writerCompanionSyncSelector(plugin,panel){
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui habilita ações manuais. As rotinas automáticas continuam nas configurações do plugin original.','This selection enables manual actions. Automatic schedules remain in the original plugin settings.'))
-  .addDropdown(d=>{d.addOption('none',writerUi('Nenhum','None'));for(const item of writerCompanionCatalog().filter(item=>item.role==='sync'))d.addOption(item.id,item.name);
-   d.setValue(writerV12Config(plugin).syncProvider).onChange(async value=>{if(!WRITER_V12_SYNC.includes(value))return;writerV12Config(plugin).syncProvider=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();});});
-}
-function writerCompanionSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- panel.createEl('h3',{text:writerUi('Compatibilidade entre plugins','Plugin compatibility')});
- new Setting(panel).setName(writerUi('Ativar integrações','Enable integrations')).setDesc(writerUi('Desligar remove as conexões do Basic. Cada plugin continua com seus próprios módulos.','Turning this off removes Basic connections. Each plugin retains its own modules.'))
-  .addToggle(t=>t.setValue(writerV12On(plugin,'integrations')).onChange(async value=>{writerV12Config(plugin).integrations=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
- new Setting(panel).setName(writerUi('Local dos painéis','Panel placement')).addDropdown(d=>{
-  for(const [key,pt,en] of [['right','Lateral direita','Right sidebar'],['left','Lateral esquerda','Left sidebar'],['tab','Nova aba','New tab']])d.addOption(key,writerUi(pt,en));
-  d.setValue(cfg.panelPlacement).onChange(async value=>{if(['right','left','tab'].includes(value)){cfg.panelPlacement=value;await plugin.saveSettings();}});
- });
- for(const [key,pt,en] of [['mobileLayout','Organizar botões no mobile','Arrange mobile buttons']])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]).onChange(async value=>{cfg[key]=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
- new Setting(panel).setName(writerUi('Ícones do explorador quando há duplicação','Explorer icons when both plugins add one')).addDropdown(d=>d.addOption('companion','Ultimate Toolkit').addOption('basic',writerUi('Basic personalizado','Custom Basic')).addOption('both',writerUi('Ambos','Both')).setValue(cfg.explorerIcons).onChange(async value=>{if(['companion','basic','both'].includes(value)){cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}}));
- writerCompanionSyncSelector(plugin,panel);
- for(const item of writerCompanionCatalog()){
-  new Setting(panel).setName(item.name).setDesc(writerCompanionStatus(plugin,item))
-   .addToggle(t=>t.setValue(cfg.enabledById[item.id]!==false).onChange(async value=>{cfg.enabledById[item.id]=value;if(!value&&item.id==='ahmed-toolkit')writerCompanionSpeechControl(plugin,'stop');await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}))
-   .addButton(b=>b.setButtonText(writerUi('Configurar','Configure')).setDisabled(!plugin.app.plugins?.plugins?.[item.id]||item.mobile===false&&writerCompanionMobile(plugin)).onClick(()=>writerCompanionOpenSettings(plugin,item.id)));
-  if(typeof writerCompanionToolkitSettings==='function')writerCompanionToolkitSettings(plugin,panel,item.id);
-  if(item.settingsSections&&writerCompanionEnabled(plugin,item.id)){
-   const actions=panel.createDiv({cls:'writer-companion-actions'});
-   for(const section of item.settingsSections)writerCompanionButton(actions,writerUi(section.pt,section.en),()=>writerCompanionOpenSettings(plugin,item.id,section.id));
-  }
- }
- writerCompanionSpeechSettings(plugin,panel);
- new Setting(panel).setName(writerUi('Conflitos locais','Local conflicts')).addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect')).onClick(()=>writerV12ConflictViewer(plugin)));
-}
-async function writerCompanionOpen(plugin,role){
- if(role!=='sync'||!writerV12On(plugin,'integrations'))return false;
- if(plugin._writerCompanionSyncModal)return true;
- const context=writerCompanionEditorContext(plugin),modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Sincronização manual','Manual synchronization'));
- modal.onOpen=()=>writerCompanionRender(plugin,modal.contentEl,context);
- modal.onClose=()=>{
-  modal.contentEl.empty();
-  if(plugin._writerCompanionSyncModal===modal)plugin._writerCompanionSyncModal=null;
- };
- modal.refresh=()=>writerCompanionRender(plugin,modal.contentEl,context);
- plugin._writerCompanionSyncModal=modal;modal.open();return true;
-}
-function writerCompanionRegisterCopilotCommands(plugin){
- if(typeof plugin?.addCommand!=='function')return;
- const item=writerCompanionCatalog().find(entry=>entry.id==='copilot');
- const open=item?.actions.find(action=>action.id==='open-chat');
- const fresh=item?.actions.find(action=>action.id==='new-chat');
- const selection=item?.actions.find(action=>action.id==='add-selection');
- const run=action=>{
-  if(action)void writerCompanionRun(plugin,'copilot',action.id);
- };
- if(open)plugin.addCommand({id:'v17-copilot-open-quick-chat',name:writerUi('Copilot: abrir chat rápido','Copilot: open Quick Chat'),
-  checkCallback:checking=>{
-   if(!writerCompanionActionAvailable(plugin,item,open))return false;
-   if(!checking)run(open);return true;
-  }});
- if(fresh)plugin.addCommand({id:'v17-copilot-new-quick-chat',name:writerUi('Copilot: nova conversa rápida','Copilot: new Quick Chat'),
-  checkCallback:checking=>{
-   if(!writerCompanionActionAvailable(plugin,item,fresh))return false;
-   if(!checking)run(fresh);return true;
-  }});
- if(selection)plugin.addCommand({id:'v17-copilot-add-selection',name:writerUi('Copilot: adicionar seleção ao contexto','Copilot: add selection to context'),
-  editorCheckCallback:(checking,editor)=>{
-   if(!writerCompanionActionAvailable(plugin,item,selection)||!editor?.getSelection?.().trim())return false;
-   const context=writerCompanionEditorContext(plugin);
-   if(!context||context.editor!==editor)return false;
-   if(!checking)void writerCompanionRun(plugin,'copilot',selection.id,context);
-   return true;
-  }});
-}
-function writerCompanionDropLegacyLeaves(plugin){
- const ws=plugin.app.workspace;
- const leaves=new Set(ws.getLeavesOfType(WRITER_COMPANION_VIEW)||[]);
- ws.iterateAllLeaves?.(leaf=>{if(leaf.getViewState?.()?.type===WRITER_COMPANION_VIEW)leaves.add(leaf);});
- for(const leaf of leaves)leaf.detach?.();
-}
-function writerCompanionRegister(plugin){
- if(plugin._writerCompanionManager)return;
- writerCompanionConfig(plugin);
- writerCompanionRegisterCopilotCommands(plugin);
- if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(plugin);
- const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
- const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;
- let stopped=false,fingerprint='';
- const refreshModal=()=>{
-  if(stopped)return;
-  const modal=plugin._writerCompanionSyncModal;
-  if(!modal){fingerprint='';return;}
-  if(!writerV12On(plugin,'integrations')){modal.close();return;}
-  const next=JSON.stringify([writerV12Config(plugin).syncProvider,writerCompanionConfig(plugin),writerCompanionCatalog().filter(item=>item.role==='sync').map(item=>[item.id,writerCompanionStatus(plugin,item),item.actions.map(action=>writerCompanionActionAvailable(plugin,item,action))])]);
-  if(next===fingerprint)return;fingerprint=next;modal.refresh();
- };
- const refresh=()=>{
-  if(stopped)return;
-  // These adapters already observe DOM, viewport and Snailkit service events.
-  // Keep full refreshes on explicit settings/lifecycle changes, not a polling timer.
-  snail?.refresh();layout?.refresh();
-  if(plugin._writerCompanionSpeechHandle&&(typeof writerCompanionToolkitAllowed!=='function'||!writerCompanionToolkitAllowed(plugin)||plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableTTS!==true))writerCompanionSpeechControl(plugin,'stop');
-  refreshModal();
- };
- const stop=()=>{if(stopped)return;stopped=true;snail?.stop();layout?.stop();writerCompanionSpeechControl(plugin,'stop');
-  plugin._writerCompanionSyncModal?.close();
- };
- plugin._writerCompanionManager={refresh,stop};plugin.register(stop);
- if(typeof plugin.app.workspace.on==='function'){
-  const ref=plugin.app.workspace.on('active-leaf-change',leaf=>{
-   if(!leaf?.view?.editor||leaf.view.file?.extension!=='md')return;
-   plugin._writerCompanionEditorContext={leaf,editor:leaf.view.editor,path:leaf.view.file.path};
-  });
-  if(typeof plugin.registerEvent==='function')plugin.registerEvent(ref);else plugin.register(()=>plugin.app.workspace.offref?.(ref));
- }
- plugin.registerInterval(setInterval(refreshModal,2000));
- plugin.app.workspace.onLayoutReady(()=>{if(!stopped){writerCompanionDropLegacyLeaves(plugin);refresh();}});
-}
-
-// v3 module: src/v13/native-support-settings.js
-/* Coexistence controls belong beside the native interface they affect. */
-function writerNativeFloatingSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Organizar controles flutuantes no mobile','Arrange floating controls on mobile'))
-  .setDesc(writerUi('Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.',
-   'Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available.'))
-  .addToggle(control=>control.setValue(cfg.mobileLayout!==false).onChange(async value=>{
-   cfg.mobileLayout=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-  }));
-}
-function writerNativeExplorerSupportSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Prioridade dos ícones duplicados','Duplicate icon priority'))
-  .setDesc(writerUi('Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.',
-   'When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences.'))
-  .addDropdown(control=>control.addOption('basic',writerUi('Ícone personalizado do Basic','Custom Basic icon'))
-   .addOption('companion','Ultimate Toolkit').addOption('both',writerUi('Mostrar ambos','Show both'))
-   .setValue(cfg.explorerIcons).onChange(async value=>{
-    if(!['basic','companion','both'].includes(value))return;
-    cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-   }));
 }
 
 // v3 module: src/v13/mobile-status.js
@@ -45627,7 +42666,7 @@ class DictionarySettings extends PluginSettingTab{
   const groupIcons=Object.fromEntries(WRITER_SETTINGS_GROUPS.map(item=>[item.id,item.icon]));
   const sectionIcons={
    general:'settings',modules:'blocks',workspaceProfiles:'sliders-horizontal',diagnostics:'activity',
-   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Calendar:'calendar-days',v9Lock:'lock-keyhole',
+   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Lock:'lock-keyhole',
    dictionary:'book-a',translation:'languages',assistant:'message-circle',projects:'notebook-pen',
    v7Worldbuilding:'globe',complements:'lightbulb',variants:'git-compare',
    writingProfiles:'scan-text',keyshots:'keyboard',
@@ -45706,7 +42745,7 @@ class DictionarySettings extends PluginSettingTab{
     if(id==='homepage'){writerV8FinishSettings(this.plugin,panel);
     }else if(id==='soundscapes'){writerV91SoundSettings(this.plugin,panel);
     }else if(id==='v9Toolbar'){writerV9ToolbarSettings(this.plugin,panel);
-    }else if(id==='v9Explorer'){writerV9ExplorerSettings(this.plugin,panel);writerV91FlexSettings(this.plugin,panel);writerV92ExplorerSettings(this.plugin,panel);writerNativeExplorerSupportSettings(this.plugin,panel);
+    }else if(id==='v9Explorer'){writerV9ExplorerSettings(this.plugin,panel);writerV91FlexSettings(this.plugin,panel);writerV92ExplorerSettings(this.plugin,panel);
     }else if(id==='v9Pretty'){writerV9215PrettySettings(this.plugin,panel);
     }else if(id==='images'){writerV102ImagesSettings(this.plugin,panel);writerV1201SettingsImages(this.plugin,panel);
     }else if(id==='media'){writerV107MediaSettings(this.plugin,panel);
@@ -45725,9 +42764,9 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='v9Pomodoro'){writerV931PomodoroSettings(this.plugin,panel);
     }else if(id==='v9Spaces'){writerV9SpacesSettings(this.plugin,panel);writerV101SpaceHistorySettings(this.plugin,panel);
     }else if(id==='v10Bookshelf'){writerV10BookshelfSettings(this.plugin,panel);
-    }else if(id==='v10Tools'){writerV10ToolboxSettings(this.plugin,panel);writerV101EnhancementsSettings(this.plugin,panel,{includeAdvanced:false});writerNativeFloatingSettings(this.plugin,panel);
+    }else if(id==='v10Tools'){writerV10ToolboxSettings(this.plugin,panel);writerV101EnhancementsSettings(this.plugin,panel,{includeAdvanced:false});
     }else if(id==='v9Lock'){writerV9LockSettings(this.plugin,panel);
-    }else if(id==='v9Calendar'){writerV9CalendarSettings(this.plugin,panel);writerV101CalendarExchangeSettings(this.plugin,panel);writerV107CalendarSettings(this.plugin,panel);
+
     }else if(id==='workspaceProfiles'){
       this.plugin.writerWorkspaceProfiles.renderSettings(panel);
     }else if(id==='cursor'){
@@ -46067,7 +43106,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV9ExplorerMerge(this.settings);
     writerV9SpacesMerge(this.settings);
     writerV9LockMerge(this.settings);
-    writerV9CalendarMerge(this.settings);
     writerV91SoundMerge(this.settings);
     writerV91ClickMerge(this.settings);
     writerV91FlexMerge(this.settings);
@@ -46083,7 +43121,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV10ToolboxMerge(this.settings);
     writerV101SpaceHistoryMerge(this.settings);
     writerV101SuiteMerge(this.settings);
-    writerV101CalendarExchangeMerge(this.settings);
     writerV102ImagesMerge(this.settings);
     writerV102AlignMerge(this.settings);
     writerWorkspaceMerge(this.settings);
@@ -46112,7 +43149,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.writerKeyshots=new WriterKeyshots(this);this.writerKeyshots.register();
     this.writerExtendedSyntax=new WriterExtendedSyntax(this);this.writerExtendedSyntax.register();
     writerV8RegisterSocial(this);
-    writerV8RegisterMediaGallery(this);
     writerV8RegisterFinishBlocks(this);
     this.writerInlineAI=new WriterV8InlineAI(this);this.writerInlineAI.register();
     this.writerPandocSyntax=new WriterPandocSyntax(this);this.writerPandocSyntax.register();
@@ -46152,10 +43188,9 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const registerWorkspaceFeatures=()=>{
       if(this._writerStartupCancelled)return;
       const registrations=[
-        ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
-        ['calendar',()=>writerV83RegisterCalendar(this)],
         ['study',()=>writerV83RegisterStudy(this)],
+        ['language-tool',()=>{if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(this);}],
         ['toolbar',()=>writerV9RegisterToolbar(this)],
         ['explorer',()=>writerV9RegisterExplorer(this)],
         ['spaces',()=>writerV9RegisterSpaces(this)],
@@ -46177,7 +43212,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         ['toolbox',()=>writerV10RegisterToolbox(this)],
         ['space-history',()=>writerV101RegisterSpaceHistory(this)],
         ['enhancements',()=>writerV101RegisterEnhancements(this)],
-        ['calendar-exchange',()=>writerV101RegisterCalendarExchange(this)],
         ['images',()=>writerV102ImagesRegister(this)],
         ['alignment',()=>writerV102AlignRegister(this)],
       ];
@@ -46966,7 +44000,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   }
   rememberHotReloadSidebars(){
     const workspace=this.app.workspace;
-    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_CAL_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
+    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
     const leaves=[];
     for(const type of types)for(const leaf of workspace.getLeavesOfType(type)||[]){
       const element=leaf.containerEl;
@@ -47050,7 +44084,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     if(!snapshot||!Array.isArray(snapshot.leaves)||!Number.isFinite(snapshot.timestamp)||
       Date.now()-snapshot.timestamp>120000||snapshot.timestamp>Date.now())return;
     const workspace=this.app.workspace;
-    const allowed=new Set([VIEW,PROJECT_VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_CAL_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft']);
+    const allowed=new Set([VIEW,PROJECT_VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft']);
     const rank=side=>side==='left'?0:side==='right'?1:2;
     // Restore top-to-bottom groups and their tabs in their original order.
     const entries=snapshot.leaves.slice(0,30).map((value,index)=>({...value,index}))
@@ -47083,9 +44117,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
           if(entry.selected)leaf.view.selected=entry.selected;
           if(entry.structureTab)leaf.view.writerV7RCSubtab=entry.structureTab;
           if(entry.activeTab){leaf.view.activeTab=entry.activeTab;await leaf.view.render?.();}
-        }
-        if(entry.type===WRITER_V83_CAL_VIEW&&entry.anchor&&leaf.view){
-          leaf.view.anchor=entry.anchor;leaf.view.render?.();
         }
         if(entry.scrollTop&&leaf.view?.contentEl)leaf.view.contentEl.scrollTop=entry.scrollTop;
         if(entry.active&&side==='tab')activeTabs.push(leaf);

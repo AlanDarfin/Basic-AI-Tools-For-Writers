@@ -51,7 +51,6 @@ function writerV9215SlashActions(){
   block('character-voice','Voz da personagem','Character voice','writing diálogo dialogue','name: Ana\n---\nWrite a line of dialogue.','name: Ana\n---\nEscreva uma fala.'),
   block('beat-sheet','Batidas da história','Story beats','writing outline','---\nOpening | Ana finds a map.','---\nAbertura | Ana encontra um mapa.'),
   block('editor-note','Nota de revisão','Editorial note','writing revisão edit','---\nWhat needs revision?','---\nO que precisa de revisão?'),
-  block('media-gallery','Galeria de mídias','Media gallery','writer-media-gallery fotos imagens pictures','type: all'),
   block('folder-overview','Visão geral da pasta','Folder overview','writer-folder-overview explorer','style: cards'),
   block('columns','Colunas Markdown','Markdown columns','layout','columns: 2\n### Notes\n--- end-column ---\n### References',
    'columns: 2\n### Notas\n--- end-column ---\n### Referências'),

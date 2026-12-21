@@ -6,13 +6,13 @@ const fs=require('node:fs');
 const {sourceIds,resolveSourcePath}=require('../scripts/js-manifest.js');
 const main=fs.readFileSync('main.js','utf8');
 
-const quarantined=['v10/data-tables','v10/zotero-web','v10/study-fsrs','v10/calendar-feeds',
+const quarantined=['v10/data-tables','v10/zotero-web','v10/study-fsrs',
  'v10/story-graph','v10/editor-pro','v10/speech-accessibility','v10/media-drag-extension','v10/integrations-107'];
 const required=['core','complements','variants','snapshots','workspace','final-suite','tts-online',
  'v4/editor','v4/auto-grammar','v4/cursor-memory','v5/keyshots','v6/longform-navigation',
- 'v7/story-studio','v7/timeline-studio','v8/writing-calendar','v8/writing-study','v8/writing-home',
+ 'v7/story-studio','v7/timeline-studio','v8/writing-study','v8/writing-home',
  'v9/context-toolbar','v9/smart-spaces','v9/research-style','v9/pomodoro',
- 'v10/bookshelf','v10/enhancements','v10/calendar-exchange','v10/discovery','v10/startup-cleanup',
+ 'v10/bookshelf','v10/enhancements','v10/discovery','v10/startup-cleanup',
  'v10/block-dragger','v10/historical-helpers'];
 
 test('Recovery bundle retains every pre-10.7 core and historical source',()=>{

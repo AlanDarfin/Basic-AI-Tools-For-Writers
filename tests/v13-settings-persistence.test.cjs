@@ -27,11 +27,11 @@ function runtime(settings={}){
   addDropdown(register){return this.addControl('dropdown',register);}
  }
  const context={Setting,writerUi:(_pt,en)=>en,console,Notice:class{constructor(text){notices.push(text);}},
-  WriterV83CalendarView:class{async onOpen(){}},WRITER_V83_CAL_VIEW:'calendar',writerV8HomeIsMobile:()=>false};
+  writerV8HomeIsMobile:()=>false};
  const files=['src/core/unified-toolkit.js','src/settings/settings-hub-1201.js','src/integrations/suite-education-1011.js',
-  'src/workspace/calendar-studio.js','src/editor/image-inserter.js'];
+  'src/editor/image-inserter.js'];
  const code=files.map(file=>fs.readFileSync(path.resolve(__dirname,'..',file),'utf8')).join('\n');
- const api=vm.runInNewContext(code+'\n({writerV12Config,writerV12On,writerV1201SettingsWriting,writerV1201SettingsTasks,writerV1011StudyCfg,writerV1011StudySettings,writerV9CalendarMerge,writerV9CalendarSettings,writerV102ImagesMerge,writerV102ImagesSettings})',context);
+ const api=vm.runInNewContext(code+'\n({writerV12Config,writerV12On,writerV1201SettingsWriting,writerV1201SettingsTasks,writerV1011StudyCfg,writerV1011StudySettings,writerV102ImagesMerge,writerV102ImagesSettings})',context);
  const plugin={settings,app:{workspace:{getLeavesOfType:()=>[]}},
   saveSettings:async()=>{saves.push(JSON.parse(JSON.stringify(settings)));}};
  const control=(name,type)=>{
@@ -114,12 +114,12 @@ test('study folder fields preserve every successive keystroke and later field ch
 });
 
 test('existing writable settings stay current while defaults and invalid values normalize',()=>{
- const toolkit={palette:false,maxTaskFiles:9000,syncProvider:'unknown',legacy:{keep:true}};
+ const toolkit={palette:false,maxTaskFiles:9000,legacy:{keep:true}};
  const study={enabled:false,root:'../outside',daily:'Journal',maxRows:9000,legacy:{keep:true}};
  const h=runtime({v12Toolkit:toolkit,v1011Study:study});
  assert.equal(h.api.writerV12Config(h.plugin),toolkit);
  assert.equal(h.api.writerV1011StudyCfg(h.plugin.settings),study);
- assert.equal(toolkit.palette,false);assert.equal(toolkit.maxTaskFiles,1000);assert.equal(toolkit.syncProvider,'none');
+ assert.equal(toolkit.palette,false);assert.equal(toolkit.maxTaskFiles,1000);
  assert.equal(study.enabled,false);assert.equal(study.root,'Estudos');assert.equal(study.daily,'Journal');assert.equal(study.maxRows,300);
  assert.equal(toolkit.legacy.keep,true);assert.equal(study.legacy.keep,true);
  for(const value of [null,[],true,'invalid']){
@@ -129,30 +129,6 @@ test('existing writable settings stay current while defaults and invalid values 
   assert.equal(Array.isArray(invalid.plugin.settings.v12Toolkit),false);
   assert.equal(Array.isArray(invalid.plugin.settings.v1011Study),false);
  }
-});
-
-test('calendar hour changes keep later controls current and synchronize the displayed valid range',async()=>{
- const h=runtime();
- h.api.writerV9CalendarMerge(h.plugin.settings);
- h.api.writerV9CalendarSettings(h.plugin,h.panel);
- const start=h.control('Timeline start hour','slider'),end=h.control('Timeline end hour','slider');
- await h.control('Open calendar in','dropdown').change('left');
- await start.change(9);
- await end.change(17);
- assert.equal(h.plugin.settings.v9Calendar.startHour,9);
- assert.equal(h.plugin.settings.v9Calendar.endHour,17);
- await start.change(20);
- assert.equal(h.plugin.settings.v9Calendar.startHour,20);
- assert.equal(h.plugin.settings.v9Calendar.endHour,21);
- assert.equal(end.value,21,'Visible end hour reflects normalization');
- await end.change(24);
- await h.control('Maximum month events per day','slider').change(5);
- await h.control('Compact month','toggle').change(false);
- assert.equal(h.plugin.settings.v9Calendar.endHour,24);
- assert.equal(h.plugin.settings.v9Calendar.maxMonthEvents,5);
- assert.equal(h.plugin.settings.v9Calendar.compactMonth,false);
- assert.equal(h.saves.at(-1).v9Calendar.openLocation,'left');
- assert.equal(h.saves.at(-1).v9Calendar.startHour,20);
 });
 
 test('image folder typing keeps all characters and subsequent provider, width and key choices',async()=>{

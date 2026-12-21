@@ -10,9 +10,9 @@ const entries=Object.freeze([
  Object.freeze({path:'blocks/v8-folder-inscribe.css',category:'blocks'}),
  Object.freeze({path:'blocks/v8-interactive-media.css',category:'blocks'}),
  Object.freeze({path:'features/v8-finish-suite.css',category:'features'}),
- Object.freeze({path:'features/v8-calendar-studies.css',category:'features'}),
+ Object.freeze({path:'features/v8-study.css',category:'features'}),
  Object.freeze({path:'features/v9-final.css',category:'features'}),
- Object.freeze({path:'features/v9-calendar-studio.css',category:'features'}),
+
  Object.freeze({path:'core/v9-design-system.css',category:'core'}),
  Object.freeze({path:'features/v9-1-unified.css',category:'features'}),
  Object.freeze({path:'blocks/v9-1-2-virtual-content.css',category:'blocks'}),
@@ -43,7 +43,7 @@ const entries=Object.freeze([
  Object.freeze({path:'features/v13-7-settings.css',category:'features'}),
  Object.freeze({path:'editor/v13-7-typewriter.css',category:'editor'}),
  Object.freeze({path:'features/v13-7-review.css',category:'features'}),
- Object.freeze({path:'features/v13-8-companions.css',category:'features'}),
+
  Object.freeze({path:'compat/v13-8-grammar-compat.css',category:'compat'}),
  Object.freeze({path:'native/v13-9-native-focus.css',category:'native'}),
  Object.freeze({path:'native/v13-9-native-tasks.css',category:'native'}),

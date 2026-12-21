@@ -571,13 +571,10 @@ class WriterFinalFeatures{
   const request=this.ttsRequestId;
   const cfg=this.cfg.tts;
   if(!writerModuleOn(this.plugin,'tts')||!cfg.enabled)return new Notice(writerUi('Ative a leitura de texto nas configurações.','Enable text-to-speech in settings.'));
-  const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(this.plugin).ttsProvider:'basic';
-  const selectedProvider=provider(),companion=this.plugin.app.plugins?.plugins?.['ahmed-toolkit'];
   const keys=['enabled','engine','allowOnline','readSelection','maxCharacters','chunkSize','language','edgeVoice','voice','rate','pitch','volume','pauseMusic','resumeMusic'];
   const values=keys.map(key=>cfg[key]);
   const current=()=>!this.ttsDisposed&&this.ttsRequestId===request&&writerModuleOn(this.plugin,'tts')&&
-   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index])&&provider()===selectedProvider&&
-   (selectedProvider!=='ahmed-toolkit'||this.plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index]);
   const fromCursor=options?.fromCursor===true;
   // On Android, tapping a sidebar button often makes the sidebar the active leaf.
   // Find the last markdown editor before falling back to the vault note on disk.
@@ -619,9 +616,6 @@ class WriterFinalFeatures{
   // before slicing so a cursor inside a fence/comment never reads hidden code.
   const text=writerMaskMarkdown(raw).slice(cursor).replace(/ {2,}/g,' ').trim().slice(0,maximum);
   if(!text)return new Notice(writerUi('Nenhum texto disponível para leitura.','No readable text.'));
-  if(typeof writerCompanionConfig==='function'&&writerCompanionConfig(this.plugin).ttsProvider==='ahmed-toolkit'){
-   return writerCompanionSpeechStart(this.plugin,text,note.basename);
-  }
   const engine=cfg.engine||'system';
   if(engine==='edge'){
    if(!cfg.allowOnline)return new Notice(writerUi('Ative o envio de texto à Microsoft nas configurações de voz antes de usar vozes online.','Enable "Allow text to be sent to Microsoft" in TTS settings before using online voices.'));
@@ -659,18 +653,15 @@ class WriterFinalFeatures{
   next();
  }
  pause(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'pause');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.pause();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.pause();this.onTtsState('paused');}
  }
  resume(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'resume');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.resume();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.resume();this.onTtsState('playing');}
  }
  stop(){
   this.ttsRequestId=(this.ttsRequestId||0)+1;
-  if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(this.plugin,'stop');
   this.ttsRunId=(this.ttsRunId||0)+1;
   this.edgePlayer?.stop();
   if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
@@ -788,7 +779,6 @@ function writerRenderFinalSettings(panel,plugin,section){
  }
  if(section==='toc'){str('maxDepth','Max heading level');bool('numbered','Numbered table of contents');bool('folded','Start folded');}
  if(section==='tts'){
-  if(typeof writerCompanionSpeechSettings==='function')writerCompanionSpeechSettings(plugin,panel);
   new Setting(panel).setName(translateLabel('Voice engine')).setDesc(translateLabel('System voices work offline. Edge online voices work even if Linux has no speech engine, but send the text to Microsoft and require internet.')).addDropdown(d=>{
    d.addOption('system',translateLabel('System / offline (Web Speech)'));
    d.addOption('edge',translateLabel('Microsoft Edge neural / online'));

@@ -86,17 +86,6 @@ test('Flow: dependency levels are finite even when links cycle',()=>{
  assert.ok(cyclic.every(n=>n>=0&&n<=5));
  assert.equal(a.writerV93FlowParse('layout: graph\n[[A]]',{maxItems:20}).layout,'graph');
 });
-test('Calendar: deterministic offline ICS parser, bounded events and export',()=>{
- const a=expose('src/integrations/calendar-exchange.js',['writerV101IcsParse','writerV101IcsExport','writerV101CalendarExchangeMerge'],
-  {writerV83Date:x=>x,writerV83DateOf:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')});
- const source=['BEGIN:VCALENDAR','BEGIN:VEVENT','SUMMARY:Chapter\\, one','DTSTART;VALUE=DATE:20261108','RRULE:FREQ=WEEKLY','END:VEVENT','END:VCALENDAR'].join('\r\n');
- const events=a.writerV101IcsParse(source);
- assert.equal(events.length,1);assert.equal(events[0].title,'Chapter, one');
- assert.equal(events[0].repeat,'weekly');assert.equal(events[0].date,'2026-11-08');
- const exported=a.writerV101IcsExport(events);
- assert.match(exported,/BEGIN:VEVENT/);assert.match(exported,/DTSTART;VALUE=DATE:20261108/);
- assert.equal(a.writerV101CalendarExchangeMerge({}).maxImport,150);
-});
 test('Spaced repetition: custom intervals preserve old schedule defaults',()=>{
  const a=expose('src/writing/writing-study.js',['writerV83StudySchedule','writerV83StudyConfig']);
  const first=a.writerV83StudySchedule(null,4,1000);
@@ -116,8 +105,8 @@ test('Pomodoro: focus summary tracks local seven-day data',()=>{
 test('Source and bundle ship extension modules, visuals, and translated reference guides',()=>{
  const css=read('styles.css'),js=read('main.js');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const id of ['src/v10/space-history.js','src/v10/enhancements.js','src/v10/calendar-exchange.js'])assert.ok(sourceIds.includes(id),id);
- for(const name of ['writerV101RegisterSpaceHistory(this)','writerV101RegisterEnhancements(this)','writerV101RegisterCalendarExchange(this)'])assert.ok(js.includes(name),name);
+ for(const id of ['src/v10/space-history.js','src/v10/enhancements.js','src/v10/enhancements.js'])assert.ok(sourceIds.includes(id),id);
+ for(const name of ['writerV101RegisterSpaceHistory(this)','writerV101RegisterEnhancements(this)'])assert.ok(js.includes(name),name);
  assert.match(css,/writer-v101-focus-bars/);
  for(const file of ['README.md','docs/README.pt-BR.md']){
   assert.match(read(file),/Longform|Markdown|Projetos|Books/);

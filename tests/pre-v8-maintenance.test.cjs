@@ -153,10 +153,9 @@ test('external checker missing is handled without posting any native request',as
  assert.match(main,/this\.plugin\.settings\.reviewEngine==='external'/);
 });
 
-test('external wrapper honors current module, provider, integration and reviewer mode before checking',async()=>{
+test('external wrapper honors current module and reviewer mode before checking',async()=>{
  for(const change of [plugin=>{plugin.settings.visibleModules.review=false;},
-  plugin=>{plugin.settings.reviewEngine='basic';},plugin=>{plugin.settings.v12Toolkit={integrations:false};},
-  plugin=>{plugin.settings.companionCompatibility={enabledById:{languagetool:false}};},
+  plugin=>{plugin.settings.reviewEngine='basic';},
   (_plugin,view)=>{view.reviewMode.value='style';},(_plugin,view)=>{view.activeTab='dictionary';}]){
   const methods=externalMethods();let requests=0,nativeCalls=0;
   const plugin={reviewWithExternalLanguageTool:methods.reviewWithExternalLanguageTool,

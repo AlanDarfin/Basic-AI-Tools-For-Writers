@@ -133,10 +133,6 @@ function writerV1201SettingsReader(plugin,panel){
   .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
    .onClick(()=>typeof writerV107SpeechPanel==='function'&&writerV107SpeechPanel(plugin)));
 }
-function writerV1201SettingsConnections(plugin,panel){
- if(typeof writerCompanionSettings==='function')return writerCompanionSettings(plugin,panel);
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('As conexões com plugins externos foram desativadas nesta versão.','External plugin connections are disabled in this version.')});
-}
 function writerV1201SettingsSuite(plugin,panel,id){
  const functions={
   suiteEducation:['Rotina de estudos','Study routine',

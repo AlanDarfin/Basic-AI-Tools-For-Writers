@@ -6,35 +6,17 @@ const WRITER_LT_ACTIONS=[
  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
 ];
-const WRITER_COMPANION_GRAMMAR=[{
+const WRITER_LANGUAGE_TOOL_ADAPTER={
  id:'languagetool',name:'LanguageTool',repository:'https://github.com/wrenger/obsidian-languagetool',
  revision:'0d663b6c713ee88eeee35cc128a23c0277c72a69',version:'1.6.0',minAppVersion:'1.13.6',
  license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',settingsKey:'options',actions:WRITER_LT_ACTIONS
-},{
- id:'language-tool',name:'Language Tool Advanced',repository:'https://github.com/DuckTapeKiller/language-tool-advanced',
- version:'1.0.3',minAppVersion:'1.13.6',license:'MIT',mobile:false,settingsTabId:'language-tool',settingsKey:'options',
- actions:[
-  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'language-tool:check',requiresEditor:true,effect:'network',module:'review'},
-  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'language-tool:clear',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'language-tool:next',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'language-tool:toggle-auto-check',effect:'setting',module:'review'}
- ]
-},{
- id:'obsidian-languagetool-plugin',name:'LanguageTool Integration',repository:'https://github.com/Clemens-E/obsidian-languagetool-plugin',
- version:'0.5.0',minAppVersion:'1.8.10',license:'MIT',mobile:true,settingsTabId:'obsidian-languagetool-plugin',settingsKey:'',
- actions:[
-  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'obsidian-languagetool-plugin:ltcheck-text',requiresEditor:true,effect:'network',module:'review'},
-  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'obsidian-languagetool-plugin:ltclear',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'obsidian-languagetool-plugin:ltjump-to-next-suggestion',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'obsidian-languagetool-plugin:ltautocheck-text',effect:'setting',module:'review'}
- ]
-}];
-function writerLanguageToolDescriptor(id){return WRITER_COMPANION_GRAMMAR.find(item=>item.id===id)||WRITER_COMPANION_GRAMMAR[0];}
+};
+function writerLanguageToolDescriptor(){return WRITER_LANGUAGE_TOOL_ADAPTER;}
 function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
 function writerLanguageToolPreferredId(plugin){
- const chosen=String(plugin.settings?.reviewExternalTool||'');
- if(chosen&&writerLanguageToolDescriptor(chosen).id===chosen&&writerLanguageToolPlugin(plugin,chosen))return chosen;
- return WRITER_COMPANION_GRAMMAR.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
+ // Retire the old multi-plugin selector; only the audited LanguageTool adapter remains.
+ delete plugin.settings.reviewExternalTool;
+ return 'languagetool';
 }
 function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
 function writerLanguageToolOptions(descriptor,instance){return descriptor?.settingsKey==='options'?instance?.settings?.options:instance?.settings;}
@@ -49,11 +31,7 @@ async function writerLanguageToolSave(descriptor,instance,patch){
 }
 function writerLanguageToolInstalled(plugin){return writerLanguageToolPlugin(plugin,'languagetool');}
 function writerLanguageToolEnabled(plugin){
- if(!writerModuleOn(plugin,'review'))return false;
- const id=writerLanguageToolPreferredId(plugin);
- if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,id);
- return plugin.settings?.v12Toolkit?.enabled!==false&&plugin.settings?.v12Toolkit?.integrations!==false&&
-  plugin.settings?.companionCompatibility?.enabledById?.[id]!==false&&!!writerLanguageToolPlugin(plugin,id);
+ return writerModuleOn(plugin,'review')&&!!writerLanguageToolInstalled(plugin);
 }
 function writerLanguageToolState(plugin){
  const {id,descriptor,instance}=writerLanguageToolActive(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);
@@ -146,23 +124,12 @@ function writerLanguageToolSettings(plugin,panel){
  root.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
  root.createEl('p',{cls:'setting-item-description',attr:{role:'status'},text:!state.installed?
   writerUi('Não instalado ou desativado. O corretor integrado funciona sem este plugin.','Not installed or disabled. The built-in checker works without this plugin.'):
-  !state.enabled?writerUi('A integração está desativada em Recursos ou Integrações. O plugin externo mantém seu próprio funcionamento.',
-   'The bridge is disabled in Features or Integrations. The external plugin keeps its own behavior.'):
+  !state.enabled?writerUi('O recurso de revisão está desativado. O plugin externo mantém seu próprio funcionamento.',
+   'The Review feature is disabled. The external plugin keeps its own behavior.'):
   writerUi('Plugin ativo','Plugin active')+(state.version?' · '+state.version:'')});
  root.createEl('p',{cls:'setting-item-description',text:writerUi(
   'O idioma, a conta, o dicionário e a verificação automática do plugin externo são independentes dos do Basic. Propriedades lt-language, lt-autoCheck e lt-picky da nota podem substituir as preferências dele.',
   'The external plugin’s language, account, dictionary and automatic checking are independent of Basic. Note properties lt-language, lt-autoCheck and lt-picky can override its preferences.')});
- const available=WRITER_COMPANION_GRAMMAR.filter(item=>writerLanguageToolPlugin(plugin,item.id));
- if(available.length)new Setting(root).setName(writerUi('Plugin preferido','Preferred plugin'))
-  .setDesc(writerUi('Escolha qual integração externa o Basic controla neste modo.','Choose which external integration Basic controls in this mode.'))
-  .addDropdown(dropdown=>{
-   dropdown.addOption('',writerUi('Detectar automaticamente','Detect automatically'));
-   for(const item of available)dropdown.addOption(item.id,item.name+' · '+item.version);
-   dropdown.setValue(String(plugin.settings.reviewExternalTool||'')).onChange(async value=>{
-    plugin.settings.reviewExternalTool=value;await plugin.saveSettings();
-    for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[])leaf.view?.updateReviewEngineUI?.();
-   });
-  });
  new Setting(root).setName(writerUi('Configuração completa do plugin','Full plugin settings'))
   .addButton(button=>button.setButtonText(writerUi('Abrir configurações','Open settings')).setDisabled(!state.installed).onClick(()=>{
    const active=writerLanguageToolActive(plugin);if(!active.instance)return;
@@ -224,8 +191,8 @@ function writerLanguageToolPanel(view){
  info.createEl('p',{text:state.enabled?writerUi(
   'O plugin externo controla os sublinhados e as sugestões no editor. O Basic usa o idioma e a conta dele neste modo.',
   'The external plugin controls editor underlines and suggestions. Basic uses its language and account in this mode.'):
-  writerUi('Ative o LanguageTool e sua integração. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
-   'Enable LanguageTool and its bridge. Basic does not send checks while the external checker is selected.')});
+  writerUi('Ative o plugin LanguageTool. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
+   'Enable the LanguageTool plugin. Basic does not send checks while the external checker is selected.')});
  const actions=info.createDiv({cls:'writer-tools-v3-actions'});
  const more=info.createEl('details',{cls:'writer-review-external-more'});
  more.createEl('summary',{text:writerUi('Mais ações','More actions')});

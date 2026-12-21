@@ -1,7 +1,7 @@
 'use strict';
 /* Basic v12: compatibility-first toolkit integrations.
  * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
- * Syncthing Integration/Manager, Obsidian Git and FIT. No upstream code vendored.
+ * Native writing utilities; no third-party sync adapters are bundled.
  * Native features operate without companion plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
@@ -461,33 +461,6 @@ function writerV12RegisterFocus(plugin){
  plugin._writerV12FocusSession={refresh:run,stop};plugin.register(stop);
  workspace.onLayoutReady?.(()=>{if(!stopped)run();});
 }
-function writerV12ConflictViewer(plugin){
- const files=plugin.app.vault.getFiles().filter(file=>/\.sync-conflict-/i.test(file.name)).slice(0,100);
- const modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Conflitos Syncthing · somente leitura','Syncthing conflicts · read-only'));
- modal.contentEl.createEl('p',{text:files.length+' '+writerUi('arquivos de conflito encontrados. Nenhum será apagado ou mesclado.','conflict files found. None will be deleted or merged.')});
- for(const file of files){
-  const button=modal.contentEl.createEl('button',{text:file.path,attr:{type:'button',style:'display:block;width:100%;text-align:left;margin:6px 0;'}});
-  button.addEventListener('click',async()=>{
-   if(file.extension!=='md'&&file.extension!=='txt'){new Notice(writerUi('Abra o arquivo manualmente para comparar.','Open the file manually to compare.'));return;}
-   const child=new Modal(plugin.app);
-   child.titleEl.setText(file.name);
-   const originalPath=file.path.replace(/\.sync-conflict-[^.]+(?=\.[^.]+$)/i,'');
-   const original=plugin.app.vault.getAbstractFileByPath(originalPath);
-   const max=50000;
-   for(const [name,source] of [[writerUi('Conflito','Conflict'),file],[writerUi('Original','Original'),original]]){
-    child.contentEl.createEl('h4',{text:name});
-    const data=source?.extension===file.extension?await plugin.app.vault.cachedRead(source).catch(()=>null):null;
-    const pre=child.contentEl.createEl('pre',{text:data===null?writerUi('Não encontrado','Not found'):data.slice(0,max)});
-    pre.style.cssText='white-space:pre-wrap;max-height:25vh;overflow:auto;';
-   }
-   child.contentEl.createEl('p',{text:writerUi('Compare e resolva manualmente; Basic não altera os arquivos de conflito.','Compare and resolve manually; Basic does not change conflict files.')});
-   child.open();
-  });
- }
- modal.open();
-}
-
 function writerV12BasicTools(plugin,modal){
  const all=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
  const prefix=(plugin.manifest?.id||'basic-ai-tool-for-writers')+':';
@@ -508,9 +481,6 @@ function writerV12BasicTools(plugin,modal){
    .addEventListener('click',()=>plugin.app.commands.executeCommandById(action.command.id));
 }
 
-function writerV12OpenIntegrationHub(plugin,role){
- if(role==='sync'&&typeof writerCompanionOpen==='function')return writerCompanionOpen(plugin,'sync');
-}
 function writerV12Templates(plugin,editor){
  if(!editor)return;
  const templates=[
@@ -533,7 +503,6 @@ function writerV12Templates(plugin,editor){
 function writerV12Register(plugin){
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
- command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));
  command('v12-tasks','Tarefas: localizar em notas','Tasks: find in notes',()=>void writerV12OpenTasks(plugin));
  command('v12-capture','Captura: guardar na Inbox local','Capture: save to local inbox',()=>writerV12Capture(plugin,false));
  command('v12-brainstorm','Ideias: criar brainstorm local','Ideas: create local brainstorm',()=>writerV12Capture(plugin,true));
@@ -552,8 +521,8 @@ function writerV12Settings(plugin,panel){
  const cfg=writerV12Config(plugin);
  panel.createEl('h3',{text:writerUi('Ações rápidas e utilitários','Quick actions and utilities')});
  panel.createEl('p',{cls:'setting-item-description',text:writerUi(
-  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes. Sincronização externa e criptografia não são duplicadas.',
-  'Reuses existing formatting, TTS, explorer, Spaces and AI. External sync and encryption engines are not duplicated.')});
+  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes.',
+  'Reuses existing formatting, TTS, explorer, Spaces and AI.')});
  for(const [key,pt,en] of [
   ['enabled','Ativar ações rápidas e utilitários','Enable quick actions and utilities'],
   ['palette','Paleta de formatação','Formatting palette'],
@@ -567,6 +536,4 @@ function writerV12Settings(plugin,panel){
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Central de sincronização','Synchronization center'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open')).onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
 }

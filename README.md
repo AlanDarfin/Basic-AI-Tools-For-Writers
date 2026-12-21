@@ -51,7 +51,7 @@ For manual updates, replace all three release files together and reload Obsidian
 | **Write a book** | Chapters and subchapters, scene boards, continuous writing, project tasks, local draft recovery and complete Markdown manuscript compilation. |
 | **Plan a story** | Characters, places, compendium entries, relationships, timelines, series, goals and editorial notes. |
 | **Write and edit notes** | Word suggestions, editor shortcuts, quote pairing, en/em dashes (`--` → `–`, `---` → `—`), immediate or Space-triggered literal/regex replacements, Backspace restoration, snippets, cursor memory and Markdown formatting. |
-| **Organize a vault** | Workspaces, virtual collections, a configurable homepage, file previews, calendars, tasks, local database views and image annotation. |
+| **Organize a vault** | Workspaces, virtual collections, a configurable homepage, file previews, tasks, local database views and image annotation. |
 | **Study and read** | Flashcards, spaced repetition, study routines, reading estimates, imported citations and read-aloud controls. |
 | **Revise your text** | Local rhythm and repetition review, a personal spelling dictionary, optional LanguageTool checking, version comparisons and snapshots. |
 | **Use AI when useful** | Definitions, translation, conversation, rewriting and editorial feedback, with provider and model choices per function. |
@@ -68,7 +68,7 @@ Settings are grouped by the task you want to perform:
 | **Appearance & panes** | Homepage, file explorer, note properties, images, media and widgets. |
 | **Writing & editing** | Editor shortcuts, typing, word suggestions, cursor position, templates and quick actions. |
 | **Markdown & formatting** | Toolbar, text formatting, lists, numbering, symbols, tables of contents and cleanup. |
-| **Organization & focus** | Workspaces, calendar, tasks, databases, focus timer, music and protected notes. |
+| **Organization & focus** | Workspaces, tasks, databases, focus timer, music and protected notes. |
 | **Books & projects** | Book writing, library, chapter navigation, project tasks and worldbuilding. |
 | **Review & versions** | Grammar, AI review, selective comparisons, rewrites and version history. |
 | **Reading & study** | Citations, reading time, read aloud, accessibility and spaced repetition. |
@@ -118,7 +118,7 @@ In the **Web bookmarks** homepage widget, search by name, URL or group, or selec
 
 ## Reschedule a task
 
-Open **Tasks: open dashboard** and use the calendar icon beside a task. Pick a date or choose **Today**, **Tomorrow**, **In 7 days** or **No due date**, then save. The dashboard updates its filters and changes only the due-date marker in the original Markdown note.
+Open **Tasks: open dashboard** and use the date icon beside a task. Pick a date or choose **Today**, **Tomorrow**, **In 7 days** or **No due date**, then save. The dashboard updates its filters and changes only the due-date marker in the original Markdown note.
 
 The dashboard recognizes bulleted tasks (`- [ ]`, `* [ ]`, `+ [ ]`) and numbered tasks with either delimiter (`1. [ ]` or `1) [ ]`). Checking a task or editing its deadline preserves its list marker, indentation and note content.
 
@@ -126,25 +126,7 @@ The dashboard recognizes bulleted tasks (`- [ ]`, `* [ ]`, `+ [ ]`) and numbered
 
 Basic's own tools work without these plugins. Its task dashboard now filters **Today**, **Overdue**, **Next seven days** and **Undated** tasks and can add a task to a chosen Markdown note with a preview. Native speech can read **from the cursor**, and folder focus is available from the file explorer with an inline **Show all** action. These features retain their normal on/off switches.
 
-When another plugin is installed and enabled, Basic provides the support below. Support does not install the plugin, copy its settings into Basic or replace its engine.
-
-| Plugin | Support provided by Basic |
-| --- | --- |
-| **Ultimate Toolkit** | Mobile floating-control coordination, explorer icon priority and an optional, explicitly selected speech provider using Toolkit's own player. Online Toolkit speech requires separate permission. |
-| **Snailkit** | Coordinated mobile rail, popups and task controls; a Basic writing tab through its public Tasks API; native task previews/actions when available. Basic tasks also work on their own. |
-| **LanguageTool** | Correct editor targeting, selected native preferences, native suggestion actions and narrow-screen tooltip styling. Basic's built-in grammar client remains independent. |
-| **dropit** | Explicit native receive/send commands and desktop processing actions. Pairing and transfer rules remain in dropit. |
-| **Syncthing Integration** | Its native conflict, diff and configuration dialogs. This companion is not a synchronization engine. |
-| **Syncthing Manager** | Its native panel, cached status and explicit scan/diagnostic actions. Server configuration and schedules remain native. |
-| **Obsidian Git** | Native source-control/history views and commands checked against the running backend. Mobile availability depends on Git's own initialized backend. |
-| **FIT** | Explicit sync/status commands when the installed release exposes them. No invented panel or automatic synchronization. |
-| **Surfing** | On desktop, the homepage can mount Surfing's native header and search. Other configured paths use the native Web Viewer or an external browser; mobile links use the system browser. |
-| **Companion** | Optional, off-by-default commands for its AI completion: toggle, suggest, accept and load a preset. Basic never reads its keys, presets or state; native inline completion stays independent. |
-
-There is no dedicated **Integrations** settings page. Keep each plugin's full configuration in that plugin. Basic's speech provider stays under **Read aloud**, duplicate icon priority under **File explorer**, and floating-control layout under **Files & tools**. Existing command IDs and saved preferences are retained. Legacy panel commands remain available for existing setups.
-
-See the [plugin support guide](docs/guides/companion-compatibility.md) for behavior, data use and platform limits. Compatibility layout temporarily hides secondary controls when there is no safe room and restores them when the obstruction closes; it does not change notes or external plugin settings.
-
+Basic does not include a general-purpose manager for third-party plugins. The dedicated LanguageTool review connection and web-research paths remain separate features; each external service keeps its own credentials and configuration.
 
 ### Built-in Visual Kit (desktop)
 

@@ -46,8 +46,6 @@ function writerCompanionActionAvailable(plugin,item,action){
  if(item.id==='languagetool'&&typeof writerLanguageToolEnabled==='function'&&!writerLanguageToolEnabled(plugin))return false;
  if(action.requiresSetting&&plugin.app.plugins.plugins[item.id]?.settings?.[action.requiresSetting]!==true)return false;
  if(action.module&&typeof writerModuleOn==='function'&&!writerModuleOn(plugin,action.module))return false;
- if(item.role==='sync'&&typeof writerCompanionSyncActionAvailable==='function'&&
-  !writerCompanionSyncActionAvailable(plugin,item.id,action.id))return false;
  return true;
 }
 function writerCompanionEditorContext(plugin){

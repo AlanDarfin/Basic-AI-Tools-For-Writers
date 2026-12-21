@@ -132,12 +132,11 @@ test('registration never starts a sync transport or accesses the network',()=>{
   register:()=>{}
  };
  v.writerV12Register(plugin);
- assert.ok(registered.includes('v12-sync-center'));
  assert.ok(registered.includes('v12-format-palette'));
  assert.ok(registered.includes('v12-capture'));
  assert.ok(registered.includes('v12-tasks'));
  assert.ok(!registered.includes('v12-integrations'));
- assert.equal(registered.length,9);
+ assert.equal(registered.length,8);
  assert.deepEqual(events.map(ref=>ref.event).sort(),['file-menu','layout-change']);
- assert.equal(plugin.settings.v12Toolkit.syncProvider,'none');
+ assert.equal('syncProvider' in plugin.settings.v12Toolkit,false);
 });

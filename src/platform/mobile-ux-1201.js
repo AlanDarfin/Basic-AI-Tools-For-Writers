@@ -26,11 +26,8 @@ function writerV1201Read(plugin){
  else plugin.writerFinalFeatures?.stop();
  const token=plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1,cfg=plugin.settings.v107Speech;
  const keys=['enabled','lang','voice','rate','pitch'],values=keys.map(key=>cfg?.[key]);
- const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(plugin).ttsProvider:'basic',selectedProvider=provider();
- const companion=plugin.app.plugins?.plugins?.['ahmed-toolkit'];
  const current=()=>allowed()&&token===plugin._writerV107SpeechId&&cfg===plugin.settings.v107Speech&&
-  keys.every((key,index)=>cfg?.[key]===values[index])&&provider()===selectedProvider&&
-  (selectedProvider!=='ahmed-toolkit'||plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+  keys.every((key,index)=>cfg?.[key]===values[index]);
  const editor=writerV1201Editor(plugin),selected=editor?.getSelection?.()||'';
  const domText=typeof writerV12SelectedText==='function'?writerV12SelectedText(plugin):'';
  const play=source=>{

@@ -63,9 +63,6 @@ async function writerCompanionRun(plugin,id,actionId,context){
  if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
   new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
  }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id){
-  new Notice(writerUi('Selecione este provedor de sincronização primeiro.','Select this synchronization provider first.'));return false;
- }
  if(action.requiresEditor){
   const saved=context||writerCompanionEditorContext(plugin),live=plugin.app.workspace.getLeavesOfType?.('markdown')||[];
   if(!saved||!live.includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||saved.leaf.view.file?.path!==saved.path){
@@ -84,7 +81,6 @@ async function writerCompanionRun(plugin,id,actionId,context){
    !(plugin.app.workspace.getLeavesOfType?.('markdown')||[]).includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||
    saved.leaf.view.file?.path!==saved.path||action.requiresSelection&&!saved.editor.getSelection?.().trim())return false;
  }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id)return false;
  try{
   // Obsidian returns dispatch success, not a promise for the companion's transport.
   return plugin.app.commands.executeCommandById(action.command)!==false;
@@ -297,24 +293,15 @@ function writerCompanionRegister(plugin){
  const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
  const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;
  let stopped=false,fingerprint='';
- const refreshModal=()=>{
-  if(stopped)return;
-  const modal=plugin._writerCompanionSyncModal;
-  if(!modal){fingerprint='';return;}
-  if(!writerV12On(plugin,'integrations')){modal.close();return;}
-  const next=JSON.stringify([writerV12Config(plugin).syncProvider,writerCompanionConfig(plugin),writerCompanionCatalog().filter(item=>item.role==='sync').map(item=>[item.id,writerCompanionStatus(plugin,item),item.actions.map(action=>writerCompanionActionAvailable(plugin,item,action))])]);
-  if(next===fingerprint)return;fingerprint=next;modal.refresh();
- };
+
  const refresh=()=>{
   if(stopped)return;
   // These adapters already observe DOM, viewport and Snailkit service events.
   // Keep full refreshes on explicit settings/lifecycle changes, not a polling timer.
   snail?.refresh();layout?.refresh();
   if(plugin._writerCompanionSpeechHandle&&(typeof writerCompanionToolkitAllowed!=='function'||!writerCompanionToolkitAllowed(plugin)||plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableTTS!==true))writerCompanionSpeechControl(plugin,'stop');
-  refreshModal();
  };
  const stop=()=>{if(stopped)return;stopped=true;snail?.stop();layout?.stop();writerCompanionSpeechControl(plugin,'stop');
-  plugin._writerCompanionSyncModal?.close();
  };
  plugin._writerCompanionManager={refresh,stop};plugin.register(stop);
  if(typeof plugin.app.workspace.on==='function'){
@@ -324,6 +311,5 @@ function writerCompanionRegister(plugin){
   });
   if(typeof plugin.registerEvent==='function')plugin.registerEvent(ref);else plugin.register(()=>plugin.app.workspace.offref?.(ref));
  }
- plugin.registerInterval(setInterval(refreshModal,2000));
  plugin.app.workspace.onLayoutReady(()=>{if(!stopped){writerCompanionDropLegacyLeaves(plugin);refresh();}});
 }

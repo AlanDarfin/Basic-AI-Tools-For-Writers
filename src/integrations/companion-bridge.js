@@ -179,11 +179,6 @@ function writerCompanionStatus(plugin,item){
  if(!instance)return writerUi('Instale e ative o plugin original','Install and enable the original plugin');
  if(!writerCompanionEnabled(plugin,item.id))return writerUi('Compatibilidade desligada no Basic','Compatibility disabled in Basic');
  const version=instance.manifest?.version||'?';
- if(item.role==='sync'&&typeof writerCompanionSyncStatus==='function'){
-   const status=writerCompanionSyncStatus(plugin,item.id);
-   const labels={setup:['Configure o provedor','Set up provider'],offline:['Sem conexão','Offline'],syncing:['Sincronizando','Syncing'],synced:['Sincronizado','Synced'],idle:['Pronto','Ready'],paused:['Pausado','Paused'],'remote-paused':['Pausado em outro dispositivo','Paused on another device'],conflict:['Conflito','Conflict'],error:['Erro de conexão','Connection error'],waiting:['Aguardando dispositivos','Waiting for devices'],listening:['Aguardando alterações','Listening for changes']};
-   if(labels[status?.status])return version+' · '+writerUi(...labels[status.status]);
- }
  return version+' · '+writerUi('Ativo','Active');
 }
 function writerCompanionButton(root,text,callback,disabled=false){

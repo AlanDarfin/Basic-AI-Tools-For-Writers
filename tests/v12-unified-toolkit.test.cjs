@@ -11,15 +11,15 @@ const context={writerUi:(pt,en)=>en,console,TFolder:Folder};
 vm.runInNewContext(tasks+'\n'+text+'\nglobalThis.v12={writerV12Config,writerV12SafeName,writerV12CreateNote,writerV12Capture,writerV12NormalizeEmbeds,writerV12TaskLines,writerV12Commands,writerV12CompanionInstalled,writerV12Register,writerV12PaletteItems,WRITER_V12_COMPANIONS};',context,{filename:'unified-toolkit.js'});
 const v=context.v12;
 
-test('v12 bridges all eight requested projects without copying upstream engines',()=>{
- assert.equal(v.WRITER_V12_COMPANIONS.length,8);
+test('v12 keeps only non-sync companion descriptors',()=>{
+ assert.equal(v.WRITER_V12_COMPANIONS.length,4);
  assert.ok(v.writerV12PaletteItems().length>=60,'Expected 60+ formatting actions');
  const ids=Array.from(v.WRITER_V12_COMPANIONS,x=>x.id);
- for(const expected of ['ahmed-toolkit','visual-kit','snailkit','dropit','syncthing-integration','syncthing-manager','obsidian-git','fit'])
+ for(const expected of ['ahmed-toolkit','visual-kit','snailkit','dropit'])
   assert.ok(ids.includes(expected),expected);
 });
-test('settings normalize sync providers and scan limits',()=>{
- const plugin={settings:{v12Toolkit:{syncProvider:'unsupported',maxTaskFiles:20000}}};
+test('settings normalize task scan limits without sync configuration',()=>{
+ const plugin={settings:{v12Toolkit:{maxTaskFiles:20000}}};
  const cfg=v.writerV12Config(plugin);
  assert.equal(cfg.syncProvider,'none');
  assert.equal(cfg.maxTaskFiles,1000);

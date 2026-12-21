@@ -5,12 +5,6 @@
  * Native features operate without companion plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
-const WRITER_V12_COMPANIONS=[
- {id:'ahmed-toolkit',name:'Ultimate Toolkit',role:'toolkit',mobile:true},
- {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
- {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
- {id:'dropit',name:'dropit',role:'transfer',mobile:true},
-];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};
@@ -18,11 +12,10 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,maxTaskFiles:250,
+  folderFocus:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
- delete cfg.syncProvider;
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
@@ -33,14 +26,6 @@ function writerV12Config(plugin){
 function writerV12On(plugin,key){
  const cfg=writerV12Config(plugin);
  return cfg.enabled!==false&&cfg[key]!==false;
-}
-function writerV12CompanionInstalled(plugin,id){
- return !!plugin.app.plugins?.plugins?.[id];
-}
-function writerV12Commands(plugin,id){
- const list=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
- return list.filter(cmd=>typeof cmd.id==='string'&&
-  (cmd.id.startsWith(id+':')||cmd.id.startsWith(id+'-')||cmd.id===id)).slice(0,70);
 }
 function writerV12Item(pt,en,kind,value){
  return {name:writerUi(pt,en),kind,value};
@@ -532,8 +517,7 @@ function writerV12Settings(plugin,panel){
   ['taskNavigator','Navegação de tarefas','Task navigation'],
   ['localInbox','Captura e brainstorm locais','Local capture and brainstorm'],
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
-  ['integrations','Central de integrações externas','External integration center']
- ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
+  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
   .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()

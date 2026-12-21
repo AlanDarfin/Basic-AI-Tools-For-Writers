@@ -18,7 +18,7 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,syncProvider:'none',maxTaskFiles:250,
+  folderFocus:true,integrations:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });

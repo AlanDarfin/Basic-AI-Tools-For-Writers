@@ -120,29 +120,9 @@ Abra **Tarefas: abrir painel** e use o ícone de calendário ao lado da tarefa. 
 
 O painel reconhece tarefas com marcadores (`- [ ]`, `* [ ]`, `+ [ ]`) e numeradas com ponto ou parêntese (`1. [ ]` ou `1) [ ]`). Marcar uma tarefa ou editar seu prazo preserva a numeração, o recuo e o conteúdo da nota.
 
-## Plugins com suporte
+## Revisão gramatical externa
 
-As ferramentas próprias do Basic funcionam sem esses plugins. O painel de tarefas agora filtra **Hoje**, **Atrasadas**, **Próximos sete dias** e **Sem prazo** e permite adicionar uma tarefa a uma nota Markdown escolhida, com prévia. A leitura nativa pode começar **a partir do cursor**, e o foco de pastas aparece no menu do explorador, com a ação **Mostrar todas** no próprio painel. Os recursos mantêm seus interruptores normais.
-
-Quando outro plugin está instalado e ativo, o Basic oferece o suporte abaixo. Esse suporte não instala o plugin, não copia suas configurações para o Basic nem substitui seu motor.
-
-| Plugin | Suporte oferecido pelo Basic |
-| --- | --- |
-| **Ultimate Toolkit** | Organização dos controles flutuantes no mobile, prioridade de ícones do explorador e provedor de voz opcional, escolhido explicitamente, com o player do Toolkit. A voz online exige permissão separada. |
-| **Snailkit** | Organização da barra lateral móvel, popups e controles de tarefas; aba de escrita do Basic pela API pública de tarefas; prévias e ações nativas quando disponíveis. As tarefas do Basic também funcionam sozinhas. |
-| **LanguageTool** | Uso do editor correto, algumas preferências nativas, ações das sugestões e ajuste dos avisos em telas estreitas. O corretor integrado do Basic continua independente. |
-| **dropit** | Comandos nativos explícitos de receber/enviar e processamento no computador. Pareamento e regras continuam no dropit. |
-| **Syncthing Integration** | Janelas nativas de conflitos, diferenças e configuração. Esse plugin não é um motor de sincronização. |
-| **Syncthing Manager** | Painel nativo, estado já disponível e ações explícitas de varredura/diagnóstico. Configuração do servidor e agendas permanecem no plugin. |
-| **Obsidian Git** | Painéis nativos de controle de versão/histórico e comandos verificados conforme o backend ativo. No celular, depende do backend do próprio Git estar inicializado. |
-| **FIT** | Comandos explícitos de sincronização/estado quando a versão instalada os oferece. Sem painel inventado nem sincronização automática. |
-| **Surfing** | No computador, a página inicial pode montar o cabeçalho e a busca nativos do Surfing. Os outros caminhos usam o visualizador nativo ou um navegador externo; no celular, os links abrem no navegador do sistema. |
-| **Companion** | Comandos opcionais e desligados por padrão para a conclusão por IA: ativar, sugerir, aceitar e carregar preset. O Basic nunca lê chaves, presets ou estado do plugin; a conclusão nativa permanece independente. |
-
-Não há uma página dedicada de **Integrações** nas configurações. A configuração completa de cada plugin continua nele. No Basic, o provedor de voz fica em **Leitura em voz alta**, a prioridade de ícones em **Explorador de arquivos** e a organização dos controles em **Arquivos e ferramentas**. IDs de comandos e preferências salvas são preservados. Comandos antigos de painéis continuam disponíveis para instalações existentes.
-
-Consulte o [guia de suporte aos plugins](guides/companion-compatibility.pt-BR.md) para comportamento, uso de dados e limites de plataforma. Quando não há espaço seguro, controles secundários ficam temporariamente ocultos e retornam ao fechar a obstrução; isso não altera notas nem configurações dos plugins externos.
-
+O Basic inclui seu próprio fluxo de revisão gramatical e também pode controlar o [LanguageTool para Obsidian](https://github.com/wrenger/obsidian-languagetool), instalado separadamente. O plugin externo mantém sua conta, servidor, dicionário e preferências de verificação automática. O Basic não instala o plugin nem copia suas configurações.
 
 ### Visual Kit integrado (desktop)
 

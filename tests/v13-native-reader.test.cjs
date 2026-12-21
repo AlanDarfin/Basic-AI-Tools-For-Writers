@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const source=['src/core/core.js','src/writing/final-suite.js','src/integrations/companion-toolkit.js','src/integrations/companion-bridge.js'].map(path=>fs.readFileSync(path,'utf8')).join('\n');
+const source=['src/core/core.js','src/writing/final-suite.js'].map(path=>fs.readFileSync(path,'utf8')).join('\n');
 class Element{
  constructor(){this.children=[];}
  createEl(){const child=new Element();this.children.push(child);return child;}
@@ -11,7 +11,7 @@ class Element{
  addClass(){}
 }
 function harness(language='en'){
- const utterances=[],notices=[],commands=new Map(),rows=[],edgeCalls=[],toolkitCalls=[];
+ const utterances=[],notices=[],commands=new Map(),rows=[],edgeCalls=[];
  const speech={speak:utterance=>utterances.push(utterance),cancel(){},pause(){},resume(){},getVoices:()=>[]};
  class Setting{
   constructor(){this.row={buttons:[]};rows.push(this.row);}
@@ -28,8 +28,6 @@ function harness(language='en'){
   speechSynthesis:speech,SpeechSynthesisUtterance:class{constructor(text){this.text=text;}},
   Notice:class{constructor(value){notices.push(value);}},document:{querySelectorAll:()=>[]},navigator:{language:'en-US'},
   lfMsg:(pt,en)=>language.startsWith('pt')?pt:en,writerModuleOn:(plugin,key)=>plugin.settings.visibleModules?.[key]!==false,
-  writerV12On:(plugin,key)=>plugin.settings.v12Toolkit.enabled!==false&&plugin.settings.v12Toolkit[key]!==false,
-  writerV12Config:plugin=>plugin.settings.v12Toolkit,Platform:{isMobile:false},
   WebSocket:class{constructor(){throw Error('Unexpected transport');}},WRITER_EDGE_VOICES:{'en-US':'en-US-Test'}};
  const api=vm.runInNewContext(source+'\n({WriterFinalFeatures,writerFinalMerge,writerRenderFinalSettings})',sandbox);
  let buffer='Before the cursor. Read the unsaved ending.',offset=19,selection='Selected text is deliberately ignored.',diskReads=0,editorReads=0,mode='source';
@@ -38,15 +36,12 @@ function harness(language='en'){
  const view={editor,file:{extension:'md',path:'Book/Chapter.md',basename:'Chapter'},getMode:()=>mode},leaf={view},leaves=[leaf];
  const workspace={activeLeaf:leaf,getActiveViewOfType:()=>view,getActiveFile:()=>view.file,getMostRecentLeaf:()=>leaf,
   getLeavesOfType:type=>type==='markdown'?leaves:[],on:()=>({})};
- const manager={sentences:[],isPlaying:false,isPaused:false,
-  playText(text,title){this.sentences=[text];this.isPlaying=true;toolkitCalls.push({text,title});},
-  pause(){this.isPaused=true;},resume(){this.isPaused=false;},stop(){this.isPlaying=false;}};
- const plugin={settings:{visibleModules:{},finalSuite:{},v12Toolkit:{enabled:true,integrations:true},companionCompatibility:{ttsProvider:'basic'}},
-  app:{workspace,vault:{cachedRead:async()=>{diskReads++;return 'Old text on disk.';},on:()=>({})},plugins:{plugins:{'ahmed-toolkit':{settings:{enableTTS:true,ttsEngine:'offline'},ttsMgr:manager}}}},
+ const plugin={settings:{visibleModules:{},finalSuite:{}},
+  app:{workspace,vault:{cachedRead:async()=>{diskReads++;return 'Old text on disk.';},on:()=>({})}},
   addCommand:command=>commands.set(command.id,command),registerEvent(){},register(){},saveSettings:async()=>{}};
  api.writerFinalMerge(plugin);const reader=new api.WriterFinalFeatures(plugin);plugin.writerFinalFeatures=reader;
  reader.edgePlayer={start:async(text,voice,rate)=>edgeCalls.push({text,voice,rate}),stop(){},pause(){},resume(){}};
- return {api,plugin,reader,workspace,editor,view,leaf,leaves,commands,rows,utterances,notices,edgeCalls,toolkitCalls,
+ return {api,plugin,reader,workspace,editor,view,leaf,leaves,commands,rows,utterances,notices,edgeCalls,
   reads:()=>({disk:diskReads,editor:editorReads}),text:value=>{buffer=value;},cursor:value=>{offset=value;},
   mode:value=>{mode=value;},selected:value=>{selection=value;}};
 }
@@ -55,7 +50,7 @@ test('native cursor reading uses the exact UTF-16/CRLF editor offset and unsaved
  const h=harness(),source='Antes 😃\r\nTexto novo ainda não salvo.';
  h.text(source);h.cursor(source.indexOf('novo'));await h.reader.speakActive({fromCursor:true});
  assert.equal(h.utterances.length,1);assert.equal(h.utterances[0].text,'novo ainda não salvo.');
- assert.deepEqual(h.reads(),{disk:0,editor:1});assert.equal(h.toolkitCalls.length,0);
+ assert.deepEqual(h.reads(),{disk:0,editor:1});
 });
 
 test('masking before the cursor slice preserves hidden frontmatter, fenced code and comment boundaries',async()=>{
@@ -79,7 +74,7 @@ test('cursor reading retains the existing character limit and does not start at 
 test('disabled speech never reads the buffer or starts a chosen provider',async()=>{
  for(const disable of [h=>{h.plugin.settings.visibleModules.tts=false;},h=>{h.plugin.settings.finalSuite.tts.enabled=false;}]){
   const h=harness();disable(h);await h.reader.speakActive({fromCursor:true});
-  assert.deepEqual(h.reads(),{disk:0,editor:0});assert.equal(h.utterances.length,0);assert.equal(h.toolkitCalls.length,0);
+  assert.deepEqual(h.reads(),{disk:0,editor:0});assert.equal(h.utterances.length,0);
  }
 });
 
@@ -112,16 +107,6 @@ test('online Basic speech retains explicit consent and sends only the cursor pas
  assert.match(h.notices[0],/Allow text to be sent to Microsoft/);
  h.plugin.settings.finalSuite.tts.allowOnline=true;await h.reader.speakActive({fromCursor:true});
  assert.equal(h.edgeCalls.length,1);assert.equal(h.edgeCalls[0].text,'Read the unsaved ending.');
-});
-
-test('an explicitly chosen Toolkit provider retains the same permission and session wrapper without fallback',async()=>{
- const h=harness();h.plugin.settings.companionCompatibility.ttsProvider='ahmed-toolkit';
- await h.reader.speakActive({fromCursor:true});assert.deepEqual(h.toolkitCalls,[{text:'Read the unsaved ending.',title:'Chapter'}]);
- assert.equal(h.utterances.length,0);assert.ok(h.plugin._writerCompanionSpeechHandle);
- const denied=harness();denied.plugin.settings.companionCompatibility.ttsProvider='ahmed-toolkit';
- denied.plugin.app.plugins.plugins['ahmed-toolkit'].settings.ttsEngine='online';
- await denied.reader.speakActive({fromCursor:true});assert.equal(denied.toolkitCalls.length,0);assert.equal(denied.utterances.length,0);
- assert.match(denied.notices[0],/Google Translate/);
 });
 
 test('the editor command is bilingual, checks availability without reading and starts only its matching editor',async()=>{

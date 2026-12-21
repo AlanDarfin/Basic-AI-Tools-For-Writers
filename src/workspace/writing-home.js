@@ -176,7 +176,7 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- // Use the vault's local calendar day, like tasks and calendar events, so a
+ // Use the vault's local day, consistent with task dates, so a
  // quick note written near midnight does not land on the UTC day instead.
  const now=new Date();
  const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');

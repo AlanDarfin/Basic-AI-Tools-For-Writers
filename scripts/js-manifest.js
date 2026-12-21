@@ -120,7 +120,6 @@ const entries=Object.freeze(validateEntries([
  ['src/v13/longform-dividers.js','projects','src/projects/longform-dividers.js'],
  ['src/v13/companion-toolkit.js','integrations','src/integrations/companion-toolkit.js'],
  ['src/v13/companion-notes.js','integrations','src/integrations/companion-notes.js'],
- ['src/v13/companion-sync.js','integrations','src/integrations/companion-sync.js'],
  ['src/v13/grammar-companion.js','integrations','src/integrations/grammar-companion.js'],
  ['src/v13/companion-layout.js','integrations','src/integrations/companion-layout.js'],
  ['src/v13/companion-bridge.js','integrations','src/integrations/companion-bridge.js'],

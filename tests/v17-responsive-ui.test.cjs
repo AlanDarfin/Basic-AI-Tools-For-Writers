@@ -116,7 +116,7 @@ test('external grammar polling skips state and leaf work while the engine is ina
 test('companion catalog is rebuilt only when a source array is replaced',()=>{
  const first=[{id:'a',actions:[{id:'a:check'}]}];
  const context=vm.createContext({console,Array,String,Object,
-  WRITER_COMPANION_TOOLKIT_SPECS:first,WRITER_COMPANION_NOTES:[],WRITER_COMPANION_SYNC:[],WRITER_COMPANION_GRAMMAR:[]});
+  WRITER_COMPANION_TOOLKIT_SPECS:first,WRITER_COMPANION_NOTES:[],WRITER_COMPANION_GRAMMAR:[]});
  const source=read('src/integrations/companion-bridge.js');
  const start=source.indexOf('let writerCompanionCatalogSources');
  vm.runInContext(source.slice(start,source.indexOf('function writerCompanionConfig',start))+'\n({writerCompanionCatalog})',context);

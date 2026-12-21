@@ -2,7 +2,7 @@
 /* Basic v12: compatibility-first toolkit integrations.
  * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
  * Syncthing Integration/Manager, Obsidian Git and FIT. No upstream code vendored.
- * Native features operate without companion plugins; sensitive transports and
+ * Native features operate without optional third-party plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
 function writerV12Config(plugin){

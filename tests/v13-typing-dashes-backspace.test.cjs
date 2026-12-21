@@ -6,7 +6,7 @@ const vm=require('node:vm');
 const source=['src/editor/easy-typing.js','src/editor/easy-advanced.js','src/editor/smart-typography.js']
  .map(path=>fs.readFileSync(path,'utf8')).join('\n');
 const api=vm.runInNewContext(source+
- '\n({writerEasyMerge,writerEasyAdvancedMerge,writerEasyTypingAtInput,writerTypoMerge,writerTypoAtInput,writerTypingFilterTransaction,writerTypingRestoreBackspace})',
+ '\n({writerEasyMerge,writerEasyAdvancedMerge,writerEasyTypingAtInput,writerTypoMerge,writerTypoAtInput,writerTypoConvertProse,writerTypoProtectedText,writerTypingFilterTransaction,writerTypingRestoreBackspace})',
  {writerUi:(pt)=>pt,writerModuleOn:()=>true,console,require:()=>({})});
 const plain=v=>JSON.parse(JSON.stringify(v));
 const mockDoc=text=>({
@@ -204,4 +204,43 @@ test('Disabling the owning module or restore option leaves Backspace native',()=
  assert.equal(api.writerTypingRestoreBackspace(view,p),false);
  p.writerSmartTypography.active=()=>true;p.writerSmartTypography.cfg.restoreOnBackspace=false;
  assert.equal(api.writerTypingRestoreBackspace(view,p),false);
+});
+test('fenced code requires a matching closing marker and sufficient length',()=>{
+ const cfg=api.writerTypoMerge({});
+ const input=[
+  '````js',
+  'const literal = "-- ...";',
+  '```',
+  '```js',
+  '~~~',
+  'still -- inside ...',
+  '````',
+  'Outside -- prose ...'
+ ].join('\n');
+ const expected=input.replace('Outside -- prose ...','Outside – prose …');
+ assert.equal(api.writerTypoConvertProse(input,cfg),expected);
+});
+test('tilde fences ignore info strings and different marker types when closing',()=>{
+ const cfg=api.writerTypoMerge({});
+ const input=[
+  '~~~md',
+  '~~~js',
+  '```',
+  'still -- inside ...',
+  '~~~~',
+  'Outside -- prose ...'
+ ].join('\n');
+ const expected=input.replace('Outside -- prose ...','Outside – prose …');
+ assert.equal(api.writerTypoConvertProse(input,cfg),expected);
+});
+test('Smart Typography protects fenced code nested in Markdown blockquotes',()=>{
+ const cfg=api.writerTypoMerge({});
+ const input=[
+  '> ```js',
+  '> const sample = "-- ...";',
+  '> ```',
+  '> Outside -- prose ...'
+ ].join('\n');
+ const expected=input.replace('> Outside -- prose ...','> Outside – prose …');
+ assert.equal(api.writerTypoConvertProse(input,cfg),expected);
 });

@@ -80,6 +80,13 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: GitHub Actions on [PR #218](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/218) passed (Full validation, 50s); the PR is open and mergeable.
 - Pending: remaining command/retention consolidation, merge decision and Obsidian desktop/Android validation.
 
+## Phase 6 progress — writing-first cleanup
+
+- Completed: the writing-first prune retired Media Gallery, the calendar/study-feed integration and the Companion/sync subsystem from source, generated runtime, styles, settings and regression registration. Translation, Social Post Cards, Fictional Chats and every core writing module remain registered; `tests/v18-module-cleanup.test.cjs` guards both sides of that boundary.
+- Completed: settings routes removed together with the retired modules were restored without their deleted bridge calls (`v9Explorer`, `v10Tools`), and stale calendar/companion CSS, homepage widget defaults, hot-reload state and network disclosures were cleaned up.
+- Completed: Smart Typography now respects CommonMark fence boundaries, including fences inside blockquotes and mismatched closing markers, so automatic substitutions never rewrite fenced code. Regression coverage lives in `tests/v13-typing-dashes-backspace.test.cjs`.
+- Verified: `npm run build` and `npm run check` pass with 190/190 regression files and synchronized bundle/styles.
+
 ## v18 work sequence
 
 ### Phase 1 — complete the audit before feature expansion

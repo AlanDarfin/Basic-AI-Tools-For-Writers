@@ -1,3 +1,5 @@
+> Historical maintenance record. Generic third-party companion adapters described in this audit were removed during the Basic 18.1 writing-first cleanup. The document is retained for provenance only and does not describe current runtime support.
+
 # Companion source audit / Auditoria dos plugins conectados
 
 Initially inspected on 2026-11-12 for Basic 13.8.0; the supplied Snailkit/Toolkit files were rechecked for 13.9.0 below. Revisions below identify the original source that informed each adapter. They are not minimum supported versions or a promise that every future release preserves private methods. Basic ships its own bridge code and references the installed plugin at runtime; these upstream implementations are not bundled.

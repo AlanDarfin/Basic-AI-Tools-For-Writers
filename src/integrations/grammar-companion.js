@@ -13,9 +13,7 @@ const WRITER_LANGUAGE_TOOL_ADAPTER={
 };
 function writerLanguageToolDescriptor(){return WRITER_LANGUAGE_TOOL_ADAPTER;}
 function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
-function writerLanguageToolPreferredId(plugin){
- // Retire the old multi-plugin selector; only the audited LanguageTool adapter remains.
- delete plugin.settings.reviewExternalTool;
+function writerLanguageToolPreferredId(){
  return 'languagetool';
 }
 function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
@@ -248,7 +246,7 @@ function writerLanguageToolPanel(view){
   plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.(state.descriptor.settingsTabId);
  });
  view.reviewStatus.setText(state.canCheck?writerUi('Controles do LanguageTool externo disponíveis.','External LanguageTool controls are ready.'):
-  writerUi('LanguageTool externo indisponível ou integração desativada.','External LanguageTool unavailable or bridge disabled.'));
+  writerUi('LanguageTool externo indisponível.','External LanguageTool unavailable.'));
 }
 function writerLanguageToolRegister(plugin){
  if(typeof document==='undefined')return;

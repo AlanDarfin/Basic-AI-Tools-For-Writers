@@ -2,8 +2,8 @@
  * All selectors are scoped to Basic AI views, dialogs and plugin settings.
  * Respect active theme tokens, typography, accessible focus and compact displays. */
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
-    .writer-v9-calendar,.writer-v9-space,.writer-v9-spaces-results,
-    .dictionary-settings-panel,.writer-v9-event-modal){
+    .writer-v9-space,.writer-v9-spaces-results,
+    .dictionary-settings-panel){
  --writer-v9-radius:var(--basic-ui-radius-small,var(--radius-s));
  --writer-v9-outline:var(--basic-ui-accent,var(--interactive-accent));
  --writer-v9-border:var(--basic-ui-border,var(--background-modifier-border));
@@ -14,25 +14,25 @@
  box-sizing:border-box;
 }
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
-    .writer-v9-calendar,.writer-v9-space,.dictionary-settings-panel,
-    .writer-v9-event-modal) :is(button,input,select,textarea){
+    .writer-v9-space,.dictionary-settings-panel,
+    ) :is(button,input,select,textarea){
  font-family:inherit;
  box-sizing:border-box;
 }
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
-    .writer-v9-calendar,.writer-v9-space,.dictionary-settings-panel,
-    .writer-v9-event-modal) :is(button,input,select,textarea):focus-visible{
+    .writer-v9-space,.dictionary-settings-panel,
+    ) :is(button,input,select,textarea):focus-visible{
  outline:2px solid var(--basic-ui-accent,var(--interactive-accent));
  outline-offset:2px;
 }
 :is(.writer-project-root,.writer-tool-root,.writer-tools-v3,.writer-v8-home,
-    .writer-v9-calendar,.writer-v9-space,.writer-v9-spaces-results)
+    .writer-v9-space,.writer-v9-spaces-results)
  :is(button,[role="button"]):disabled{
  opacity:.55;
  cursor:not-allowed;
 }
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
-    .writer-v9-calendar,.writer-v9-space,.writer-v9-spaces-results)
+    .writer-v9-space,.writer-v9-spaces-results)
  button:not(.mod-cta):not(.mod-warning):hover{
  color:var(--basic-ui-text,var(--text-normal));
 }
@@ -76,26 +76,16 @@
 .dictionary-settings-panel :is(select,input[type="text"],input[type="number"],input[type="search"],input[type="url"]){
  max-width:100%;
 }
-:is(.writer-v9-event-modal,.writer-v9-space,.dictionary-settings-panel) .setting-item-description{
+:is(.writer-v9-space,.dictionary-settings-panel) .setting-item-description{
  line-height:1.45;
  overflow-wrap:anywhere;
  color:var(--basic-ui-muted,var(--text-muted));
 }
-:is(.writer-v9-calendar-side,.writer-v9-space-item,.writer-v9-spaces-column,
-    .writer-v8-home-card,.writer-v9-calendar-agenda-day){
+:is(.writer-v9-space-item,.writer-v9-spaces-column,
+    .writer-v8-home-card){
  border-color:var(--basic-ui-border,var(--background-modifier-border));
  border-radius:var(--basic-ui-radius,var(--radius-m));
 }
-.writer-v9-calendar :is(.writer-v9-calendar-button,.writer-v9-calendar-event,
-    .writer-v9-upcoming-event):focus-visible{
- outline:2px solid var(--basic-ui-accent,var(--interactive-accent));
- outline-offset:1px;
-}
-.writer-v9-event-modal :is(button,select,input,textarea){min-height:34px;}
-.writer-v9-event-modal .writer-v83-cal-form-actions{
- display:flex;align-items:center;flex-wrap:wrap;gap:var(--size-4-2);
-}
-.writer-v9-event-modal .writer-v83-cal-form-actions .mod-cta{font-weight:var(--font-medium);}
 .writer-v9-format-toolbar{border-color:var(--basic-ui-border,var(--background-modifier-border));box-shadow:var(--shadow-s);}
 .writer-v9-format-action:focus-visible{outline-offset:-2px;}
 .writer-v8-home-card-header h3{font-weight:var(--font-semibold);}
@@ -108,13 +98,10 @@
  .dictionary-settings-panel :is(select,input,textarea){
   width:100%;max-width:100%;
  }
- .writer-v9-calendar-heading h2{font-size:var(--font-ui-large);}
- .writer-v9-calendar-layout{gap:var(--size-4-2);}
- .writer-v9-calendar-side{border-radius:var(--basic-ui-radius-small,var(--radius-s));}
 }
 @media(prefers-reduced-motion:reduce){
  :is(.writer-project-root,.writer-tool-root,.writer-tools-v3,.writer-v8-home,
-     .writer-v9-calendar,.writer-v9-space) :is(button,input,select,textarea){
+     .writer-v9-space) :is(button,input,select,textarea){
   scroll-behavior:auto;
  }
 }
@@ -231,9 +218,6 @@
 }
 .writer-v8-home-search-region>.writer-v901-home-search-card{width:100%;max-width:none;min-width:0;}
 .writer-v901-home-search-card .writer-v8-home-card-header{margin-bottom:8px;}
-.writer-v8-home-grid>.writer-v8-home-clock-card{
- grid-column:2;grid-row:1;min-width:0;width:100%;
-}
 .writer-v901-home-search-results{
  box-sizing:border-box;max-height:min(42vh,300px);overflow-y:auto;
  display:flex;flex-direction:column;gap:3px;padding:3px;
@@ -279,7 +263,6 @@
 }
  .writer-v901-home-search-card .writer-v8-home-web-links[hidden]{display:none;}
 @media(max-width:720px){
- .writer-v8-home-grid>.writer-v8-home-clock-card{grid-column:1;grid-row:auto;}
  .writer-v901-home-search-results{max-height:260px;}
  .writer-v901-home-result{padding:2px 3px;}
  .writer-v901-home-result .writer-v901-home-result-open{gap:7px;padding:7px 3px;}
@@ -361,14 +344,6 @@
 .writer-v8-home .writer-v903-widget-controls>button:disabled{opacity:.35;}
 .writer-v8-home .writer-v903-widget-controls>button svg{display:block;width:15px;height:15px;}
 .writer-v903-widget-remove{color:var(--basic-ui-muted,var(--text-muted));}
-.writer-v8-home-grid>.writer-v903-calendar-widget{min-width:0;max-width:100%;
- background:var(--basic-ui-surface,var(--background-secondary));border:1px solid var(--basic-ui-border,var(--background-modifier-border));
- border-radius:var(--basic-ui-radius,var(--radius-m));overflow:hidden;}
-.writer-v903-calendar-controls{display:flex;justify-content:space-between;align-items:center;
- gap:6px;padding:9px 11px 0;}
-.writer-v903-calendar-widget .writer-v8-home-clock-card{
- box-sizing:border-box;width:100%;min-width:0;min-height:0;padding:6px 12px 12px;
- border:0;background:transparent;box-shadow:none;}
 .writer-v903-widgets-empty{grid-column:1/-1;padding:30px 12px;text-align:center;
  border:1px dashed var(--basic-ui-border,var(--background-modifier-border));border-radius:var(--basic-ui-radius,var(--radius-m));}
 .writer-v903-widget-gallery{display:flex;flex-direction:column;gap:6px;}

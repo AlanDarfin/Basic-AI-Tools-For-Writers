@@ -102,7 +102,7 @@ function writerDiagnostics(plugin){
   ?(settings.reviewEngine==='external'?
     (typeof writerLanguageToolState==='function'&&writerLanguageToolState(plugin).canCheck?
      writerUi('Plugin externo ativo; preferências próprias','External plugin active; independent preferences'):
-     writerUi('Plugin externo indisponível ou integração desativada','External plugin unavailable or bridge disabled')):
+     writerUi('Plugin externo indisponível','External plugin unavailable')):
     settings.autoGrammar?.enabled===false?writerUi('Manual','Manual'):writerUi('Automático quando Revisão está aberta','Automatic while Review is open'))
   :writerUi('Oculto','Hidden')]);
  const endpoint=String(settings.reviewEngine==='external'?

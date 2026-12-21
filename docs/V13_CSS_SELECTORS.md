@@ -1,5 +1,7 @@
 # Basic v13 — Inventário dos seletores CSS reincidentes
 
+Arquivo de referência histórico: o inventário abaixo foi gerado antes da limpeza de escrita-first da v18. As entradas `.writer-v83-calendar*`, `.writer-v9-calendar*` e `.writer-v8-home-calendar*` descrevem seletores antigos e não pertencem ao CSS distribuído atual. Calendários de prazo em tarefas e visualizações de calendário de bancos de dados são recursos independentes e permanecem fora desta remoção.
+
 Inventário de referência gerado ANTES da higienização do bundle v13, com contexto de regras @media/@supports/@container.\nOs números de linha refletem o snapshot anterior e NÃO devem ser usados como offsets após a limpeza.\nEm 07/11/2026, 106 declarações redundantes em 52 seletores foram removidas do CSS distribuído\npor `scripts/css-v13-dedupe.js` (sem eliminar variações responsivas ou conflitos legítimos).
 Leitura: duplicidade textual de seletor não prova redundância. O resultado
 distingue mudanças condicionais de declarações repetidas no mesmo contexto.

@@ -1,5 +1,7 @@
 ## 18.0.0 — Variantes de escrita e histórico previsível
 
+- Limpeza com foco em escrita: removidos o módulo independente de calendário, a camada genérica de compatibilidade com plugins, o subsistema de sincronização e o Media Gallery.
+- Mantidas a conexão dedicada do LanguageTool, as opções de tradução, Social Post Cards e Fictional Chats.
 - Parser de alternativas com IA mais robusto: preserva parágrafos, listas e Markdown, aceita formatos de provedores diferentes e rejeita respostas malformadas, duplicadas ou equivalentes ao original.
 - Sugestões da revisão gramatical podem virar variantes sem descartar o texto original; seleções obsoletas e delimitadores inválidos são recusados.
 - Controles de edição respeitam o módulo Variantes desligado; a geração com IA ganhou um controle independente, sem desativar a edição local.

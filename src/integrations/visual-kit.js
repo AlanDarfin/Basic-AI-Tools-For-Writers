@@ -5,20 +5,15 @@ function writerVisualKitDesktop(plugin){
  const platform=require('obsidian').Platform;
  return platform?.isDesktopApp===true&&platform?.isMobile!==true;
 }
-function writerVisualKitExternal(plugin){
- // enabledPlugins also catches the original if it loads after Basic during startup.
- const plugins=plugin.app?.plugins;
- return !!plugins?.plugins?.['visual-kit']||plugins?.enabledPlugins?.has?.('visual-kit')===true;
-}
 function writerVisualKitRegister(plugin){
  if(plugin._writerVisualKit||plugin.settings.visualKitEnabled===false||
-  !writerVisualKitDesktop(plugin)||writerVisualKitExternal(plugin)||typeof writerVisualKitBuild!=='function')return;
+  !writerVisualKitDesktop(plugin)||typeof writerVisualKitBuild!=='function')return;
  try{
   const VisualKit=writerVisualKitBuild();
   const component=new VisualKit(plugin,writerUi,()=>plugin.settings.visualKitState,async state=>{
    plugin.settings.visualKitState=state;
    await plugin.saveSettings();
-  },()=>!writerVisualKitExternal(plugin));
+  },()=>true);
   plugin._writerVisualKit=component;
   plugin.addChild(component);
   plugin.register(()=>{if(plugin._writerVisualKit===component)plugin._writerVisualKit=null;});
@@ -37,11 +32,5 @@ function writerVisualKitSettings(plugin,panel){
   .addToggle(toggle=>toggle.setValue(plugin.settings.visualKitEnabled!==false).onChange(async enabled=>{
    plugin.settings.visualKitEnabled=enabled;await plugin.saveSettings();
   }));
- if(writerVisualKitExternal(plugin)){
-  section.createEl('p',{cls:'setting-item-description',text:writerUi(
-   'O Visual Kit original está ativo. Desative-o e recarregue o Basic para usar a versão integrada.',
-   'The original Visual Kit is enabled. Disable it and reload Basic to use the bundled editor.')});
-  return;
- }
  plugin._writerVisualKit?.renderBasicSettings(section);
 }

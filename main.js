@@ -5759,7 +5759,6 @@ const WRITER_MODULES=[
  ['tools','Ferramentas de escrita','Writing tools','Oculta a barra lateral complementar.','Hides supplementary tools pane.'],
  ['imageCaptions','Legendas de imagens','Image captions','Descrições breves em imagens Markdown.','Short descriptions below Markdown images.'],
  ['fictionalChats','Conversas fictícias','Fictional chats','Mensagens em balões com avatares opcionais.','Chat bubbles with optional avatars.'],
- ['calendar','Calendário e eventos','Calendar and events','Agenda local de eventos em notas Markdown.','Local calendar events stored in Markdown notes.'],
  ['study','Estudos e revisão espaçada','Study and spaced repetition','Baralhos e cartões locais com revisão programada.','Local decks and scheduled flashcards.'],
  ['smartSpaces','Spaces locais','Local Spaces','Coleções virtuais por pasta, tag e propriedades com listas, quadros e tabelas.','Virtual collections from folders, tags and properties with list, board and table views.'],
  ['formatToolbar','Barra de formatação','Formatting toolbar','Ações de Markdown no editor; desligada por padrão no celular.','Markdown actions in editor; off by default on mobile.'],
@@ -13030,7 +13029,7 @@ function writerV8HomeTitleClean(value){
   .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g,'')
   .slice(0,80);
 }
-const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','calendar','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
+const WRITER_V8_FINISH_DEFAULTS={captions:true,captionMax:180,homeAtStartup:false,homeOnNewTab:true,homeCleanStart:true,homeTitle:'',homeIcon:'book-open',homeIconImage:'',homeTitleColor:'',homeIconColor:'',homeFavorites:[],homeRecent:[],homeQuick:['','',''],homeWidgetSizes:{},homeWidgetFrames:{},homeWidgetAlignment:'grid',homeOrder:['continue','books','soundscape','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeHidden:['activity','random','tags','goal','sessions','gallery','quotes','today','trash','reading','zotero','webBookmarks'],homeWordGoal:500,homeQuotes:'',homePresets:[],homeWebSearchEnabled:true,homeWebSearchEngine:'surfing',homeWebSearchTarget:'auto',homeWebBookmarks:[]};
 function writerV8HomeNormalizeFrames(raw,allowed){
  const clean={};
  if(!raw||typeof raw!=='object'||Array.isArray(raw))return clean;
@@ -13065,9 +13064,6 @@ function writerV8FinishMerge(settings){
  cfg.homeWidgetFrames=writerV8HomeNormalizeFrames(cfg.homeWidgetFrames,allowed);
  const prevOrder=Array.isArray(old.homeOrder)?old.homeOrder.filter(key=>allowed.includes(key)):[];
  const requested=prevOrder.length?prevOrder:[...allowed];
- const index=requested.includes('calendar')?-1:requested.indexOf('continue');
- if(index>=0)requested.splice(index+1,0,'calendar');
- else if(!requested.includes('calendar'))requested.push('calendar');
  cfg.homeOrder=[...new Set([...requested,...allowed])];
  // New widgets are off by default for existing installs; user choices persist.
  const newWidgets=['gallery','quotes','today','trash','reading','zotero','webBookmarks'];
@@ -13528,7 +13524,7 @@ function writerV8RegisterFinishBlocks(plugin){
 }
 
 // v3 module: src/v8/home-utilities.js
-/* Homepage utilities: calendar, native Web Viewer and conservative empty-tab detection. */
+/* Homepage utilities: native Web Viewer and conservative empty-tab detection. */
 const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','calendar-days','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
 function writerV8HomeIconName(value){
  const name=String(value||'').trim();
@@ -13691,62 +13687,6 @@ async function writerV8HomeOpenURL(plugin,input,current=()=>true){
  if(typeof scope?.open==='function'){scope.open(url,mobile?'_system':'_blank');return 'external';}
  throw Error(writerUi('Navegador externo indisponível.','External browser unavailable.'));
 }
-function writerV8HomeCalendarCells(year,month){
- if(!Number.isInteger(year)||!Number.isInteger(month)||month<0||month>11)return [];
- const first=new Date(year,month,1);
- const monday=(first.getDay()+6)%7;
- const count=new Date(year,month+1,0).getDate();
- return Array.from({length:Math.ceil((monday+count)/7)*7},(_,i)=>{
-  const day=i-monday+1;
-  return day>0&&day<=count?day:null;
- });
-}
-function writerV8HomeRenderCalendar(view,parent){
- const doc=parent.ownerDocument;
- const clock=parent.createDiv({cls:'writer-v8-home-clock',attr:{'aria-label':writerUi('Hora local','Local time')}});
- const digits=clock.createEl('strong',{cls:'writer-v8-home-clock-digits'});
- const date=clock.createSpan({cls:'writer-v8-home-clock-date'});
- const calendar=parent.createDiv({cls:'writer-v8-home-calendar'});
- const locale=writerUi('pt-BR','en-US');
- let now=new Date(),year=now.getFullYear(),month=now.getMonth(),lastDay='';
- const bar=calendar.createDiv({cls:'writer-v8-home-calendar-bar'});
- const prev=bar.createEl('button',{text:'‹',attr:{type:'button','aria-label':writerUi('Mês anterior','Previous month')}});
- const monthTitle=bar.createEl('strong');
- const next=bar.createEl('button',{text:'›',attr:{type:'button','aria-label':writerUi('Próximo mês','Next month')}});
- const todayBtn=bar.createEl('button',{text:writerUi('Hoje','Today'),cls:'writer-v8-home-calendar-today',attr:{type:'button'}});
- const days=calendar.createDiv({cls:'writer-v8-home-calendar-days',attr:{role:'grid','aria-label':writerUi('Calendário mensal','Monthly calendar')}});
- const week=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(locale,{weekday:'short'}).format(new Date(2024,0,1+i)));
- const draw=()=>{
-  days.empty();
-  const heading=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'}).format(new Date(year,month,1));
-  monthTitle.setText(heading.charAt(0).toLocaleUpperCase(locale)+heading.slice(1));
-  for(const label of week)days.createSpan({cls:'writer-v8-home-calendar-weekday',text:label.slice(0,3)});
-  for(const day of writerV8HomeCalendarCells(year,month)){
-   const cell=days.createSpan({cls:'writer-v8-home-calendar-day'+(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear()?' is-today':'')});
-   if(day===null)cell.setAttribute('aria-hidden','true');
-   else{
-    const button=cell.createEl('button',{text:String(day),attr:{type:'button','aria-label':String(day)}});
-    button.addEventListener('click',()=>void view.plugin.writerCalendarOpen?.(writerV83DateOf(new Date(year,month,day))));
-    if(day===now.getDate()&&month===now.getMonth()&&year===now.getFullYear())cell.setAttribute('aria-current','date');
-   }
-  }
- };
- const refresh=()=>{
-  now=new Date();
-  digits.setText(new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(now));
-  const stamp=now.toDateString();
-  date.setText(new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'}).format(now));
-  if(stamp!==lastDay){lastDay=stamp;draw();}
- };
- const move=diff=>{
-  const target=new Date(year,month+diff,1);year=target.getFullYear();month=target.getMonth();draw();
- };
- prev.addEventListener('click',()=>move(-1));next.addEventListener('click',()=>move(1));
- todayBtn.addEventListener('click',()=>{now=new Date();year=now.getFullYear();month=now.getMonth();draw();});
- refresh();
- // The view calls this only while mounted; never redraws the entire homepage.
- view.writerV8ClockRefresh=refresh;
-}
 function writerV8HomeIsRootEmpty(leaf){
  if(!leaf||typeof leaf.getViewState!=='function')return false;
  try{return leaf.getViewState()?.type==='empty'&&leaf.view?.getViewType?.()==='empty';}
@@ -13833,314 +13773,6 @@ function writerV83FuzzySearch(files,query,cache,max=12){
  const collator=new Intl.Collator(undefined,{sensitivity:'base'});
  return matches.sort((a,b)=>b.score-a.score||collator.compare(String(a.file.basename),String(b.file.basename)))
   .slice(0,Math.max(1,Math.min(30,max))).map(match=>match.file);
-}
-
-// v3 module: src/v8/writing-calendar.js
-/* Local Markdown calendar. Original code, no FullCalendar bundle or external sync. */
-const WRITER_V83_CAL_VIEW='writer-calendar-view';
-const WRITER_V83_CAL_FOLDER='Writing Calendar';
-function writerV83Date(value){
- const v=String(value||'');
- if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return '';
- const d=new Date(v+'T12:00:00');
- return !Number.isNaN(d.getTime())&&[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')===v?v:'';
-}
-function writerV83DateOf(date){
- return [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-}
-function writerV83ShiftDay(day,offset){
- const date=new Date(day+'T12:00:00');date.setDate(date.getDate()+offset);return writerV83DateOf(date);
-}
-function writerV83CalYaml(value){
- return JSON.stringify(String(value||'').replace(/[\r\n]/g,' ').slice(0,350));
-}
-function writerV83CalFormat(event,body=''){
- return ['---','writerCalendar: true','title: '+writerV83CalYaml(event.title),
-  'startDate: '+writerV83CalYaml(event.date),'startTime: '+writerV83CalYaml(event.time||''),
-  'endTime: '+writerV83CalYaml(event.endTime||''),'repeat: '+writerV83CalYaml(event.repeat||'none'),
-  'category: '+writerV83CalYaml(event.category||''),'---','',body||''].join('\n');
-}
-function writerV83CalParse(text,path){
- const yaml=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''));
- if(!yaml||!/^writerCalendar:\s*true\s*$/m.test(yaml[1]))return null;
- const fields={};
- for(const line of yaml[1].split(/\r?\n/)){
-  const m=/^(title|startDate|startTime|endTime|repeat|category):\s*(.*)$/.exec(line);
-  if(!m)continue;
-  let value=m[2].trim();
-  try{value=JSON.parse(value)}catch(_){value=value.replace(/^['"]|['"]$/g,'');}
-  fields[m[1]]=String(value||'');
- }
- if(!writerV83Date(fields.startDate))return null;
- const date=fields.startDate;
- return {path,title:(fields.title||path.split('/').pop().replace(/\.md$/,'')).slice(0,160),
-  date,time:fields.startTime||'',endTime:fields.endTime||'',
-  repeat:['none','daily','weekly','monthly','yearly'].includes(fields.repeat)?fields.repeat:'none',
-  category:fields.category||''};
-}
-function writerV83CalOccurrence(event,start,end){
- if(!event||!writerV83Date(start)||!writerV83Date(end)||end<start)return [];
- const found=[],first=event.date;
- const test=day=>{
-  if(day<first)return false;
-  if(event.repeat==='none')return day===first;
-  const a=new Date(first+'T12:00:00'),b=new Date(day+'T12:00:00');
-  const diff=Math.round((b-a)/86400000);
-  if(event.repeat==='daily')return true;
-  if(event.repeat==='weekly')return diff%7===0;
-  if(event.repeat==='monthly')return b.getDate()===a.getDate();
-  if(event.repeat==='yearly')return b.getDate()===a.getDate()&&b.getMonth()===a.getMonth();
-  return false;
- };
- // Bound to ~2 years of rendered occurrences, not an unbounded recurrence iterator.
- const count=Math.min(740,Math.round((new Date(end+'T12:00:00')-new Date(start+'T12:00:00'))/86400000)+1);
- for(let i=0;i<count;i++){
-  const day=writerV83ShiftDay(start,i);
-  if(test(day))found.push({...event,occurs:day});
- }
- return found;
-}
-function writerV83CalValid(input){
- const title=String(input.title||'').trim().slice(0,160),date=writerV83Date(input.date);
- const time=String(input.time||'').trim(),endTime=String(input.endTime||'').trim();
- const validTime=t=>!t||/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t);
- if(!title||!date||!validTime(time)||!validTime(endTime)||endTime&&time&&endTime<time)return null;
- return {title,date,time,endTime,repeat:['daily','weekly','monthly','yearly'].includes(input.repeat)?input.repeat:'none',
-  category:String(input.category||'').trim().slice(0,80)};
-}
-async function writerV83CalEvents(plugin){
- const folder=plugin.app.vault.getAbstractFileByPath(WRITER_V83_CAL_FOLDER);
- if(!(folder instanceof TFolder))return [];
- const files=[];
- for(const file of folder.children){
-  if(!(file instanceof TFile)||file.extension!=='md')continue;
-  files.push(file);
-  if(files.length===900)break;
- }
- const events=[];
- for(const file of files){
-  try{const e=writerV83CalParse(await plugin.app.vault.cachedRead(file),file.path);if(e)events.push(e);}
-  catch(error){console.warn('[Basic AI] Calendar event unreadable:',file.path,error);}
- }
- return events;
-}
-function writerV83CalForm(plugin,initial,onSave,onRemove){
- const modal=new Modal(plugin.app);
- modal.onOpen=()=>{
-  const content=modal.contentEl;content.empty();
-  content.createEl('h3',{text:initial?.path?writerUi('Editar evento','Edit event'):writerUi('Novo evento','New event')});
-  const fields={title:initial?.title||'',date:initial?.date||writerV83DateOf(new Date()),
-   time:initial?.time||'',endTime:initial?.endTime||'',repeat:initial?.repeat||'none',category:initial?.category||''};
-  const field=(key,pt,en,type='text')=>{
-   const label=content.createEl('label',{cls:'writer-v83-cal-field'});
-   label.createSpan({text:writerUi(pt,en)});
-   const input=label.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   input.value=fields[key]||'';
-   input.addEventListener('change',()=>{fields[key]=input.value;});return input;
-  };
-  field('title','Título','Title');field('date','Data','Date','date');
-  field('time','Começa','Start time','time');field('endTime','Termina','End time','time');
-  field('category','Categoria','Category');
-  const repeat=content.createEl('label',{cls:'writer-v83-cal-field'});
-  repeat.createSpan({text:writerUi('Repetição','Repeat')});
-  const select=repeat.createEl('select');
-  for(const [value,pt,en] of [['none','Não repete','No repeat'],['daily','Diário','Daily'],['weekly','Semanal','Weekly'],['monthly','Mensal','Monthly'],['yearly','Anual','Yearly']]){
-   const opt=select.createEl('option',{value,text:writerUi(pt,en)});opt.value=value;
-  }
-  select.value=fields.repeat;select.addEventListener('change',()=>{fields.repeat=select.value;});
-  const actions=content.createDiv({cls:'writer-v83-cal-form-actions'});
-  const status=content.createEl('p',{cls:'writer-v83-cal-status'});
-  const save=actions.createEl('button',{text:writerUi('Salvar','Save'),cls:'mod-cta'});
-  save.addEventListener('click',async()=>{
-   const data=writerV83CalValid(fields);
-   if(!data){status.setText(writerUi('Preencha título e data válidos; verifique os horários.','Provide a valid title and date; check the times.'));return;}
-   save.disabled=true;
-   try{await onSave(data);modal.close();}
-   catch(error){status.setText(String(error.message||error));save.disabled=false;}
-  });
-  if(initial?.path&&onRemove){
-   const remove=actions.createEl('button',{text:writerUi('Excluir evento','Delete event')});
-   remove.addEventListener('click',()=>{
-    // Two-step explicit confirmation: no deletion by mis-tap.
-    if(remove.dataset.confirm!=='yes'){remove.dataset.confirm='yes';remove.setText(writerUi('Confirmar exclusão','Confirm deletion'));return;}
-    remove.disabled=true;
-    void onRemove().then(()=>modal.close()).catch(err=>{remove.disabled=false;status.setText(String(err));});
-   });
-  }
-  actions.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
- };
- modal.open();
-}
-function writerV83CalLabel(date,format){
- const locale=writerUi('pt-BR','en-US');
- if(typeof writerV9CalendarFormatter==='function')
-  return writerV9CalendarFormatter(locale,format).format(new Date(date+'T12:00:00'));
- return new Intl.DateTimeFormat(locale,format).format(new Date(date+'T12:00:00'));
-}
-class WriterV83CalendarView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;this.mode='month';this.anchor=writerV83DateOf(new Date());this.events=[];this.disposed=false;this.timer=null;this.loadSerial=0;}
- getViewType(){return WRITER_V83_CAL_VIEW;}
- getDisplayText(){return writerUi('Calendário de escrita','Writing calendar');}
- getIcon(){return 'calendar-days';}
- async onOpen(){
-  this.disposed=false;await this.load();
-  // writerV83CalEvents only reads Markdown notes in Writing Calendar; ignore
-  // unrelated vault traffic instead of rescanning up to 900 event files.
-  const prefix=WRITER_V83_CAL_FOLDER+'/';
-  const isEventPath=path=>typeof path==='string'&&path.startsWith(prefix)&&/\.md$/i.test(path);
-  const update=(file,oldPath)=>{
-   const path=typeof file==='string'?file:file?.path;
-   if(!isEventPath(path)&&!isEventPath(oldPath))return;
-   clearTimeout(this.timer);
-   this.timer=setTimeout(()=>{if(!this.disposed)void this.load();},300);
-  };
-  this.registerEvent(this.app.vault.on('create',update));
-  this.registerEvent(this.app.vault.on('modify',update));
-  this.registerEvent(this.app.vault.on('delete',update));
-  this.registerEvent(this.app.vault.on('rename',update));
- }
- async onClose(){this.disposed=true;this.loadSerial++;clearTimeout(this.timer);}
- async load(){
-  const serial=++this.loadSerial;
-  const events=await writerV83CalEvents(this.plugin);
-  if(this.disposed||serial!==this.loadSerial)return;
-  this.events=events;this.render();
- }
- range(){
-  const d=new Date(this.anchor+'T12:00:00');
-  if(this.mode==='day')return {start:this.anchor,end:this.anchor};
-  if(this.mode==='week'){const shift=(d.getDay()+6)%7;const start=writerV83ShiftDay(this.anchor,-shift);return {start,end:writerV83ShiftDay(start,6)};}
-  return {start:writerV83DateOf(new Date(d.getFullYear(),d.getMonth(),1)),
-   end:writerV83DateOf(new Date(d.getFullYear(),d.getMonth()+1,0))};
- }
- async save(event,old){
-  const folder=WRITER_V83_CAL_FOLDER;
-  if(old?.path){
-   const file=this.app.vault.getAbstractFileByPath(old.path);
-   if(!(file instanceof TFile))throw Error('Event note no longer exists.');
-   await this.app.vault.process(file,text=>{
-    const latest=writerV83CalParse(text,file.path);
-    if(!latest)throw Error('This is not a Basic AI calendar event.');
-    // Reject stale saves from another device or editor rather than silently
-    // overwriting a calendar event changed since the modal was opened.
-    for(const key of ['title','date','time','endTime','repeat','category']){
-     if(latest[key]!==old[key])throw Error(writerUi('Evento alterado em outro lugar. Reabra para editar.','Event changed elsewhere. Reopen it before editing.'));
-    }
-    const body=text.replace(/^---[\s\S]*?\n---\s*/,'');
-    return writerV83CalFormat(event,body);
-   });
-  }else{
-   if(!this.app.vault.getAbstractFileByPath(folder))await this.app.vault.createFolder(folder);
-   const date=event.date;let path=folder+'/'+date+'-event.md',n=2;
-   while(this.app.vault.getAbstractFileByPath(path))path=folder+'/'+date+'-event-'+n+++'.md';
-   await this.app.vault.create(path,writerV83CalFormat(event));
-  }
-  await this.load();
- }
- edit(event){
-  writerV83CalForm(this.plugin,event,data=>this.save(data,event),
-   event?.path?async()=>{
-    const file=this.app.vault.getAbstractFileByPath(event.path);
-    if(!(file instanceof TFile)||!(await this.app.vault.cachedRead(file)).includes('writerCalendar: true'))throw Error('Event note changed.');
-    await this.app.vault.trash(file,true);await this.load();
-   }:null);
- }
- render(){
-  const root=this.contentEl;root.empty();root.addClass('writer-v83-calendar');
-  const head=root.createDiv({cls:'writer-v83-cal-toolbar'});
-  head.createEl('h2',{text:writerUi('Calendário','Calendar')});
-  const today=head.createEl('button',{text:writerUi('Hoje','Today')});today.addEventListener('click',()=>{this.anchor=writerV83DateOf(new Date());this.render();});
-  for(const [delta,text] of [[-1,'‹'],[1,'›']]){
-   const button=head.createEl('button',{text,attr:{'aria-label':delta<0?writerUi('Anterior','Previous'):writerUi('Próximo','Next')}});
-   button.addEventListener('click',()=>{
-    const d=new Date(this.anchor+'T12:00:00');
-    if(this.mode==='month'){d.setDate(1);d.setMonth(d.getMonth()+delta);}
-    else d.setDate(d.getDate()+delta*(this.mode==='week'?7:1));
-    this.anchor=writerV83DateOf(d);this.render();
-   });
-  }
-  const select=head.createEl('select',{attr:{'aria-label':writerUi('Visualização','View')}});
-  for(const [type,pt,en] of [['month','Mês','Month'],['week','Semana','Week'],['day','Dia','Day']]){
-   const opt=select.createEl('option',{text:writerUi(pt,en)});opt.value=type;
-  }
-  select.value=this.mode;select.addEventListener('change',()=>{this.mode=select.value;this.render();});
-  const add=head.createEl('button',{text:writerUi('+ Evento','+ Event'),cls:'mod-cta'});
-  add.addEventListener('click',()=>this.edit({date:this.anchor}));
-  const {start,end}=this.range(),rows=[];
-  for(const event of this.events)rows.push(...writerV83CalOccurrence(event,start,end));
-  rows.sort((a,b)=>a.occurs.localeCompare(b.occurs)||a.time.localeCompare(b.time)||a.title.localeCompare(b.title));
-  const byDay=new Map();
-  for(const event of rows){if(!byDay.has(event.occurs))byDay.set(event.occurs,[]);byDay.get(event.occurs).push(event);}
-  const headline=root.createEl('h3',{cls:'writer-v83-cal-period'});
-  headline.setText(writerV83CalLabel(this.anchor,this.mode==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'long',year:'numeric'}));
-  const drawDay=(cell,date)=>{
-   const dateButton=cell.createEl('button',{text:String(Number(date.slice(-2))),cls:'writer-v83-cal-date'});
-   dateButton.addEventListener('click',()=>{this.anchor=date;this.mode='day';this.render();});
-   for(const e of byDay.get(date)||[]){
-    const label=(e.time?e.time+' · ':'')+e.title;
-    const eventButton=cell.createEl('button',{text:label,cls:'writer-v83-cal-event',attr:{title:label}});
-    eventButton.addEventListener('click',()=>this.edit(e));
-   }
-  };
-  if(this.mode==='month'){
-   const grid=root.createDiv({cls:'writer-v83-cal-month'});
-   for(let i=0;i<7;i++)grid.createSpan({text:writerV83CalLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'}),cls:'writer-v83-cal-weekday'});
-   const first=new Date(start+'T12:00:00'),pad=(first.getDay()+6)%7;
-   for(let i=0;i<pad;i++)grid.createDiv({cls:'writer-v83-cal-day is-outside'});
-   for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
-    const cell=grid.createDiv({cls:'writer-v83-cal-day'});
-    if(date===writerV83DateOf(new Date()))cell.addClass('is-today');
-    drawDay(cell,date);
-   }
-  }else{
-   const list=root.createDiv({cls:'writer-v83-cal-agenda'});
-   for(let date=start;date<=end;date=writerV83ShiftDay(date,1)){
-    const cell=list.createDiv({cls:'writer-v83-cal-agenda-day'});
-    cell.createEl('strong',{text:writerV83CalLabel(date,{weekday:'short',day:'numeric',month:'short'})});
-    drawDay(cell,date);
-    if(!byDay.has(date))cell.createSpan({text:writerUi('Sem eventos','No events'),cls:'writer-v83-cal-muted'});
-   }
-  }
- }
-}
-function writerV83RegisterCalendar(plugin){
- plugin.registerView(WRITER_V83_CAL_VIEW,leaf=>new WriterV83CalendarView(leaf,plugin));
- const pending=new Map();
- const open=async(placement,date)=>{
-  if(!writerModuleOn(plugin,'calendar'))return null;
-  const workspace=plugin.app.workspace;
-  try{
-   let leaf;
-   if(pending.has(placement))leaf=await pending.get(placement);
-   else{
-    leaf=workspace.getLeavesOfType(WRITER_V83_CAL_VIEW)
-     .find(item=>(writerV1010SideForLeaf(workspace,item)||'tab')===placement);
-    if(!leaf){
-     leaf=placement==='left'?workspace.getLeftLeaf?.(true):
-      placement==='right'?workspace.getRightLeaf?.(true):workspace.getLeaf('tab');
-     if(!leaf)throw Error('Calendar pane unavailable');
-     const ready=leaf.setViewState({type:WRITER_V83_CAL_VIEW,active:true}).then(()=>leaf);
-     pending.set(placement,ready);
-     try{await ready;}finally{pending.delete(placement);}
-    }
-   }
-   const anchor=writerV83Date(date);
-   if(anchor&&leaf.view instanceof WriterV83CalendarView){leaf.view.anchor=anchor;leaf.view.render();}
-   await workspace.revealLeaf?.(leaf);
-   return leaf;
-  }catch(error){
-   console.warn('[Basic] Could not open calendar:',error);
-   new Notice(writerUi('Não foi possível abrir o calendário neste painel.','Could not open the calendar in this pane.'));
-   return null;
-  }
- };
- plugin.writerCalendarOpenIn=(placement,date)=>open(WRITER_V9_CAL_LOCATIONS.some(([id])=>id===placement)?placement:'tab',date);
- plugin.writerCalendarOpen=date=>plugin.writerCalendarOpenIn(plugin.settings.v9Calendar?.openLocation,date);
- plugin.addCommand({id:'v83-calendar-open',name:writerUi('Calendário: abrir agenda','Calendar: open agenda'),callback:()=>void plugin.writerCalendarOpen()});
- for(const [placement,pt,en] of WRITER_V9_CAL_LOCATIONS){
-  plugin.addCommand({id:'v901-calendar-open-'+placement,name:writerUi('Calendário: abrir na '+pt.toLowerCase(),'Calendar: open in '+en.toLowerCase()),
-   callback:()=>void plugin.writerCalendarOpenIn(placement)});
- }
 }
 
 // v3 module: src/v8/writing-study.js
@@ -14381,7 +14013,7 @@ function writerV83StudySettings(plugin,panel){
 // v3 module: src/v8/writing-home.js
 /* Lightweight local-first writing dashboard, inspired by Harbor Tab + Genkan. */
 const WRITER_V8_HOME_VIEW='writer-writing-home';
-const WRITER_V8_HOME_SECTIONS=['calendar','soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
+const WRITER_V8_HOME_SECTIONS=['soundscape','continue','recent','favorites','quick','stats','activity','random','tags','goal','sessions','gallery','quotes','today','books','trash','reading','zotero','webBookmarks'];
 function writerV8HomeActiveSession(settings,today=new Date().toDateString()){
  const data=settings?.projectsData;
  if(!data||typeof data!=='object'||Array.isArray(data))return null;
@@ -14430,7 +14062,6 @@ function writerV8HomePick(items,previous=''){
  return (others.length?others:items)[Math.floor(Math.random()*(others.length?others:items).length)];
 }
 const WRITER_V8_HOME_CATALOG={
- calendar:['calendar-days','Relógio e calendário','Clock and calendar','Mês atual e acesso à agenda','Current month and calendar'],
  soundscape:['headphones','Rádio de escrita','Writing radio','Rádios e música local no computador','Desktop radio and local music'],
  continue:['book-open','Continuar escrevendo','Continue writing','Retome sua última nota ou projeto','Resume your last note or project'],
  recent:['history','Notas recentes','Recent notes','Notas abertas e editadas recentemente','Recently opened and edited notes'],
@@ -14557,8 +14188,8 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- // Use the vault's local calendar day, like tasks and calendar events, so a
- // quick note written near midnight does not land on the UTC day instead.
+ // Use the vault's local date so a quick note written near midnight
+ // does not land on the UTC day instead.
  const now=new Date();
  const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  let path=folder+'/'+label+'-writing.md',n=2;
@@ -14598,11 +14229,6 @@ class WriterV8HomeView extends ItemView{
     }
    },0);
   }
-  this.writerV8ClockTimer=setInterval(()=>{
-   if(this.disposed||this.homeSession!==session)return;
-   this.writerV8ClockRefresh?.();
-   this.syncSurfingVisibility();
-  },1000);
  }
  async onClose(){
   this.disposed=true;this.homeSession=null;
@@ -14613,7 +14239,6 @@ class WriterV8HomeView extends ItemView{
   this.homeSearchInput=null;this.disposeSurfingBar();
   this.homeResumeRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
-  clearInterval(this.writerV8ClockTimer);this.writerV8ClockTimer=null;this.writerV8ClockRefresh=null;
   const unsaved=!!this.saveTimer;clearTimeout(this.saveTimer);this.saveTimer=null;
   if(unsaved)await this.plugin.saveSettings();
  }
@@ -14652,7 +14277,6 @@ class WriterV8HomeView extends ItemView{
   this.homeRenderGeneration=(this.homeRenderGeneration||0)+1;
   this.widgetFrameQueue?.dispose();this.widgetFrameQueue=null;
   clearTimeout(this.homeSearchTimer);this.homeSearchTimer=null;
-  this.writerV8ClockRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
   this.disposeSurfingBar();
   this.homeResumeRefresh=null;
@@ -14695,7 +14319,6 @@ class WriterV8HomeView extends ItemView{
    if(v?.currentProject)v.addScene(v.currentProject);
   });
   action('Revisão','Review','spell-check',()=>this.plugin.openReview());
-  action('Calendário','Calendar','calendar-days',()=>void this.plugin.writerCalendarOpen?.());
   action('Estudos','Study','graduation-cap',()=>void this.plugin.writerStudyOpen?.());
   const toolbar=this.contentEl.createDiv({cls:'writer-v903-widgets-toolbar'});
   toolbar.createEl('strong',{text:writerUi('Meu painel','My dashboard')});
@@ -14707,7 +14330,6 @@ class WriterV8HomeView extends ItemView{
   grid.dataset.widgetAlignment=widgetCfg.homeWidgetAlignment==='free'?'free':'grid';
   const markdownFiles=writerV16HomeMarkdownSnapshot(this.app.vault);
   const cards={
-   calendar:p=>this.renderCalendarWidget(p),
    soundscape:p=>writerV91HomeSoundscape(this,p),
    continue:p=>this.renderContinue(p),
    recent:p=>this.renderFiles(p,'recent',markdownFiles),
@@ -15003,7 +14625,7 @@ class WriterV8HomeView extends ItemView{
    card.addEventListener('click',event=>{
     if(!selected||selected===key||event.target.closest('.writer-v903-widget-controls'))return;
     // Only use the heading, avoiding accidental moves while editing widget contents.
-    if(!event.target.closest('.writer-v903-widget-heading,.writer-v903-calendar-controls'))return;
+    if(!event.target.closest('.writer-v903-widget-heading'))return;
     this.reorderWidget(selected,key,false);selected=null;
    });
   }
@@ -15080,17 +14702,6 @@ class WriterV8HomeView extends ItemView{
   heading.createEl('h3',{text:writerUi(pt,en)});
   this.widgetControls(top,key);
   return section;
- }
- renderCalendarWidget(parent){
-  const shell=parent.createDiv({cls:'writer-v903-calendar-widget',attr:{'data-section':'calendar',role:'region','aria-label':writerUi('Relógio e calendário','Clock and calendar')}});
-  const hover=shell.createDiv({cls:'writer-v903-calendar-controls'});
-  const heading=hover.createDiv({cls:'writer-v903-widget-heading'});
-  const icon=heading.createSpan({cls:'writer-v903-widget-icon'});
-  require('obsidian').setIcon?.(icon,'calendar-days');
-  heading.createEl('h3',{text:writerUi('Relógio e calendário','Clock and calendar')});
-  this.widgetControls(hover,'calendar');
-  const schedule=shell.createDiv({cls:'writer-v8-home-clock-card'});
-  writerV8HomeRenderCalendar(this,schedule);
  }
  renderContinue(parent){
   const box=this.card(parent,'continue','Continuar escrevendo','Continue writing');
@@ -16099,8 +15710,6 @@ function writerV8FinishSettings(plugin,panel){
    if(!Number.isFinite(number)||number<50)return;
    cfg.homeWordGoal=Math.min(20000,number);await plugin.saveSettings();refreshHome();
   }));
- new Setting(panel).setName(writerUi('Abrir calendário completo','Open full calendar'))
-  .addButton(btn=>btn.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerCalendarOpen?.()));
  new Setting(panel).setName(writerUi('Abrir homepage agora','Open homepage now'))
   .addButton(x=>x.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerV8HomeOpen?.()));
 }
@@ -18666,648 +18275,6 @@ function writerV9LockSettings(plugin,panel){
   .addSlider(s=>s.setLimits(0,120,5).setValue(cfg.autoLockMinutes).setDynamicTooltip().onChange(async value=>{
    cfg.autoLockMinutes=value;await plugin.saveSettings();
   }));
-}
-
-// v3 module: src/v9/calendar-core.js
-/* v9 calendar engine, independent adaptation of Full Calendar / Remastered workflows.
-   Local Markdown only; no FullCalendar bundle, provider credentials or external sync. */
-const WRITER_V9_CAL_COLORS=['rose','orange','amber','green','blue','purple','slate'];
-const WRITER_V9_CAL_FIELDS=['title','date','time','endTime','repeat','category','repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate'];
-const writerV9PriorParse=writerV83CalParse;
-const writerV9PriorFormat=writerV83CalFormat;
-const writerV9PriorValid=writerV83CalValid;
-function writerV9CalDayNumber(day){
- if(!writerV83Date(day))return NaN;
- const [y,m,d]=day.split('-').map(Number);
- return Math.floor(Date.UTC(y,m-1,d)/86400000);
-}
-function writerV9CalWeekday(day){
- const [y,m,d]=day.split('-').map(Number);
- return new Date(Date.UTC(y,m-1,d)).getUTCDay();
-}
-function writerV9CalDates(raw){
- const parts=Array.isArray(raw)?raw:String(raw||'').split(',');
- return [...new Set(parts.map(x=>String(x||'').trim()).filter(writerV83Date))].sort().slice(0,300);
-}
-function writerV9CalWeekdays(raw){
- const parts=Array.isArray(raw)?raw:String(raw||'').split(',');
- return [...new Set(parts.map(x=>String(x).trim()).filter(Boolean).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<=6))].sort((a,b)=>a-b);
-}
-function writerV9CalExtras(event){
- return {
-  repeatInterval:Math.min(52,Math.max(1,Math.floor(Number(event?.repeatInterval)||1))),
-  repeatUntil:writerV83Date(event?.repeatUntil)||'',
-  repeatDays:writerV9CalWeekdays(event?.repeatDays),
-  exceptions:writerV9CalDates(event?.exceptions),
-  location:String(event?.location||'').slice(0,250),
-  details:String(event?.details||'').slice(0,3000),
-  color:WRITER_V9_CAL_COLORS.includes(event?.color)?event.color:'rose',
-  recurrenceParent:String(event?.recurrenceParent||'').slice(0,450),
-  recurrenceDate:writerV83Date(event?.recurrenceDate)||''
- };
-}
-function writerV9CalParseExtraField(frontmatter,name){
- const re=new RegExp('^'+name+':\\s*(.*)$','m'),match=re.exec(frontmatter);
- if(!match)return '';
- const text=match[1].trim();
- try{return JSON.parse(text);}catch(_){return text.replace(/^['"]|['"]$/g,'');}
-}
-writerV83CalParse=function(text,path){
- const original=writerV9PriorParse(text,path);
- if(!original)return null;
- const front=/^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(String(text||''))?.[1]||'';
- const values={};
- for(const name of ['repeatInterval','repeatUntil','repeatDays','exceptions','location','details','color','recurrenceParent','recurrenceDate']){
-  values[name]=writerV9CalParseExtraField(front,name);
- }
- return {...original,...writerV9CalExtras(values)};
-};
-writerV83CalFormat=function(event,body=''){
- const original=writerV9PriorFormat(event,body);
- const extra=writerV9CalExtras(event);
- const lines=Object.entries(extra).map(([key,value])=>key+': '+JSON.stringify(Array.isArray(value)?value.join(','):value));
- // Preserve the existing event Markdown body, never replace it when changing metadata.
- return original.replace(/\n---\n/,'\n'+lines.join('\n')+'\n---\n');
-};
-writerV83CalValid=function(input){
- const original=writerV9PriorValid(input);
- if(!original)return null;
- const extra=writerV9CalExtras(input);
- if(input.repeatUntil&&!extra.repeatUntil)return null;
- if(extra.repeatUntil&&extra.repeatUntil<original.date)return null;
- return {...original,...extra};
-};
-function writerV9CalOccurrence(event,start,end){
- if(!event||!writerV83Date(event.date)||!writerV83Date(start)||!writerV83Date(end)||end<start)return [];
- const a=writerV9CalDayNumber(event.date),until=writerV83Date(event.repeatUntil)||'';
- const interval=Math.max(1,Math.min(52,Math.floor(Number(event.repeatInterval)||1)));
- const weekdays=writerV9CalWeekdays(event.repeatDays);
- const exclusions=new Set(writerV9CalDates(event.exceptions));
- const firstWeekday=writerV9CalWeekday(event.date),selected=weekdays.length?weekdays:[firstWeekday];
- const [firstYear,firstMonth,firstDay]=event.date.split('-').map(Number);
- const startN=writerV9CalDayNumber(start),endN=writerV9CalDayNumber(end);
- const lastN=Math.min(endN,startN+3659);
- if(a>lastN||until&&until<start)return [];
- if(!['daily','weekly','monthly','yearly'].includes(event.repeat)){
-  if(a<startN||until&&event.date>until||exclusions.has(event.date))return [];
-  return [{...event,occurs:event.date}];
- }
- const results=[];
- for(let dayN=Math.max(startN,a);dayN<=lastN;dayN++){
-  const date=new Date(dayN*86400000);
-  const day=[date.getUTCFullYear(),String(date.getUTCMonth()+1).padStart(2,'0'),String(date.getUTCDate()).padStart(2,'0')].join('-');
-  if(until&&day>until)break;
-  if(exclusions.has(day))continue;
-  const diff=dayN-a;
-  const months=(date.getUTCFullYear()-firstYear)*12+(date.getUTCMonth()+1-firstMonth);
-  let match=false;
-  switch(event.repeat){
-   case 'daily':match=diff%interval===0;break;
-   case 'weekly':{
-    const weekStart=a-((firstWeekday+6)%7);
-    const weeks=Math.floor((dayN-weekStart)/7);
-    match=weeks%interval===0&&selected.includes(date.getUTCDay());break;
-   }
-   case 'monthly':match=months>=0&&months%interval===0&&date.getUTCDate()===firstDay;break;
-   case 'yearly':match=months>=0&&months%(12*interval)===0&&date.getUTCDate()===firstDay;break;
-   default:match=diff===0;
-  }
-  if(match)results.push({...event,occurs:day});
- }
- return results;
-}
-writerV83CalOccurrence=writerV9CalOccurrence;
-function writerV9CalSame(a,b){
- if(!a||!b)return false;
- for(const key of WRITER_V9_CAL_FIELDS){
-  const x=a[key],y=b[key];
-  if(Array.isArray(x)||Array.isArray(y)){
-   if(JSON.stringify(x||[])!==JSON.stringify(y||[]))return false;
-  }else if(String(x??'')!==String(y??''))return false;
- }
- return true;
-}
-async function writerV9CalUpdateSeries(view,old,transform){
- const file=view.app.vault.getAbstractFileByPath(old?.path);
- if(!(file instanceof TFile))throw Error(writerUi('Nota do evento não encontrada.','Event note not found.'));
- await view.app.vault.process(file,source=>{
-  const latest=writerV83CalParse(source,file.path);
-  if(!writerV9CalSame(latest,old))throw Error(writerUi('Evento alterado em outro lugar. Reabra antes de editar.','Event changed elsewhere. Reopen before editing.'));
-  const changed=transform(latest);
-  const valid=writerV83CalValid(changed);
-  if(!valid)throw Error(writerUi('Dados do evento inválidos.','Invalid event data.'));
-  const body=source.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---\s*/,'');
-  return writerV83CalFormat(valid,body);
- });
-}
-async function writerV9CalCreate(view,event){
- if(!view.app.vault.getAbstractFileByPath(WRITER_V83_CAL_FOLDER))
-  await view.app.vault.createFolder(WRITER_V83_CAL_FOLDER);
- const base=WRITER_V83_CAL_FOLDER+'/'+event.date+'-event';
- let filePath=base+'.md',index=2;
- while(view.app.vault.getAbstractFileByPath(filePath))filePath=base+'-'+index+++'.md';
- return view.app.vault.create(filePath,writerV83CalFormat(event));
-}
-async function writerV9CalExclude(view,event,date){
- if(!writerV83Date(date))throw Error('Invalid occurrence date.');
- await writerV9CalUpdateSeries(view,event,current=>({
-  ...current,exceptions:writerV9CalDates([...(current.exceptions||[]),date])
- }));
- await view.load();
-}
-function writerV9CalEventColor(event){
- const color=WRITER_V9_CAL_COLORS.includes(event.color)?event.color:'rose';
- return color;
-}
-
-// v3 module: src/v9/calendar-studio.js
-/* v9 calendar workspace: responsive mini-calendar, agenda, day/3-day/week timeline,
- * recurrence-aware event editor and localized settings. Only local Markdown data. */
-const WRITER_V9_CAL_VIEWS=['month','week','three','day','agenda'];
-const WRITER_V9_CAL_VIEW_OPTIONS=[['month','Mês','Month'],['week','Semana','Week'],['three','3 dias','3 days'],['day','Dia','Day'],['agenda','Agenda','Agenda']];
-const WRITER_V9_CAL_LOCATIONS=[['tab','Aba principal','Main tab'],['left','Barra lateral esquerda','Left sidebar'],['right','Barra lateral direita','Right sidebar']];
-const WRITER_V9_CAL_REPEAT=[['none','Não repetir','Does not repeat'],['daily','Diariamente','Daily'],['weekly','Semanalmente','Weekly'],['monthly','Mensalmente','Monthly'],['yearly','Anualmente','Yearly']];
-function writerV9CalendarMerge(settings){
- const prior=settings.v9Calendar&&typeof settings.v9Calendar==='object'&&!Array.isArray(settings.v9Calendar)?settings.v9Calendar:{};
- const cfg=settings.v9Calendar=Object.assign(prior,{
-  defaultView:'month',openLocation:'tab',showSidebar:true,showSidebarMobile:false,compactMonth:true,
-  startHour:7,endHour:21,maxMonthEvents:3,...prior
- });
- cfg.defaultView=WRITER_V9_CAL_VIEWS.includes(cfg.defaultView)?cfg.defaultView:'month';
- if(!WRITER_V9_CAL_LOCATIONS.some(([id])=>id===cfg.openLocation))cfg.openLocation='tab';
- cfg.showSidebar=cfg.showSidebar!==false;cfg.showSidebarMobile=cfg.showSidebarMobile===true;
- cfg.compactMonth=cfg.compactMonth!==false;
- cfg.startHour=Math.max(0,Math.min(20,Number.isFinite(Number(cfg.startHour))?Math.floor(Number(cfg.startHour)):7));
- cfg.endHour=Math.max(cfg.startHour+1,Math.min(24,Math.floor(Number(cfg.endHour)||21)));
- cfg.maxMonthEvents=Math.max(1,Math.min(5,Math.floor(Number(cfg.maxMonthEvents)||3)));
- return cfg;
-}
-const WRITER_V9_CALENDAR_FORMATTERS=new Map();
-function writerV9CalendarFormatter(locale,format){
- const key=String(locale)+'\u0000'+JSON.stringify(format||{});
- let formatter=WRITER_V9_CALENDAR_FORMATTERS.get(key);
- if(!formatter){
-  formatter=new Intl.DateTimeFormat(locale,format);
-  if(WRITER_V9_CALENDAR_FORMATTERS.size>=32)WRITER_V9_CALENDAR_FORMATTERS.clear();
-  WRITER_V9_CALENDAR_FORMATTERS.set(key,formatter);
- }
- return formatter;
-}
-function writerV9CalendarLabel(date,format){
- return writerV9CalendarFormatter(writerUi('pt-BR','en-US'),format).format(new Date(date+'T12:00:00'));
-}
-function writerV9CalendarWeek(date){
- const diff=(writerV9CalWeekday(date)+6)%7;
- return writerV83ShiftDay(date,-diff);
-}
-function writerV9CalendarPeriod(view){
- const selected=view.anchor,mode=view.mode;
- if(mode==='day')return {start:selected,end:selected};
- if(mode==='three')return {start:selected,end:writerV83ShiftDay(selected,2)};
- if(mode==='week')return {start:writerV9CalendarWeek(selected),end:writerV83ShiftDay(writerV9CalendarWeek(selected),6)};
- if(mode==='agenda')return {start:selected,end:writerV83ShiftDay(selected,29)};
- const d=new Date(selected+'T12:00:00');
- return {start:writerV83DateOf(new Date(d.getFullYear(),d.getMonth(),1)),
-  end:writerV83DateOf(new Date(d.getFullYear(),d.getMonth()+1,0))};
-}
-function writerV9CalRows(view,start,end){
- const rows=[];
- const category=view.writerV9CategoryFilter;
- for(const event of view.events){
-  if(category&&(event.category||'')!==category)continue;
-  rows.push(...writerV83CalOccurrence(event,start,end));
- }
- rows.sort((a,b)=>a.occurs.localeCompare(b.occurs)||(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title));
- return rows;
-}
-function writerV9CalButton(parent,label,icon,click,title){
- const btn=parent.createEl('button',{cls:'writer-v9-calendar-button',attr:{type:'button','aria-label':title||label,title:title||label}});
- if(icon)require('obsidian').setIcon(btn,icon);
- if(label)btn.createSpan({text:label});
- btn.addEventListener('click',click);
- return btn;
-}
-function writerV9CalEditor(view,occurrence){
- const event=occurrence||{date:view.anchor,repeat:'none'},old=event.path?{...event}:null;
- const recurring=Boolean(old&&old.repeat&&old.repeat!=='none');
- const occurrenceDate=event.occurs||event.date;
- const modal=new Modal(view.app),plugin=view.plugin;
- modal.onOpen=()=>{
-  modal.setTitle(old?writerUi('Editar evento','Edit event'):writerUi('Novo evento','New event'));
-  const root=modal.contentEl;root.empty();root.addClass('writer-v9-event-modal');
-  let scope='series';
-  const data={title:event.title||'',date:recurring?event.date:(event.date||view.anchor),
-   time:event.time||'',endTime:event.endTime||'',category:event.category||'',
-   location:event.location||'',details:event.details||'',color:event.color||'rose',
-   repeat:event.repeat||'none',repeatInterval:event.repeatInterval||1,
-   repeatUntil:event.repeatUntil||'',repeatDays:writerV9CalWeekdays(event.repeatDays),
-   exceptions:writerV9CalDates(event.exceptions),
-   recurrenceParent:event.recurrenceParent||'',recurrenceDate:event.recurrenceDate||''};
-  const addInput=(key,pt,en,type='text')=>{
-   const row=root.createEl('label',{cls:'writer-v9-event-field'});
-   row.createSpan({text:writerUi(pt,en)});
-   const control=row.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   control.value=String(data[key]||'');
-   control.addEventListener('input',()=>{data[key]=control.value;});
-   return control;
-  };
-  addInput('title','Título','Title');
-  const times=root.createDiv({cls:'writer-v9-event-grid'});
-  const field=(key,pt,en,type='text')=>{
-   const row=times.createEl('label',{cls:'writer-v9-event-field'});
-   row.createSpan({text:writerUi(pt,en)});
-   const input=row.createEl('input',{attr:{type,'aria-label':writerUi(pt,en)}});
-   input.value=String(data[key]||'');
-   input.addEventListener('input',()=>{data[key]=input.value;});
-   return input;
-  };
-  const dateInput=field('date','Data','Date','date');
-  field('time','Início · deixe vazio para dia inteiro','Starts · blank for all day','time');
-  field('endTime','Término','End time','time');
-  field('category','Categoria / calendário','Category / calendar');
-  addInput('location','Local','Location');
-  const colorRow=root.createEl('label',{cls:'writer-v9-event-field'});
-  colorRow.createSpan({text:writerUi('Cor','Color')});
-  const color=colorRow.createEl('select',{attr:{'aria-label':writerUi('Cor','Color')}});
-  for(const [id,pt,en] of [['rose','Rosa','Rose'],['orange','Laranja','Orange'],['amber','Amarelo','Amber'],['green','Verde','Green'],['blue','Azul','Blue'],['purple','Roxo','Purple'],['slate','Cinza','Slate']]){
-   const option=color.createEl('option',{text:writerUi(pt,en)});option.value=id;
-  }
-  color.value=data.color;
-  color.addEventListener('change',()=>{data.color=color.value;});
-  const repeatRow=root.createEl('label',{cls:'writer-v9-event-field'});
-  repeatRow.createSpan({text:writerUi('Repetição','Repeat')});
-  const repeat=repeatRow.createEl('select',{attr:{'aria-label':writerUi('Repetição','Repeat')}});
-  for(const [id,pt,en] of WRITER_V9_CAL_REPEAT){
-   const option=repeat.createEl('option',{text:writerUi(pt,en)});option.value=id;
-  }
-  repeat.value=data.repeat;
-  const recur=root.createDiv({cls:'writer-v9-event-recurrence'});
-  const recGrid=recur.createDiv({cls:'writer-v9-event-grid'});
-  const every=recGrid.createEl('label',{cls:'writer-v9-event-field'});
-  every.createSpan({text:writerUi('A cada (intervalo)','Every (interval)')});
-  const interval=every.createEl('input',{attr:{type:'number',min:'1',max:'52','aria-label':writerUi('Intervalo','Interval')}});
-  interval.value=String(data.repeatInterval);
-  interval.addEventListener('input',()=>{data.repeatInterval=interval.value;});
-  const until=recGrid.createEl('label',{cls:'writer-v9-event-field'});
-  until.createSpan({text:writerUi('Repetir até (opcional)','Repeat until (optional)')});
-  const untilInput=until.createEl('input',{attr:{type:'date','aria-label':writerUi('Repetir até','Repeat until')}});
-  untilInput.value=data.repeatUntil;untilInput.addEventListener('input',()=>{data.repeatUntil=untilInput.value;});
-  const days=recur.createDiv({cls:'writer-v9-event-weekdays'});
-  const weekdays=[['seg','Mon',1],['ter','Tue',2],['qua','Wed',3],['qui','Thu',4],['sex','Fri',5],['sáb','Sat',6],['dom','Sun',0]];
-  for(const [pt,en,n] of weekdays){
-   const label=days.createEl('label');
-   const check=label.createEl('input',{attr:{type:'checkbox','aria-label':writerUi(pt,en)}});
-   check.checked=data.repeatDays.includes(n);
-   check.addEventListener('change',()=>{
-    data.repeatDays=check.checked?[...new Set([...data.repeatDays,n])]:data.repeatDays.filter(x=>x!==n);
-   });
-   label.createSpan({text:writerUi(pt,en)});
-  }
-  const adjustRepeat=()=>{
-   recur.hidden=repeat.value==='none';
-   days.hidden=repeat.value!=='weekly';
-  };
-  repeat.addEventListener('change',()=>{data.repeat=repeat.value;adjustRepeat();});adjustRepeat();
-  const details=root.createEl('label',{cls:'writer-v9-event-field'});
-  details.createSpan({text:writerUi('Descrição','Description')});
-  const textarea=details.createEl('textarea',{attr:{rows:'3','aria-label':writerUi('Descrição','Description')}});
-  textarea.value=data.details;textarea.addEventListener('input',()=>{data.details=textarea.value;});
-  if(recurring){
-   const scopeRow=root.createEl('label',{cls:'writer-v9-event-field'});
-   scopeRow.createSpan({text:writerUi('Alterar','Change')});
-   const pick=scopeRow.createEl('select',{attr:{'aria-label':writerUi('Escopo da alteração','Change scope')}});
-   for(const [id,pt,en] of [['single','Somente esta ocorrência','This occurrence only'],['series','Toda a série','Entire series']]){
-    const opt=pick.createEl('option',{text:writerUi(pt,en)});opt.value=id;
-   }
-   scope='single';pick.value=scope;
-   const sync=()=>{
-    scope=pick.value;
-    if(scope==='single'){
-     dateInput.value=occurrenceDate;data.date=occurrenceDate;
-     repeat.value='none';data.repeat='none';
-     repeat.disabled=true;adjustRepeat();
-    }else{
-     dateInput.value=old.date;data.date=old.date;
-     repeat.disabled=false;repeat.value=old.repeat;data.repeat=old.repeat;adjustRepeat();
-    }
-   };
-   pick.addEventListener('change',sync);sync();
-  }
-  const status=root.createEl('p',{cls:'writer-v83-cal-status',attr:{role:'status'}});
-  const actions=root.createDiv({cls:'writer-v83-cal-form-actions'});
-  const save=writerV9CalButton(actions,writerUi('Salvar','Save'),'check',async()=>{
-   const valid=writerV83CalValid(data);
-   if(!valid){status.setText(writerUi('Confira título, data, intervalo e horários.','Check title, date, interval and times.'));return;}
-   save.disabled=true;
-   try{
-    if(recurring&&scope==='single'){
-     const single={...valid,repeat:'none',repeatInterval:1,repeatUntil:'',repeatDays:[],exceptions:[],
-      recurrenceParent:old.path,recurrenceDate:occurrenceDate};
-     // Create first, then exclude original occurrence; rollback a newly created note on conflict.
-     const created=await writerV9CalCreate(view,single);
-     try{await writerV9CalExclude(view,old,occurrenceDate);}
-     catch(error){await view.app.vault.trash(created,false);throw error;}
-    }else await view.save(valid,old);
-    modal.close();
-   }catch(error){status.setText(String(error.message||error));save.disabled=false;}
-  });
-  save.addClass('mod-cta');
-  if(old?.path){
-   writerV9CalButton(actions,writerUi('Nota','Open note'),'file-text',()=>{
-    const file=view.app.vault.getAbstractFileByPath(old.path);
-    if(file instanceof TFile){modal.close();void view.app.workspace.getLeaf('tab').openFile(file);}
-   });
-   const remove=writerV9CalButton(actions,recurring?writerUi('Excluir ocorrência','Delete occurrence'):writerUi('Excluir evento','Delete event'),'trash-2',async()=>{
-    if(remove.dataset.confirm!=='yes'){
-     remove.dataset.confirm='yes';
-     remove.setText(writerUi('Confirmar exclusão','Confirm deletion'));
-     return;
-    }
-    remove.disabled=true;
-    try{
-     if(recurring&&scope==='single')await writerV9CalExclude(view,old,occurrenceDate);
-     else{
-      const file=view.app.vault.getAbstractFileByPath(old.path);
-      if(!(file instanceof TFile))throw Error(writerUi('Nota não encontrada.','Note not found.'));
-      const content=await view.app.vault.cachedRead(file);
-      if(!writerV9CalSame(writerV83CalParse(content,file.path),old))
-       throw Error(writerUi('Evento alterado em outro lugar.','Event changed elsewhere.'));
-      await view.app.vault.trash(file,false);await view.load();
-     }
-     modal.close();
-    }catch(e){status.setText(String(e.message||e));remove.disabled=false;}
-   });
-   remove.addClass('writer-v9-event-delete');
-  }
-  writerV9CalButton(actions,writerUi('Cancelar','Cancel'),null,()=>modal.close());
- };
- modal.open();
-}
-const writerV9OldCalendarOpen=WriterV83CalendarView.prototype.onOpen;
-WriterV83CalendarView.prototype.onOpen=async function(){
- const cfg=writerV9CalendarMerge(this.plugin.settings);
- const docked=Boolean(writerV1010SideForLeaf(this.app.workspace,this.leaf));
- this.mode=docked?'agenda':cfg.defaultView;
- this.writerV9SidebarOpen=!docked&&(writerV8HomeIsMobile(this.plugin)?cfg.showSidebarMobile:cfg.showSidebar);
- this.writerV9CategoryFilter='';
- await writerV9OldCalendarOpen.call(this);
-};
-WriterV83CalendarView.prototype.range=function(){return writerV9CalendarPeriod(this);};
-WriterV83CalendarView.prototype.save=async function(event,old){
- const valid=writerV83CalValid(event);
- if(!valid)throw Error(writerUi('Dados de evento inválidos.','Invalid event data.'));
- let file;
- if(old?.path){
-  await writerV9CalUpdateSeries(this,old,()=>valid);
-  file=this.app.vault.getAbstractFileByPath(old.path);
- }else file=await writerV9CalCreate(this,valid);
- await this.load();return file;
-};
-WriterV83CalendarView.prototype.edit=function(event){writerV9CalEditor(this,event);};
-function writerV9MiniMonth(view,parent){
- const d=new Date(view.anchor+'T12:00:00'),year=d.getFullYear(),month=d.getMonth();
- const header=parent.createDiv({cls:'writer-v9-mini-header'});
- header.createEl('strong',{text:writerV9CalendarLabel(writerV83DateOf(new Date(year,month,1)),{month:'long',year:'numeric'})});
- const grid=parent.createDiv({cls:'writer-v9-mini-month'});
- for(let i=0;i<7;i++)grid.createSpan({text:writerV9CalendarLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'narrow'})});
- const first=new Date(year,month,1),pad=(first.getDay()+6)%7;
- for(let i=0;i<pad;i++)grid.createSpan({text:''});
- const count=new Date(year,month+1,0).getDate();
- for(let i=1;i<=count;i++){
-  const date=writerV83DateOf(new Date(year,month,i));
-  const btn=grid.createEl('button',{text:String(i),cls:'writer-v9-mini-date'+(date===view.anchor?' is-selected':'')+(date===writerV83DateOf(new Date())?' is-today':'')});
-  btn.addEventListener('click',()=>{view.anchor=date;view.render();});
- }
-}
-function writerV9CalendarSidebar(view,parent){
- const section=parent.createEl('aside',{cls:'writer-v9-calendar-side',attr:{'aria-label':writerUi('Navegação e eventos','Navigation and events')}});
- writerV9MiniMonth(view,section);
- const add=writerV9CalButton(section,writerUi('Criar evento','Create event'),'plus',()=>view.edit({date:view.anchor}));
- add.addClass('writer-v9-calendar-create');
- const categories=[...new Set(view.events.map(e=>e.category||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b));
- const filter=section.createDiv({cls:'writer-v9-calendar-filters'});
- filter.createEl('h4',{text:writerUi('Calendários','Calendars')});
- const select=filter.createEl('select',{attr:{'aria-label':writerUi('Filtrar calendário','Filter calendar')}});
- const all=select.createEl('option',{text:writerUi('Todos os eventos','All events')});all.value='';
- for(const name of categories){const option=select.createEl('option',{text:name});option.value=name;}
- select.value=view.writerV9CategoryFilter||'';
- select.addEventListener('change',()=>{view.writerV9CategoryFilter=select.value;view.render();});
- const up=section.createDiv({cls:'writer-v9-calendar-upcoming'});
- up.createEl('h4',{text:writerUi('Próximos eventos','Upcoming events')});
- const from=writerV83DateOf(new Date()),rows=writerV9CalRows(view,from,writerV83ShiftDay(from,29)).slice(0,12);
- if(!rows.length)up.createEl('p',{text:writerUi('Nenhum evento nos próximos 30 dias.','No events in the next 30 days.'),cls:'writer-v83-cal-muted'});
- for(const row of rows){
-  const btn=up.createEl('button',{cls:'writer-v9-upcoming-event'});
-  const day=writerV9CalendarLabel(row.occurs,{day:'2-digit',month:'short'});
-  btn.createSpan({cls:'writer-v9-upcoming-date',text:day});
-  const detail=btn.createSpan({cls:'writer-v9-upcoming-info'});
-  detail.createEl('strong',{text:row.title});
-  if(row.time)detail.createSpan({text:row.time});
-  btn.addEventListener('click',()=>view.edit(row));
- }
-}
-function writerV9CalendarEntry(view,parent,event,short=false){
- const btn=parent.createEl('button',{cls:'writer-v9-calendar-event color-'+writerV9CalEventColor(event),
-  attr:{type:'button',title:[event.time,event.title,event.location].filter(Boolean).join(' · ')}});
- if(event.repeat!=='none'){
-  const mark=btn.createSpan({cls:'writer-v9-calendar-repeat'});
-  require('obsidian').setIcon(mark,'repeat-2');
- }
- btn.createSpan({text:(event.time?event.time+' ':'')+event.title});
- if(!short&&event.location)btn.createSpan({cls:'writer-v9-calendar-event-meta',text:event.location});
- btn.addEventListener('click',()=>view.edit(event));
- return btn;
-}
-function writerV9CalendarMonth(view,parent,range,rows){
- const dayMap=new Map();
- for(const event of rows){if(!dayMap.has(event.occurs))dayMap.set(event.occurs,[]);dayMap.get(event.occurs).push(event);}
- const grid=parent.createDiv({cls:'writer-v9-calendar-month'});
- for(let i=0;i<7;i++)grid.createSpan({cls:'writer-v9-calendar-weekday',text:writerV9CalendarLabel(writerV83DateOf(new Date(2024,0,1+i)),{weekday:'short'})});
- const firstDay=writerV9CalendarWeek(range.start),lastDay=writerV83ShiftDay(range.end,(7-(writerV9CalWeekday(range.end)+6)%7-1)%7);
- const cfg=view.plugin.settings.v9Calendar,today=writerV83DateOf(new Date());
- for(let day=firstDay;day<=lastDay;day=writerV83ShiftDay(day,1)){
-  const outside=day<range.start||day>range.end,selected=day===view.anchor;
-  const box=grid.createDiv({cls:'writer-v9-calendar-month-day'+(outside?' is-outside':'')+
-   (day===today?' is-today':'')+(selected?' is-selected':'')});
-  const header=box.createDiv({cls:'writer-v9-calendar-month-dayhead'});
-  const dateButton=writerV9CalButton(header,String(Number(day.slice(-2))),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  },writerV9CalendarLabel(day,{weekday:'long',day:'numeric',month:'long'}));
-  if(selected)dateButton.setAttribute('aria-current','date');
-  const events=dayMap.get(day)||[];
-  const visible=cfg.compactMonth?cfg.maxMonthEvents:5;
-  for(const event of events.slice(0,visible))writerV9CalendarEntry(view,box,event,true);
-  if(events.length>visible)writerV9CalButton(box,'+'+(events.length-visible),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  },writerUi('Ver todos os eventos','See all events'));
-  if(!outside)box.addEventListener('click',event=>{
-   if(event.target===box&&event.detail<2)view.edit({date:day});
-  });
- }
-}
-function writerV9CalendarAgenda(view,parent,range,rows){
- const list=parent.createDiv({cls:'writer-v9-calendar-agenda'});
- const grouped=new Map();
- for(const event of rows){if(!grouped.has(event.occurs))grouped.set(event.occurs,[]);grouped.get(event.occurs).push(event);}
- for(let day=range.start;day<=range.end;day=writerV83ShiftDay(day,1)){
-  if(!grouped.has(day)&&view.mode==='agenda')continue;
-  const group=list.createDiv({cls:'writer-v9-calendar-agenda-day'});
-  const head=group.createDiv({cls:'writer-v9-calendar-agenda-header'});
-  writerV9CalButton(head,writerV9CalendarLabel(day,{weekday:'long',day:'numeric',month:'long'}),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  });
-  writerV9CalButton(head,'','plus',()=>view.edit({date:day}),writerUi('Criar evento','Create event'));
-  const events=group.createDiv({cls:'writer-v9-calendar-agenda-events'});
-  if(!grouped.has(day))events.createEl('span',{cls:'writer-v83-cal-muted',text:writerUi('Sem eventos','No events')});
-  for(const event of grouped.get(day)||[])writerV9CalendarEntry(view,events,event);
- }
- if(!rows.length)list.createEl('p',{text:writerUi('Não há eventos neste período.','No events in this period.'),cls:'writer-v83-cal-muted'});
-}
-function writerV9CalTimeSlot(view,parent,date,time=''){
- const day=writerV9CalendarLabel(date,{weekday:'long',day:'numeric',month:'long'});
- const label=time?writerUi('Criar evento em ','Create event on ')+day+writerUi(' às ',' at ')+time:
-  writerUi('Criar evento para o dia inteiro: ','Create all-day event: ')+day;
- const button=parent.createEl('button',{cls:'writer-v9-calendar-slot-add',attr:{type:'button','aria-label':label,title:label}});
- button.addEventListener('click',()=>view.edit(time?{date,time}:{date}));
-}
-function writerV9CalendarTimegrid(view,parent,range,rows){
- const days=[];
- for(let date=range.start;date<=range.end;date=writerV83ShiftDay(date,1))days.push(date);
- const cfg=view.plugin.settings.v9Calendar;
- const board=parent.createDiv({cls:'writer-v9-calendar-timegrid',attr:{role:'group','aria-label':writerUi('Agenda por horário','Time schedule')}});
- board.style.setProperty('--writer-v9-day-count',String(days.length));
- board.createDiv({cls:'writer-v9-calendar-time-corner'});
- for(const day of days){
-  const head=board.createDiv({cls:'writer-v9-calendar-time-head'});
-  writerV9CalButton(head,writerV9CalendarLabel(day,{weekday:'short',day:'numeric',month:'short'}),null,()=>{
-   view.anchor=day;view.mode='day';view.render();
-  });
- }
- const daily=new Map(days.map(d=>[d,rows.filter(e=>e.occurs===d)]));
- board.createDiv({cls:'writer-v9-calendar-all-day-label',text:writerUi('Dia inteiro','All day')});
- for(const day of days){
-  const all=board.createDiv({cls:'writer-v9-calendar-time-slot is-all-day'});
-  for(const event of daily.get(day).filter(e=>!e.time))writerV9CalendarEntry(view,all,event,true);
-  writerV9CalTimeSlot(view,all,day);
- }
- for(let hour=cfg.startHour;hour<cfg.endHour;hour++){
-  const time=String(hour).padStart(2,'0')+':00';
-  board.createDiv({cls:'writer-v9-calendar-hour-label',text:time});
-  for(const day of days){
-   const cell=board.createDiv({cls:'writer-v9-calendar-time-slot'});
-   for(const event of daily.get(day).filter(e=>e.time&&Number(e.time.slice(0,2))===hour))
-    writerV9CalendarEntry(view,cell,event,true);
-   writerV9CalTimeSlot(view,cell,day,time);
-  }
- }
- const other=rows.filter(e=>e.time&&(Number(e.time.slice(0,2))<cfg.startHour||Number(e.time.slice(0,2))>=cfg.endHour));
- if(other.length){
-  const outside=parent.createDiv({cls:'writer-v9-calendar-other-times'});
-  outside.createEl('h4',{text:writerUi('Eventos fora dos horários exibidos','Events outside visible hours')});
-  for(const event of other)writerV9CalendarEntry(view,outside,event);
- }
-}
-WriterV83CalendarView.prototype.render=function(){
- if(this.disposed)return;
- const scroll=this.contentEl.scrollTop||0,root=this.contentEl;
- root.empty();root.addClass('writer-v83-calendar','writer-v9-calendar');
- const top=root.createDiv({cls:'writer-v9-calendar-header'});
- const heading=top.createDiv({cls:'writer-v9-calendar-heading'});
- heading.createEl('h2',{text:writerUi('Calendário','Calendar')});
- heading.createEl('p',{cls:'writer-v9-calendar-subtitle',text:writerUi('Planeje seu tempo, sem sair do cofre','Plan your time, inside your vault')});
- const toolbar=top.createDiv({cls:'writer-v9-calendar-actions'});
- writerV9CalButton(toolbar,'','panel-left',()=>{
-  this.writerV9SidebarOpen=!this.writerV9SidebarOpen;this.render();
- },writerUi('Mostrar/ocultar painel lateral','Toggle calendar sidebar'));
- writerV9CalButton(toolbar,writerUi('Hoje','Today'),null,()=>{this.anchor=writerV83DateOf(new Date());this.render();});
- if(writerV1010SideForLeaf(this.app.workspace,this.leaf)!=='right'){
-  writerV9CalButton(toolbar,'','panel-right-open',()=>void this.plugin.writerCalendarOpenIn?.('right',this.anchor),
-   writerUi('Abrir na barra lateral direita','Open in right sidebar'));
- }
- const move=delta=>{
-  if(this.mode==='month'){
-   const d=new Date(this.anchor+'T12:00:00');d.setDate(1);d.setMonth(d.getMonth()+delta);
-   this.anchor=writerV83DateOf(d);
-  }else this.anchor=writerV83ShiftDay(this.anchor,delta*(this.mode==='week'?7:this.mode==='three'?3:this.mode==='agenda'?30:1));
-  this.render();
- };
- writerV9CalButton(toolbar,'','chevron-left',()=>move(-1),writerUi('Período anterior','Previous period'));
- writerV9CalButton(toolbar,'','chevron-right',()=>move(1),writerUi('Próximo período','Next period'));
- const select=toolbar.createEl('select',{cls:'writer-v9-calendar-view-select',attr:{'aria-label':writerUi('Visualização','View')}});
- for(const [id,pt,en] of WRITER_V9_CAL_VIEW_OPTIONS){const option=select.createEl('option',{text:writerUi(pt,en)});option.value=id;}
- select.value=this.mode;
- select.addEventListener('change',()=>{this.mode=select.value;this.render();});
- const add=writerV9CalButton(toolbar,writerUi('Evento','Event'),'plus',()=>this.edit({date:this.anchor}));
- add.addClass('mod-cta');
- const range=this.range(),rows=writerV9CalRows(this,range.start,range.end);
- const title=root.createDiv({cls:'writer-v9-calendar-period'});
- const periodText=this.mode==='month'?
-  writerV9CalendarLabel(range.start,{month:'long',year:'numeric'}):
-  writerV9CalendarLabel(range.start,{day:'numeric',month:'short',year:'numeric'})+
-   (range.start!==range.end?' — '+writerV9CalendarLabel(range.end,{day:'numeric',month:'short',year:'numeric'}):'');
- title.createEl('h3',{text:periodText});
- title.createSpan({text:rows.length+' '+writerUi(rows.length===1?'evento':'eventos',rows.length===1?'event':'events')});
- const layout=root.createDiv({cls:'writer-v9-calendar-layout'+(this.writerV9SidebarOpen?' has-sidebar':'')});
- if(this.writerV9SidebarOpen)writerV9CalendarSidebar(this,layout);
- const content=layout.createDiv({cls:'writer-v9-calendar-main'});
- if(this.mode==='month')writerV9CalendarMonth(this,content,range,rows);
- else if(this.mode==='agenda')writerV9CalendarAgenda(this,content,range,rows);
- else writerV9CalendarTimegrid(this,content,range,rows);
- root.scrollTop=scroll;
-};
-function writerV9CalendarSettings(plugin,panel){
- const cfg=plugin.settings.v9Calendar;
- panel.createEl('h3',{text:writerUi('Calendário · visualização e eventos','Calendar · layout and events')});
- const refresh=()=>{
-  for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V83_CAL_VIEW)||[]){
-   if(leaf.view instanceof WriterV83CalendarView)leaf.view.render();
-  }
- };
- new Setting(panel).setName(writerUi('Abrir o calendário em','Open calendar in'))
-  .setDesc(writerUi('Escolha onde o comando principal abre o calendário.','Choose where the main calendar command opens.'))
-  .addDropdown(drop=>{
-   for(const [id,pt,en] of WRITER_V9_CAL_LOCATIONS)drop.addOption(id,writerUi(pt,en));
-   drop.setValue(cfg.openLocation).onChange(async value=>{cfg.openLocation=value;await plugin.saveSettings();});
-  });
- new Setting(panel).setName(writerUi('Vista inicial','Default view')).addDropdown(drop=>{
-  for(const [id,pt,en] of WRITER_V9_CAL_VIEW_OPTIONS)drop.addOption(id,writerUi(pt,en));
-  drop.setValue(cfg.defaultView).onChange(async value=>{cfg.defaultView=value;await plugin.saveSettings();});
- });
- for(const [key,pt,en] of [
-  ['showSidebar','Painel lateral no computador','Desktop sidebar'],
-  ['showSidebarMobile','Painel lateral no celular inicialmente','Initial mobile sidebar'],
-  ['compactMonth','Mês compacto','Compact month']
- ]){
-  new Setting(panel).setName(writerUi(pt,en)).addToggle(toggle=>toggle.setValue(cfg[key]).onChange(async value=>{
-   cfg[key]=value;await plugin.saveSettings();
-   if(key==='showSidebar'||key==='showSidebarMobile'){
-    const mobile=writerV8HomeIsMobile(plugin);
-    if((mobile&&key==='showSidebarMobile')||(!mobile&&key==='showSidebar')){
-     for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V83_CAL_VIEW)||[])
-      if(leaf.view instanceof WriterV83CalendarView)leaf.view.writerV9SidebarOpen=value;
-    }
-   }
-   refresh();
-  }));
- }
- new Setting(panel).setName(writerUi('Máximo de eventos por dia no mês','Maximum month events per day'))
-  .addSlider(slider=>slider.setLimits(1,5,1).setValue(cfg.maxMonthEvents).setDynamicTooltip().onChange(async value=>{
-   cfg.maxMonthEvents=value;await plugin.saveSettings();refresh();
-  }));
- const hourSliders={};
- for(const [key,pt,en,min,max] of [['startHour','Hora inicial da grade','Timeline start hour',0,20],
-  ['endHour','Hora final da grade','Timeline end hour',1,24]]){
-  new Setting(panel).setName(writerUi(pt,en)).addSlider(slider=>{
-   hourSliders[key]=slider;
-   slider.setLimits(min,max,1).setValue(cfg[key]).setDynamicTooltip().onChange(async value=>{
-    cfg[key]=value;writerV9CalendarMerge(plugin.settings);
-    for(const [field,control] of Object.entries(hourSliders))control.setValue(cfg[field]);
-    await plugin.saveSettings();refresh();
-   });
-  });
- }
- new Setting(panel).setName(writerUi('Abrir calendário de escrita','Open writing calendar'))
-  .addButton(button=>button.setButtonText(writerUi('Abrir','Open')).onClick(()=>void plugin.writerCalendarOpen?.()));
 }
 
 // v3 module: src/v9/soundscapes.js
@@ -26378,158 +25345,6 @@ function writerV101EnhancementsSettings(plugin,panel,{includeAdvanced=true}={}){
  if(typeof writerV1010Settings==='function')writerV1010Settings(plugin,panel);
 }
 
-// v3 module: src/v10/calendar-exchange.js
-/* RFC 5545 subset for offline .ics import/export; never connects to remote calendars. */
-function writerV101CalendarExchangeMerge(settings){
- const old=settings.v101CalendarExchange&&typeof settings.v101CalendarExchange==='object'?settings.v101CalendarExchange:{};
- const cfg=settings.v101CalendarExchange={enabled:true,maxImport:150, ...old};
- cfg.maxImport=Math.max(10,Math.min(300,Number(cfg.maxImport)||150));
- return cfg;
-}
-function writerV101IcsUnescape(raw){
- return String(raw||'').replace(/\\n/gi,'\n').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');
-}
-function writerV101IcsDate(value){
- const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(value||''));
- if(!m)return null;
- const day=m[1]+'-'+m[2]+'-'+m[3],time=m[4]?m[4]+':'+m[5]:'';
- if(typeof writerV83Date==='function'&&!writerV83Date(day))return null;
- if(m[7]){
-  const date=new Date(Date.UTC(Number(m[1]),Number(m[2])-1,Number(m[3]),Number(m[4]),Number(m[5]),Number(m[6]||0)));
-  if(!Number.isFinite(date.getTime()))return null;
-  return {date:writerV83DateOf(date),time:String(date.getHours()).padStart(2,'0')+':'+String(date.getMinutes()).padStart(2,'0')};
- }
- return {date:day,time};
-}
-function writerV101IcsParse(text,limit=150){
- const raw=String(text||'');
- if(raw.length>500000||!raw.includes('BEGIN:VCALENDAR'))return [];
- const lines=raw.replace(/\r\n[ \t]/g,'').replace(/\r/g,'').split('\n');
- let current=null;const events=[];
- for(const line of lines){
-  if(line.trim()==='BEGIN:VEVENT'){current={};continue;}
-  if(line.trim()==='END:VEVENT'){
-   if(current){
-    const from=writerV101IcsDate(current.DTSTART);
-    if(from&&current.SUMMARY){
-     const to=writerV101IcsDate(current.DTEND);
-     const type=/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i.exec(current.RRULE||'')?.[1]?.toLowerCase()||'none';
-     events.push({title:writerV101IcsUnescape(current.SUMMARY).slice(0,160),
-      date:from.date,time:from.time,endTime:to?.date===from.date?to.time:'',
-      repeat:type,description:writerV101IcsUnescape(current.DESCRIPTION||'').slice(0,2000),
-      uid:String(current.UID||'').slice(0,250)});
-    }
-   }
-   current=null;if(events.length>=limit)break;continue;
-  }
-  if(!current)continue;
-  const m=/^([A-Z-]+)(?:;[^:]*)?:(.*)$/.exec(line);
-  if(m&&['SUMMARY','DTSTART','DTEND','RRULE','DESCRIPTION','UID'].includes(m[1]))current[m[1]]=m[2];
- }
- return events;
-}
-function writerV101IcsEscape(value){
- return String(value||'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;').slice(0,10000);
-}
-function writerV101IcsEncodeDate(date,time){
- return String(date||'').replace(/-/g,'')+(time?'T'+String(time).replace(':','')+'00':'');
-}
-function writerV101IcsExport(events){
- const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Basic AI Tool for Writers//Calendar Exchange//EN','CALSCALE:GREGORIAN'];
- for(const event of events.slice(0,900)){
-  if(!event.date||!event.title)continue;
-  const uid='basic-ai-'+String(event.path||event.title+'-'+event.date).replace(/[^a-zA-Z0-9-]/g,'-').slice(0,170)+'@local';
-  lines.push('BEGIN:VEVENT','UID:'+uid,'SUMMARY:'+writerV101IcsEscape(event.title),
-   (event.time?'DTSTART:':'DTSTART;VALUE=DATE:')+writerV101IcsEncodeDate(event.date,event.time));
-  // Set a valid one-hour default for timed events; one-day for all-day dates.
-  if(event.time){
-   const [h,m]=event.time.split(':').map(Number);
-   const end=event.endTime||String((h+1)%24).padStart(2,'0')+':'+String(m).padStart(2,'0');
-   lines.push('DTEND:'+writerV101IcsEncodeDate(event.date,end));
-  }
-  if(['daily','weekly','monthly','yearly'].includes(event.repeat))lines.push('RRULE:FREQ='+event.repeat.toUpperCase());
-  lines.push('END:VEVENT');
- }
- lines.push('END:VCALENDAR');
- return lines.join('\r\n')+'\r\n';
-}
-async function writerV101IcsSave(plugin,text,pathPrefix){
- const folder=WRITER_V83_CAL_FOLDER;
- if(!plugin.app.vault.getAbstractFileByPath(folder))await plugin.app.vault.createFolder(folder);
- const stamp=new Date().toISOString().replace(/[:.]/g,'-');
- let path=folder+'/'+pathPrefix+'-'+stamp+'.ics',i=2;
- while(plugin.app.vault.getAbstractFileByPath(path))path=folder+'/'+pathPrefix+'-'+stamp+'-'+i+++'.ics';
- return plugin.app.vault.create(path,text);
-}
-async function writerV101IcsImport(plugin,source){
- const text=await plugin.app.vault.read(source);
- const events=writerV101IcsParse(text,plugin.settings.v101CalendarExchange.maxImport);
- if(!events.length){new Notice(writerUi('Nenhum evento válido encontrado.','No valid events found.'));return;}
- const folder=WRITER_V83_CAL_FOLDER,modal=new Modal(plugin.app);
- modal.setTitle(writerUi('Importar eventos do ICS','Import ICS calendar events'));
- modal.onOpen=()=>{
-  const root=modal.contentEl;root.empty();
-  root.createEl('p',{text:events.length+' '+writerUi('eventos serão importados como notas Markdown novas. Notas existentes nunca são substituídas.','events will be imported as new Markdown notes. Existing notes are never overwritten.')});
-  root.createEl('small',{text:events.slice(0,12).map(e=>e.date+' · '+e.title).join('\n'),cls:'writer-v101-ics-preview'});
-  new Setting(root).addButton(btn=>btn.setButtonText(writerUi('Criar eventos','Create events')).setCta().onClick(async()=>{
-   btn.setDisabled(true);let count=0;
-   try{
-    if(!plugin.app.vault.getAbstractFileByPath(folder))await plugin.app.vault.createFolder(folder);
-    const existing=await writerV83CalEvents(plugin);
-    const signatures=new Set(existing.map(e=>e.title+'|'+e.date+'|'+e.time));
-    for(const event of events){
-     const signature=event.title+'|'+event.date+'|'+event.time;
-     if(signatures.has(signature))continue;
-     const valid=writerV83CalValid(event);if(!valid)continue;
-     let path=folder+'/'+event.date+'-ics-event.md',n=2;
-     while(plugin.app.vault.getAbstractFileByPath(path))path=folder+'/'+event.date+'-ics-event-'+n+++'.md';
-     const body=(event.description||'').replace(/^---/gm,'\\---');
-     await plugin.app.vault.create(path,writerV83CalFormat(valid,body));
-     signatures.add(signature);count++;
-    }
-    modal.close();new Notice(count+' '+writerUi('novos eventos importados.','new events imported.'));
-   }catch(error){new Notice(writerUi('Importação interrompida após ','Import stopped after ')+count+': '+String(error.message||error));}
-   finally{btn.setDisabled(false);}
-  }));
- };
- modal.open();
-}
-function writerV101IcsChoose(plugin){
- const files=plugin.app.vault.getFiles?.().filter(f=>String(f.extension).toLowerCase()==='ics'&&Number(f.stat?.size||0)<500000)||[];
- if(!files.length){new Notice(writerUi('Coloque um arquivo .ics no cofre para importá-lo.','Place a .ics file in your vault to import it.'));return;}
- const ModalClass=require('obsidian').FuzzySuggestModal;
- const modal=new (class extends ModalClass{
-  getItems(){return files;}
-  getItemText(file){return file.path;}
-  onChooseItem(file){void writerV101IcsImport(plugin,file).catch(error=>new Notice(String(error.message||error)));}
- })(plugin.app);
- modal.setPlaceholder(writerUi('Escolha um arquivo ICS do cofre…','Choose an ICS file from the vault…'));modal.open();
-}
-function writerV101RegisterCalendarExchange(plugin){
- plugin.addCommand({id:'v101-calendar-import-ics',name:writerUi('Calendário: importar arquivo ICS local','Calendar: import local ICS file'),
-  callback:()=>writerV101IcsChoose(plugin)});
- plugin.addCommand({id:'v101-calendar-export-ics',name:writerUi('Calendário: exportar agenda para ICS','Calendar: export schedule to ICS'),
-  callback:async()=>{
-   const events=await writerV83CalEvents(plugin);
-   if(!events.length){new Notice(writerUi('Nenhum evento para exportar.','No events to export.'));return;}
-   try{const file=await writerV101IcsSave(plugin,writerV101IcsExport(events),'calendar-export');
-    new Notice(writerUi('ICS criado em ','ICS created at ')+file.path);}
-   catch(error){new Notice(String(error.message||error));}
-  }});
-}
-function writerV101CalendarExchangeSettings(plugin,panel){
- const cfg=plugin.settings.v101CalendarExchange;
- panel.createEl('h3',{text:writerUi('Intercâmbio de calendário (.ics)','Calendar exchange (.ics)')});
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('Importação/exportação manual e offline. Não sincroniza Google Calendar ou outros serviços online.','Manual offline import/export; does not sync Google Calendar or online services.')});
- new Setting(panel).setName(writerUi('Limite de importação por vez','Events per import'))
-  .addSlider(s=>s.setLimits(10,300,10).setDynamicTooltip().setValue(cfg.maxImport)
-   .onChange(async v=>{cfg.maxImport=v;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Importar ICS','Import ICS'))
-  .addButton(b=>b.setButtonText(writerUi('Escolher arquivo','Choose file')).onClick(()=>writerV101IcsChoose(plugin)));
- new Setting(panel).setName(writerUi('Exportar agenda','Export calendar'))
-  .addButton(b=>b.setButtonText(writerUi('Exportar','Export')).onClick(()=>plugin.app.commands.executeCommandById(plugin.manifest.id+':v101-calendar-export-ics')));
-}
-
 // v3 module: src/v10/image-inserter.js
 /* v10.2 built-in image search and insertion. Does not use third-party proxy.
  * Online queries are explicit; photo credits and licenses must be respected. */
@@ -28667,155 +27482,6 @@ function writerV107StudySettings(plugin,panel){
  panel.createEl('p',{cls:'setting-item-description',text:writerUi('Exporta texto TSV compatível com importação Anki. Não lê arquivos .apkg nem inclui sincronização AnkiWeb.','Exports Anki-compatible TSV text. Does not read .apkg or sync with AnkiWeb.')});
 }
 
-// v3 module: src/v10/calendar-feeds.js
-/* Optional HTTPS iCalendar subscriptions. Read-only upstream, append-only local imports. */
-const writerV107CalendarSessions=new WeakMap();
-function writerV107CalendarSession(plugin,renew=false){
- const previous=writerV107CalendarSessions.get(plugin);
- if(previous&&(!previous.closed||!renew))return previous;
- const session={closed:false,registered:false,run:null,revision:0,automaticRevision:0,lastAutomatic:null,stopInterval:null};
- writerV107CalendarSessions.set(plugin,session);
- plugin.register?.(()=>{
-  session.closed=true;
-  session.stopInterval?.();
-  session.stopInterval=null;
- });
- return session;
-}
-function writerV107CalendarConfig(settings){
- const old=settings.v107Feeds&&typeof settings.v107Feeds==='object'&&!Array.isArray(settings.v107Feeds)?settings.v107Feeds:{};
- const urls=Array.isArray(old.urls)?Array.from(old.urls.slice(0,5),value=>typeof value==='string'?value:''):[];
- return settings.v107Feeds=Object.assign(old,{enabled:false,autoSync:false,intervalHours:6,urls,maxEvents:160,...old,
-  urls,intervalHours:Math.max(1,Math.min(24,Number(old.intervalHours)||6)),maxEvents:Math.max(20,Math.min(300,Number(old.maxEvents)||160))});
-}
-function writerV107CalendarUrl(value){
- const text=String(value||'').trim();
- if(text.length>1500||!/^https:\/\//i.test(text))return '';
- try{
-  const url=new URL(text);
-  if(url.username||url.password||url.port&&url.port!=='443'||url.hash)return '';
-  if(!url.hostname.includes('.')||/^(localhost|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|169\.254\.|0\.|::1)/i.test(url.hostname))return '';
-  return url.toString();
- }catch(_){return '';}
-}
-function writerV107CalendarHash(value){
- let hash=2166136261;
- for(const ch of String(value)){hash=Math.imul(hash^ch.charCodeAt(0),16777619);}
- return (hash>>>0).toString(36);
-}
-async function writerV107CalendarFetch(url){
- const safe=writerV107CalendarUrl(url);if(!safe)throw Error('Invalid HTTPS iCalendar feed URL');
- const res=await require('obsidian').requestUrl({url:safe,headers:{Accept:'text/calendar'},method:'GET',throw:false});
- if(res.status!==200)throw Error('iCalendar returned HTTP '+res.status);
- if(String(res.text||'').length>1000000)throw Error('iCalendar feed too large');
- return res.text;
-}
-async function writerV107CalendarImport(plugin,run,current){
- let imported=0,skipped=0,errors=0;
- const folder=WRITER_V83_CAL_FOLDER,vault=plugin.app.vault;
- if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- for(const url of run.urls){
-  if(!current())break;
-  if(!url)continue;
-  if(!writerV107CalendarUrl(url)){errors++;continue;}
-  try{
-   const response=await writerV107CalendarFetch(url);
-   if(!current())break;
-   const items=writerV101IcsParse(response,run.maxEvents);
-   const prefix='feed-'+writerV107CalendarHash(url)+'-';
-   for(const event of items){
-    if(!current())break;
-    const valid=writerV83CalValid(event);if(!valid){skipped++;continue;}
-    const id=writerV107CalendarHash(String(event.uid||'')||event.date+'|'+event.time+'|'+event.title);
-    const path=folder+'/'+prefix+id+'.md';
-    if(vault.getAbstractFileByPath(path)){skipped++;continue;}
-    const body=['> [!info] '+writerUi('Assinatura iCalendar','iCalendar subscription'),
-     '> '+writerUi('Evento importado. Mudanças locais são preservadas; atualizações não sobrescrevem notas existentes.','Imported event. Local edits are preserved; updates never overwrite existing notes.'),'',event.description||''].join('\n');
-    await vault.create(path,writerV83CalFormat({...valid,category:valid.category||'iCalendar'},body));
-    imported++;
-   }
-  }catch(_){
-   if(!current())break;
-   errors++;
-   console.warn('[Basic AI] Calendar subscription failed.');
-  }
- }
- if(current()&&run.notify)new Notice(imported+' '+writerUi('eventos novos, ','new events, ')+skipped+' '+writerUi('já importados, ','already imported, ')+errors+' '+writerUi('fontes com erro.','feeds failed.'));
- return {imported,skipped,errors};
-}
-async function writerV107CalendarSynchronize(plugin,quiet=false,session=writerV107CalendarSession(plugin),automatic=false){
- if(session.closed)return {imported:0,skipped:0,errors:0};
- const cfg=writerV107CalendarConfig(plugin.settings);
- if(!cfg.enabled||(automatic&&!cfg.autoSync))return {imported:0,skipped:0,errors:0};
- const pending=session.run;
- if(pending){
-  if(pending.current()){
-   if(!quiet)pending.notify=true;
-   return pending.promise;
-  }
-  // An already-dispatched vault write can still finish. Wait before another import starts.
-  pending.invalidated=true;
-  const {revision,automaticRevision}=session;
-  await pending.promise;
-  if(session.revision!==revision||(automatic&&session.automaticRevision!==automaticRevision))return {imported:0,skipped:0,errors:0};
-  return writerV107CalendarSynchronize(plugin,quiet,session,automatic);
- }
- const {revision,automaticRevision}=session;
- const run={notify:!quiet,automatic,invalidated:false,urls:cfg.urls.slice(),maxEvents:cfg.maxEvents};
- const current=()=>!session.closed&&session.run===run&&!run.invalidated&&session.revision===revision&&plugin.settings.v107Feeds===cfg&&cfg.enabled&&
-  (!run.automatic||run.notify||(cfg.autoSync&&session.automaticRevision===automaticRevision))&&cfg.maxEvents===run.maxEvents&&cfg.urls.length===run.urls.length&&
-  run.urls.every((url,index)=>cfg.urls[index]===url);
- run.current=current;
- session.run=run;
- run.promise=writerV107CalendarImport(plugin,run,current).catch(error=>{
-  if(current()&&run.notify)new Notice(String(error.message||error));
-  return {imported:0,skipped:0,errors:1};
- }).finally(()=>{if(session.run===run)session.run=null;});
- return run.promise;
-}
-function writerV107CalendarRegister(plugin){
- const session=writerV107CalendarSession(plugin,true);
- if(session.registered)return;
- session.registered=true;
- writerV107CalendarConfig(plugin.settings);
- plugin.addCommand({id:'v107-sync-ical-subscriptions',name:writerUi('Calendário: atualizar assinaturas HTTPS','Calendar: sync HTTPS subscriptions'),callback:()=>void writerV107CalendarSynchronize(plugin,false,session)});
- const win=plugin.app.workspace.containerEl?.ownerDocument?.defaultView;
- if(typeof win?.setInterval==='function'){
-  const handler=()=>{const c=plugin.settings.v107Feeds;if(!session.closed&&c?.enabled&&c?.autoSync&&(session.lastAutomatic===null||Date.now()-session.lastAutomatic>=c.intervalHours*3600000)){
-   session.lastAutomatic=Date.now();void writerV107CalendarSynchronize(plugin,true,session,true);
-  }};
-  const id=win.setInterval(handler,3600000);
-  session.stopInterval=()=>win.clearInterval(id);
- }
-}
-function writerV107CalendarSettings(plugin,panel){
- const cfg=plugin.settings.v107Feeds;
- const session=writerV107CalendarSession(plugin);
- panel.createEl('h3',{text:writerUi('Calendário · assinaturas HTTPS','Calendar · HTTPS subscriptions')});
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('URLs privadas podem conter tokens: são guardadas localmente nas configurações do cofre. Não envie URLs de outras pessoas. Sincronização somente de leitura; notas locais nunca são sobrescritas.','Private URLs may contain tokens and are stored locally in vault settings. Read-only import; existing local notes are never overwritten.')});
- new Setting(panel).setName(writerUi('Ativar assinaturas externas','Enable external subscriptions')).addToggle(t=>t.setValue(cfg.enabled).onChange(async v=>{
-  cfg.enabled=v;
-  if(!v)session.revision++;
-  await plugin.saveSettings();
- }));
- new Setting(panel).setName(writerUi('Atualizar automaticamente','Automatic refresh')).addToggle(t=>t.setValue(cfg.autoSync).onChange(async v=>{
-  cfg.autoSync=v;
-  if(!v)session.automaticRevision++;
-  await plugin.saveSettings();
- }));
- new Setting(panel).setName(writerUi('Intervalo (horas)','Refresh interval (hours)')).addSlider(s=>s.setLimits(1,24,1).setValue(cfg.intervalHours).setDynamicTooltip().onChange(async v=>{cfg.intervalHours=v;await plugin.saveSettings();}));
- for(let i=0;i<5;i++){
-  new Setting(panel).setName(writerUi('Fonte ICS HTTPS ','HTTPS ICS feed ')+(i+1))
-   .addText(t=>t.setValue(cfg.urls[i]||'').setPlaceholder('https://example.com/calendar.ics').onChange(async v=>{
-    const list=[...cfg.urls];if(v&&!writerV107CalendarUrl(v))return;
-    while(list.length<=i)list.push('');
-    if(list[i]!==v)session.revision++;
-    list[i]=v;cfg.urls=list;await plugin.saveSettings();
-   }));
- }
- new Setting(panel).setName(writerUi('Sincronizar agora','Sync now')).addButton(b=>b.setButtonText(writerUi('Atualizar','Refresh')).onClick(()=>void writerV107CalendarSynchronize(plugin,false,session)));
-}
-
 // v3 module: src/v10/story-graph.js
 /* StoryLine: interactive, local-first relationship canvas using vault metadata. */
 const WRITER_V107_GRAPH_VIEW='writer-story-graph';
@@ -29523,7 +28189,6 @@ function writerV107Register(plugin){
   ['databases',typeof writerV107DbRegister==='function'?writerV107DbRegister:null],
   ['zotero',typeof writerV107ZoteroRegister==='function'?writerV107ZoteroRegister:null],
   ['study',typeof writerV107StudyRegister==='function'?writerV107StudyRegister:null],
-  ['calendar',typeof writerV107CalendarRegister==='function'?writerV107CalendarRegister:null],
   ['story-graph',typeof writerV107GraphRegister==='function'?writerV107GraphRegister:null],
   ['editor',typeof writerV107EditorRegister==='function'?writerV107EditorRegister:null],
   ['speech',typeof writerV107SpeechRegister==='function'?writerV107SpeechRegister:null],
@@ -29624,7 +28289,6 @@ function writerV107Settings(plugin,panel){
   ['databases',typeof writerV107DbSettings==='function'?writerV107DbSettings:null],
   ['zotero',typeof writerV107ZoteroSettings==='function'?writerV107ZoteroSettings:null],
   ['study',typeof writerV107StudySettings==='function'?writerV107StudySettings:null],
-  ['calendar',typeof writerV107CalendarSettings==='function'?writerV107CalendarSettings:null],
   ['story-graph',typeof writerV107GraphSettings==='function'?writerV107GraphSettings:null],
   ['editor',typeof writerV107EditorSettings==='function'?writerV107EditorSettings:null],
   ['speech',typeof writerV107SpeechSettings==='function'?writerV107SpeechSettings:null],
@@ -35160,7 +33824,6 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'toc',group:'markdown',pt:'Sumário da nota',en:'Note table of contents',descriptionPt:'Gere e configure o sumário dos títulos da nota.',descriptionEn:'Generate and configure a table of note headings.',modules:['templates']},
  {id:'v6Linter',group:'markdown',pt:'Padronização de Markdown',en:'Markdown cleanup',descriptionPt:'Revise regras de formatação antes de aplicar mudanças.',descriptionEn:'Preview formatting rules before applying changes.',modules:['linter'],keywords:'linter'},
  {id:'v9Spaces',group:'workflow',pt:'Espaços de trabalho',en:'Workspaces',descriptionPt:'Coleções por pasta, etiqueta e propriedades, com layouts próprios.',descriptionEn:'Collections by folder, tag and properties, with independent layouts.',modules:['smartSpaces'],keywords:'spaces coleções collections'},
- {id:'v9Calendar',group:'workflow',pt:'Calendário e eventos',en:'Calendar & events',descriptionPt:'Agenda, importação e feeds de calendário.',descriptionEn:'Agenda, imports and calendar feeds.',modules:['calendar']},
  {id:'tasks',group:'workflow',pt:'Tarefas e captura',en:'Tasks & capture',descriptionPt:'Pesquise tarefas, organize pendências e capture ideias.',descriptionEn:'Find tasks, organize to-dos and capture ideas.'},
  {id:'databases',group:'workflow',pt:'Tabelas e bancos de dados',en:'Tables & databases',descriptionPt:'Visualizações, propriedades, consultas e criação de bases locais.',descriptionEn:'Views, properties, queries and local database creation.',keywords:'notion suite make.md database'},
  {id:'v9Flow',group:'workflow',pt:'Comandos e inserção com /',en:'Slash commands & insertion',descriptionPt:'Composição por blocos e menu de comandos na escrita.',descriptionEn:'Block composition and slash command menus.',keywords:'flow composer'},
@@ -36020,11 +34683,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "homepage",
-  "titlePt": "Abrir calendário completo",
-  "titleEn": "Open full calendar"
- },
- {
-  "id": "homepage",
   "titlePt": "Abrir homepage em toda nova aba vazia",
   "titleEn": "Open homepage in every new empty tab",
   "descriptionPt": "Ativado por padrão. Apenas abas vazias: nunca substitui arquivos ou outras visualizações.",
@@ -36271,13 +34929,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Books and projects",
   "descriptionPt": "Oculta o painel e os atalhos de projetos.",
   "descriptionEn": "Hides project pane and shortcuts."
- },
- {
-  "id": "modules",
-  "titlePt": "Calendário e eventos",
-  "titleEn": "Calendar and events",
-  "descriptionPt": "Agenda local de eventos em notas Markdown.",
-  "descriptionEn": "Local calendar events stored in Markdown notes."
  },
  {
   "id": "modules",
@@ -38386,88 +37037,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v7Worldbuilding",
   "titlePt": "Compêndio por tags",
   "titleEn": "Tag-driven compendium"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Atualizar automaticamente",
-  "titleEn": "Automatic refresh"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Mês compacto",
-  "titleEn": "Compact month"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Vista inicial",
-  "titleEn": "Default view"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no computador",
-  "titleEn": "Desktop sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Ativar assinaturas externas",
-  "titleEn": "Enable external subscriptions"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Limite de importação por vez",
-  "titleEn": "Events per import"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Exportar agenda",
-  "titleEn": "Export calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Importar ICS",
-  "titleEn": "Import ICS"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no celular inicialmente",
-  "titleEn": "Initial mobile sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Máximo de eventos por dia no mês",
-  "titleEn": "Maximum month events per day"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir o calendário em",
-  "titleEn": "Open calendar in",
-  "descriptionPt": "Escolha onde o comando principal abre o calendário.",
-  "descriptionEn": "Choose where the main calendar command opens."
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir calendário de escrita",
-  "titleEn": "Open writing calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Intervalo (horas)",
-  "titleEn": "Refresh interval (hours)"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Sincronizar agora",
-  "titleEn": "Sync now"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora final da grade",
-  "titleEn": "Timeline end hour"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora inicial da grade",
-  "titleEn": "Timeline start hour"
  },
  {
   "id": "v9Explorer",
@@ -45391,7 +43960,7 @@ class DictionarySettings extends PluginSettingTab{
   const groupIcons=Object.fromEntries(WRITER_SETTINGS_GROUPS.map(item=>[item.id,item.icon]));
   const sectionIcons={
    general:'settings',modules:'blocks',workspaceProfiles:'sliders-horizontal',diagnostics:'activity',
-   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Calendar:'calendar-days',v9Lock:'lock-keyhole',
+   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Lock:'lock-keyhole',
    dictionary:'book-a',translation:'languages',assistant:'message-circle',projects:'notebook-pen',
    v7Worldbuilding:'globe',complements:'lightbulb',variants:'git-compare',
    writingProfiles:'scan-text',keyshots:'keyboard',
@@ -45491,7 +44060,6 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='v10Bookshelf'){writerV10BookshelfSettings(this.plugin,panel);
     }else if(id==='v10Tools'){writerV10ToolboxSettings(this.plugin,panel);writerV101EnhancementsSettings(this.plugin,panel,{includeAdvanced:false});writerNativeFloatingSettings(this.plugin,panel);
     }else if(id==='v9Lock'){writerV9LockSettings(this.plugin,panel);
-    }else if(id==='v9Calendar'){writerV9CalendarSettings(this.plugin,panel);writerV101CalendarExchangeSettings(this.plugin,panel);writerV107CalendarSettings(this.plugin,panel);
     }else if(id==='workspaceProfiles'){
       this.plugin.writerWorkspaceProfiles.renderSettings(panel);
     }else if(id==='cursor'){
@@ -45831,7 +44399,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV9ExplorerMerge(this.settings);
     writerV9SpacesMerge(this.settings);
     writerV9LockMerge(this.settings);
-    writerV9CalendarMerge(this.settings);
     writerV91SoundMerge(this.settings);
     writerV91ClickMerge(this.settings);
     writerV91FlexMerge(this.settings);
@@ -45847,7 +44414,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV10ToolboxMerge(this.settings);
     writerV101SpaceHistoryMerge(this.settings);
     writerV101SuiteMerge(this.settings);
-    writerV101CalendarExchangeMerge(this.settings);
     writerV102ImagesMerge(this.settings);
     writerV102AlignMerge(this.settings);
     writerWorkspaceMerge(this.settings);
@@ -45917,7 +44483,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       const registrations=[
         ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
-        ['calendar',()=>writerV83RegisterCalendar(this)],
         ['study',()=>writerV83RegisterStudy(this)],
         ['toolbar',()=>writerV9RegisterToolbar(this)],
         ['explorer',()=>writerV9RegisterExplorer(this)],
@@ -45940,7 +44505,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         ['toolbox',()=>writerV10RegisterToolbox(this)],
         ['space-history',()=>writerV101RegisterSpaceHistory(this)],
         ['enhancements',()=>writerV101RegisterEnhancements(this)],
-        ['calendar-exchange',()=>writerV101RegisterCalendarExchange(this)],
         ['images',()=>writerV102ImagesRegister(this)],
         ['alignment',()=>writerV102AlignRegister(this)],
       ];
@@ -46729,7 +45293,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   }
   rememberHotReloadSidebars(){
     const workspace=this.app.workspace;
-    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_CAL_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
+    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
     const leaves=[];
     for(const type of types)for(const leaf of workspace.getLeavesOfType(type)||[]){
       const element=leaf.containerEl;
@@ -46813,7 +45377,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     if(!snapshot||!Array.isArray(snapshot.leaves)||!Number.isFinite(snapshot.timestamp)||
       Date.now()-snapshot.timestamp>120000||snapshot.timestamp>Date.now())return;
     const workspace=this.app.workspace;
-    const allowed=new Set([VIEW,PROJECT_VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_CAL_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft']);
+    const allowed=new Set([VIEW,PROJECT_VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft']);
     const rank=side=>side==='left'?0:side==='right'?1:2;
     // Restore top-to-bottom groups and their tabs in their original order.
     const entries=snapshot.leaves.slice(0,30).map((value,index)=>({...value,index}))
@@ -46846,9 +45410,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
           if(entry.selected)leaf.view.selected=entry.selected;
           if(entry.structureTab)leaf.view.writerV7RCSubtab=entry.structureTab;
           if(entry.activeTab){leaf.view.activeTab=entry.activeTab;await leaf.view.render?.();}
-        }
-        if(entry.type===WRITER_V83_CAL_VIEW&&entry.anchor&&leaf.view){
-          leaf.view.anchor=entry.anchor;leaf.view.render?.();
         }
         if(entry.scrollTop&&leaf.view?.contentEl)leaf.view.contentEl.scrollTop=entry.scrollTop;
         if(entry.active&&side==='tab')activeTabs.push(leaf);

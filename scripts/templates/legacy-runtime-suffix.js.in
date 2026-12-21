@@ -1113,7 +1113,7 @@ class DictionarySettings extends PluginSettingTab{
   const groupIcons=Object.fromEntries(WRITER_SETTINGS_GROUPS.map(item=>[item.id,item.icon]));
   const sectionIcons={
    general:'settings',modules:'blocks',workspaceProfiles:'sliders-horizontal',diagnostics:'activity',
-   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Calendar:'calendar-days',v9Lock:'lock-keyhole',
+   homepage:'house',soundscapes:'headphones',v10Bookshelf:'library-big',v10Tools:'file-pen-line',writingWidgets:'columns-3',research:'book-marked',sessionDrafts:'notebook-pen',v9Pomodoro:'timer',v9Toolbar:'type',v9Explorer:'folder-tree',v9Spaces:'layers',v9Lock:'lock-keyhole',
    dictionary:'book-a',translation:'languages',assistant:'message-circle',projects:'notebook-pen',
    v7Worldbuilding:'globe',complements:'lightbulb',variants:'git-compare',
    writingProfiles:'scan-text',keyshots:'keyboard',
@@ -1213,7 +1213,6 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='v10Bookshelf'){writerV10BookshelfSettings(this.plugin,panel);
     }else if(id==='v10Tools'){writerV10ToolboxSettings(this.plugin,panel);writerV101EnhancementsSettings(this.plugin,panel,{includeAdvanced:false});writerNativeFloatingSettings(this.plugin,panel);
     }else if(id==='v9Lock'){writerV9LockSettings(this.plugin,panel);
-    }else if(id==='v9Calendar'){writerV9CalendarSettings(this.plugin,panel);writerV101CalendarExchangeSettings(this.plugin,panel);writerV107CalendarSettings(this.plugin,panel);
     }else if(id==='workspaceProfiles'){
       this.plugin.writerWorkspaceProfiles.renderSettings(panel);
     }else if(id==='cursor'){
@@ -1553,7 +1552,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV9ExplorerMerge(this.settings);
     writerV9SpacesMerge(this.settings);
     writerV9LockMerge(this.settings);
-    writerV9CalendarMerge(this.settings);
     writerV91SoundMerge(this.settings);
     writerV91ClickMerge(this.settings);
     writerV91FlexMerge(this.settings);
@@ -1569,7 +1567,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     writerV10ToolboxMerge(this.settings);
     writerV101SpaceHistoryMerge(this.settings);
     writerV101SuiteMerge(this.settings);
-    writerV101CalendarExchangeMerge(this.settings);
     writerV102ImagesMerge(this.settings);
     writerV102AlignMerge(this.settings);
     writerWorkspaceMerge(this.settings);
@@ -1639,7 +1636,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
       const registrations=[
         ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
-        ['calendar',()=>writerV83RegisterCalendar(this)],
         ['study',()=>writerV83RegisterStudy(this)],
         ['toolbar',()=>writerV9RegisterToolbar(this)],
         ['explorer',()=>writerV9RegisterExplorer(this)],
@@ -1662,7 +1658,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         ['toolbox',()=>writerV10RegisterToolbox(this)],
         ['space-history',()=>writerV101RegisterSpaceHistory(this)],
         ['enhancements',()=>writerV101RegisterEnhancements(this)],
-        ['calendar-exchange',()=>writerV101RegisterCalendarExchange(this)],
         ['images',()=>writerV102ImagesRegister(this)],
         ['alignment',()=>writerV102AlignRegister(this)],
       ];
@@ -2451,7 +2446,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
   }
   rememberHotReloadSidebars(){
     const workspace=this.app.workspace;
-    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_CAL_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
+    const types=[PROJECT_VIEW,VIEW,WRITER_TOOLS_VIEW,WRITER_V8_HOME_VIEW,WRITER_V83_STUDY_VIEW,WRITER_V9_SPACE_VIEW,'writer-virtual-content','writer-session-draft'];
     const leaves=[];
     for(const type of types)for(const leaf of workspace.getLeavesOfType(type)||[]){
       const element=leaf.containerEl;
@@ -2568,9 +2563,6 @@ module.exports=class AlansOfflineDictionary extends Plugin{
           if(entry.selected)leaf.view.selected=entry.selected;
           if(entry.structureTab)leaf.view.writerV7RCSubtab=entry.structureTab;
           if(entry.activeTab){leaf.view.activeTab=entry.activeTab;await leaf.view.render?.();}
-        }
-        if(entry.type===WRITER_V83_CAL_VIEW&&entry.anchor&&leaf.view){
-          leaf.view.anchor=entry.anchor;leaf.view.render?.();
         }
         if(entry.scrollTop&&leaf.view?.contentEl)leaf.view.contentEl.scrollTop=entry.scrollTop;
         if(entry.active&&side==='tab')activeTabs.push(leaf);

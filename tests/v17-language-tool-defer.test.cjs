@@ -2,7 +2,7 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const grammar=fs.readFileSync('src/integrations/grammar-companion.js','utf8');
+const grammar=fs.readFileSync('src/integrations/language-tool.js','utf8');
 const suffix=fs.readFileSync('scripts/templates/legacy-runtime-suffix.js.in','utf8');
 const bundle=fs.readFileSync('main.js','utf8');
 

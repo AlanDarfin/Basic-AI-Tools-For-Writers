@@ -56,12 +56,12 @@ function fixture(){
   replaceFiles:paths=>{files=paths.map(path=>new TFile(path));},
   flushSearch:()=>{for(const callback of [...timers.values()])callback();}};
 }
-test('homepage title is above full-width search and search remains above actions and calendar',()=>{
+test('homepage title is above full-width search and search remains above actions and widgets',()=>{
  const begin=source.indexOf('this.renderSearch(top);');
  const hero=source.indexOf("const hero=this.contentEl.createDiv({cls:'writer-v8-home-hero'})");
  const buttons=source.indexOf("const commands=this.contentEl.createDiv({cls:'writer-v8-home-quick-actions'");
- const clock=source.indexOf('writerV8HomeRenderCalendar(this,schedule)');
- assert.ok(hero>=0&&hero<begin&&begin<buttons&&buttons<clock);
+ const widgets=source.indexOf("const toolbar=this.contentEl.createDiv({cls:'writer-v903-widgets-toolbar'})");
+ assert.ok(hero>=0&&hero<begin&&begin<buttons&&buttons<widgets);
  const css=fs.readFileSync('styles.css','utf8');
  assert.match(css,/writer-v8-home-search-region/);
  assert.match(css,/writer-v901-home-result\.is-selected/);

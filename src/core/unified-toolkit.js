@@ -26,6 +26,7 @@ function writerV12Config(plugin){
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
  cfg.openCapturedNote=cfg.openCapturedNote!==false;
+ delete cfg.syncProvider;
  return cfg;
 }
 function writerV12On(plugin,key){

@@ -1046,13 +1046,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "modules",
-  "titlePt": "Galeria de mídias",
-  "titleEn": "Media gallery",
-  "descriptionPt": "Galeria local para imagens, vídeos, PDFs e áudio.",
-  "descriptionEn": "Local galleries for images, videos, PDFs and audio."
- },
- {
-  "id": "modules",
   "titlePt": "Menções",
   "titleEn": "Mentions",
   "descriptionPt": "Oculta menções de notas.",

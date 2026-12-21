@@ -217,12 +217,6 @@ function writerCompanionRender(plugin,root,context){
  const footer=root.createDiv({cls:'writer-companion-actions'});
  writerCompanionButton(footer,writerUi('Atualizar recursos','Refresh capabilities'),()=>writerCompanionRender(plugin,root,context));
 }
-function writerCompanionSyncSelector(plugin,panel){
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui habilita ações manuais. As rotinas automáticas continuam nas configurações do plugin original.','This selection enables manual actions. Automatic schedules remain in the original plugin settings.'))
-  .addDropdown(d=>{d.addOption('none',writerUi('Nenhum','None'));for(const item of writerCompanionCatalog().filter(item=>item.role==='sync'))d.addOption(item.id,item.name);
-   d.setValue(writerV12Config(plugin).syncProvider).onChange(async value=>{if(!WRITER_V12_SYNC.includes(value))return;writerV12Config(plugin).syncProvider=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();});});
-}
 function writerCompanionSettings(plugin,panel){
  const cfg=writerCompanionConfig(plugin);
  panel.createEl('h3',{text:writerUi('Compatibilidade entre plugins','Plugin compatibility')});

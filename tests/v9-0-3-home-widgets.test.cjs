@@ -30,7 +30,7 @@ test('widget actions support hiding, readding, and skipping hidden panels when m
  class ItemView{}
  const View=vm.runInNewContext(home+'\nWriterV8HomeView',{ItemView,writerUi:x=>x});
  const view=Object.create(View.prototype);
- view.plugin={settings:{v8Finish:{homeOrder:['continue','calendar','recent','random'],homeHidden:['calendar','random']}}};
+ view.plugin={settings:{v8Finish:{homeOrder:['continue','recent','random'],homeHidden:['random']}}};
  let saves=0,renders=0;view.saveSoon=()=>saves++;view.render=()=>renders++;
  view.setWidgetVisible('recent',false);assert.ok(view.plugin.settings.v8Finish.homeHidden.includes('recent'));
  view.setWidgetVisible('recent',true);assert.ok(!view.plugin.settings.v8Finish.homeHidden.includes('recent'));

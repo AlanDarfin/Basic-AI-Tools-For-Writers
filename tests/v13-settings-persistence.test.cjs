@@ -119,7 +119,7 @@ test('existing writable settings stay current while defaults and invalid values 
  const h=runtime({v12Toolkit:toolkit,v1011Study:study});
  assert.equal(h.api.writerV12Config(h.plugin),toolkit);
  assert.equal(h.api.writerV1011StudyCfg(h.plugin.settings),study);
- assert.equal(toolkit.palette,false);assert.equal(toolkit.maxTaskFiles,1000);assert.equal(toolkit.syncProvider,'none');
+ assert.equal(toolkit.palette,false);assert.equal(toolkit.maxTaskFiles,1000);assert.equal('syncProvider' in toolkit,false);
  assert.equal(study.enabled,false);assert.equal(study.root,'Estudos');assert.equal(study.daily,'Journal');assert.equal(study.maxRows,300);
  assert.equal(toolkit.legacy.keep,true);assert.equal(study.legacy.keep,true);
  for(const value of [null,[],true,'invalid']){

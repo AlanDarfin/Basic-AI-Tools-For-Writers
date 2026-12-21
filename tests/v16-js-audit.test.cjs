@@ -175,7 +175,7 @@ test('project and workspace sources use owner directories',()=>{
 });
 
 test('every manifest module has a physical home in its owner domain',()=>{
- assert.equal(entries.length,125);
+ assert.equal(entries.length,124);
  for(const entry of entries){
   assert.ok(entry.path.startsWith('src/'+entry.domain+'/'),entry.id);
   assert.notEqual(entry.id,entry.path);

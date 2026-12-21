@@ -49,7 +49,7 @@ Para atualizar manualmente, substitua os três arquivos da release juntos e reca
 | **Escrever um livro** | Capítulos e subcapítulos, quadros de cenas, escrita contínua, tarefas do projeto, recuperação local de rascunhos e compilação completa do manuscrito em Markdown. |
 | **Planejar uma história** | Personagens, lugares, compêndio, relações, cronologias, séries, metas e notas editoriais. |
 | **Escrever e editar notas** | Sugestões de palavras, atalhos do editor, aspas pareadas, meia-risca/travessão (`--` → `–`, `---` → `—`), substituições literais/regex imediatas ou após Espaço, restauração por Backspace, trechos reutilizáveis, memória do cursor e formatação Markdown. |
-| **Organizar o cofre** | Espaços de trabalho, coleções virtuais, página inicial, prévias de arquivos, calendários, tarefas, bancos locais e anotações em imagens. |
+| **Organizar o cofre** | Espaços de trabalho, coleções virtuais, página inicial, prévias de arquivos, tarefas, bancos locais e anotações em imagens. |
 | **Estudar e ler** | Cartões, revisão espaçada, rotina de estudos, estimativa de leitura, citações importadas e controles de voz. |
 | **Revisar textos** | Análise local de ritmo e repetições, dicionário ortográfico pessoal, LanguageTool opcional, comparação de versões e snapshots. |
 | **Usar IA quando precisar** | Definições, tradução, conversa, reescrita e comentários editoriais, com escolha de provedor e modelo por função. |
@@ -66,7 +66,7 @@ As categorias acompanham o trabalho que você está realizando:
 | **Aparência e painéis** | Página inicial, explorador, propriedades, imagens, mídia e widgets. |
 | **Escrita e edição** | Atalhos do editor, digitação, sugestões, posição do cursor, modelos e ações rápidas. |
 | **Markdown e formatação** | Barra, formatação de texto, listas, numeração, símbolos, sumários e padronização. |
-| **Organização e foco** | Espaços de trabalho, calendário, tarefas, bancos, temporizador, música e notas protegidas. |
+| **Organização e foco** | Espaços de trabalho, tarefas, bancos, temporizador, música e notas protegidas. |
 | **Livros e projetos** | Escrita de livros, biblioteca, navegação de capítulos, tarefas e construção do universo. |
 | **Revisão e versões** | Gramática, revisão com IA, comparações seletivas, reescrita e histórico. |
 | **Leitura e estudo** | Citações, tempo de leitura, voz, acessibilidade e revisão espaçada. |

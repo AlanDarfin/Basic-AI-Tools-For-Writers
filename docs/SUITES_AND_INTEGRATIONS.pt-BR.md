@@ -70,7 +70,6 @@ Use **Todas as seções** para abrir o índice por categoria. Na busca, use as s
 | Seção | O que configurar |
 | --- | --- |
 | **Espaços de trabalho** | Coleções por pasta, etiqueta e propriedades, com layouts próprios. |
-| **Calendário e eventos** | Agenda, importação e feeds de calendário. |
 | **Tarefas e captura** | Pesquise tarefas, organize pendências e capture ideias. |
 | **Tabelas e bancos de dados** | Visualizações, propriedades, consultas e criação de bases locais. |
 | **Comandos e inserção com /** | Composição por blocos e menu de comandos na escrita. |
@@ -133,7 +132,7 @@ Com texto selecionado, a revisão gramatical manual verifica apenas a seleção 
 
 ### Página inicial e espaços de trabalho
 
-A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, calendário, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia. **Início: abrir em nova aba** sempre cria uma aba da homepage; **Início: substituir aba atual** converte explicitamente a aba principal atual, sem reaproveitar uma homepage já aberta. **Início: atualizar widgets** redesenha todas as homepages abertas sem mudar configurações; **Início: fixar ou desafixar aba** impede que a navegação comum substitua a aba da homepage. O widget **Sessão de escrita** mostra a sessão ativa de um projeto com tempo, palavras e meta diária; pausar, retomar e encerrar são ações explícitas que abrem o projeto primeiro.
+A página inicial reúne busca aproximada (fuzzy) no cofre, ações rápidas e widgets configuráveis, como livros, notas recentes, favoritos, metas de escrita, citações e fotos locais. Título, ícone, aparência e visibilidade dos widgets são ajustáveis. Você pode escolher se ela abre em uma nova aba vazia. **Início: abrir em nova aba** sempre cria uma aba da homepage; **Início: substituir aba atual** converte explicitamente a aba principal atual, sem reaproveitar uma homepage já aberta. **Início: atualizar widgets** redesenha todas as homepages abertas sem mudar configurações; **Início: fixar ou desafixar aba** impede que a navegação comum substitua a aba da homepage. O widget **Sessão de escrita** mostra a sessão ativa de um projeto com tempo, palavras e meta diária; pausar, retomar e encerrar são ações explícitas que abrem o projeto primeiro.
 
 **Continuar escrevendo** retoma a última nota Markdown disponível; **Início: reabrir nota recente** pula a nota atual. Favoritos e recentes acompanham mudanças de pasta.
 
@@ -191,7 +190,7 @@ O painel de tarefas filtra Todas, Hoje, Atrasadas, Próximos sete dias e Sem pra
 
 O resumo mostra notas examinadas/total. **Busca incompleta** explica notas fora do limite configurado, falhas de leitura ou arquivos com mais de 250 tarefas válidas; apenas as primeiras 250 tarefas de cada arquivo são incluídas. **Opções de busca** abre **Tarefas e captura** para conferir o limite existente. Os limites não são aumentados automaticamente. Se uma atualização falhar, um aviso identifica os resultados anteriores mantidos.
 
-As ações separadas de captura de nota e brainstorm criam novas notas Markdown quando solicitadas, nas pastas configuradas em **Tarefas e captura**. É possível salvar sem abrir a nota criada e usar Ctrl+Enter ou ⌘+Enter. Nos rascunhos temporários, o mesmo atalho salva uma cópia; salvar novamente o mesmo texto reaproveita a nota e descartar exige confirmação. Entradas do calendário, importação/exportação local de iCalendar e feeds opcionais têm controles próprios. Atualizar feeds pode acessar automaticamente as URLs configuradas quando você ativa o recurso.
+As ações separadas de captura de nota e brainstorm criam novas notas Markdown quando solicitadas, nas pastas configuradas em **Tarefas e captura**. É possível salvar sem abrir a nota criada e usar Ctrl+Enter ou ⌘+Enter. Nos rascunhos temporários, o mesmo atalho salva uma cópia; salvar novamente o mesmo texto reaproveita a nota e descartar exige confirmação.
 
 Os estudos usam cartões em notas marcadas com `#flashcards`, no formato `Pergunta::Resposta`, cartões reversíveis `A:::B` e lacunas aceitas. O agendamento oferece as opções implementadas de SM-2 e FSRS-4.5. Importação/exportação TSV permite trocar arquivos de texto compatíveis com Anki; não é uma conexão em tempo real com a coleção do Anki. Rotinas de estudo incluem criação sob demanda de notas de aulas/diário, lembretes e blocos de horário.
 
@@ -236,7 +235,6 @@ O suporte a plugins não tem uma página separada de configurações. Configure 
 | **Pandoc** | Exportações no computador exigem o executável separado. Ele pode acessar recursos locais ou remotos referenciados no documento. PDF pode exigir outro mecanismo. |
 | **Voz do dispositivo e voz online** | A voz do dispositivo usa as opções expostas pelo navegador/sistema; disponibilidade e funcionamento offline dependem da voz. A leitura online Edge envia texto a um endpoint externo de consumo, não documentado, que pode mudar. |
 | **Música e sons de digitação** | A rádio web no computador usa incorporações do YouTube e pode ser bloqueada pelo serviço. Áudio local fica no cofre. Baixar pacotes de sons contata a origem remota quando solicitado. |
-| **Feeds de calendário** | Assinaturas HTTPS ativas contatam as URLs configuradas manualmente ou pela opção de atualização automática. Importações são locais; o Basic não altera o feed de origem. |
 | **Surfing e navegação web** | Com Surfing instalado no computador, a página inicial pode usar o cabeçalho nativo dele. Outras opções configuradas usam o Web Viewer nativo ou um navegador externo. Links no celular usam o navegador do sistema. Páginas e imagens remotas fazem suas solicitações normais de rede. |
 | **Integrações de sincronização** | O Basic descobre e encaminha comandos sob demanda para plugins instalados separadamente, incluindo integrações Git, Syncthing e FIT. Autenticação, transferências e rotinas automáticas continuam nesses plugins. Escolher um provedor no Basic não suspende os demais. |
 

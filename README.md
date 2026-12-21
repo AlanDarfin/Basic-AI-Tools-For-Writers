@@ -12,7 +12,7 @@ Task scans exclude checkboxes inside note properties, comments and code fences, 
 
 **Drop caps and exports:** append `{dropcap}` (or `{capitular}`) to a paragraph to enlarge its first letter, optionally combined with `{j}`, `{l}`, `{c}` or `{r}` (e.g. `Once upon a time... {j} {dropcap}`). Default prose justification can be disabled under **Text and heading alignment**. Pandoc HTML and EPUB exports include matching Basic CSS; other export formats preserve content and structural markers but may need custom templates for the same appearance.
 
-**18.0.0:** safer AI writing variants, Markdown-preserving alternatives, clearer revision history and restore previews. [Release notes](docs/releases/18.0.0.md).
+**18.0.0:** safer AI writing variants, Markdown-preserving alternatives, clearer revision history and restore previews. Retires the standalone calendar module, generic third-party compatibility layer, synchronization subsystem and Media Gallery; keeps dedicated LanguageTool and translation connections, Social Post Cards and Fictional Chats. [Release notes](docs/releases/18.0.0.md).
 
 **17.5.0:** expanded LanguageTool controls, per-note grammar preferences, integration selection, responsive suggestions and diagnostics. [Release notes](docs/releases/17.5.0.md).
 
@@ -144,7 +144,7 @@ Configure a connection under **Artificial intelligence → AI connections**, the
 
 Typing in the dictionary searches saved Markdown entries. **Define word** or Enter requests an online definition; **Save definition** stores the result. Translation uses its own provider and languages, and translating a file creates a separate Markdown copy. The assistant keeps a failed message draft for retrying. Review suggestions change a note when you accept them.
 
-Automatic grammar checks and inline AI can transmit text while you write when those features are enabled. Review their controls before turning them on. See [connections and data use](docs/SUITES_AND_INTEGRATIONS.en.md#connections-and-data-use) for LanguageTool, speech, radio, citations, browsing and synchronization.
+Automatic grammar checks and inline AI can transmit text while you write when those features are enabled. Review their controls before turning them on. See [connections and data use](docs/SUITES_AND_INTEGRATIONS.en.md#connections-and-data-use) for LanguageTool, speech, radio, citations and browsing.
 
 ## Data and privacy
 
@@ -152,7 +152,6 @@ Automatic grammar checks and inline AI can transmit text while you write when th
 - Recovery copies, snapshots and exported copies may contain plaintext from your notes. Protect the vault, plugin data and backups according to your needs.
 - Protected notes encrypt the content of newly created files with AES-256-GCM. Filenames remain visible and lost passwords cannot be recovered. Interface locks and folder focus provide visual privacy, not file encryption.
 - External AI, remote grammar checking, online speech, radio and remote images use network services. Browser/OS speech voices are not guaranteed to work offline.
-- Optional synchronization dispatches commands to separately installed plugins. Choosing a provider in Basic does not stop another plugin's automatic synchronization.
 
 Read the [security and data-handling details](SECURITY.md) before using external services or encrypted notes.
 

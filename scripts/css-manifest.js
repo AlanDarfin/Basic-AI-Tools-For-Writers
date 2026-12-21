@@ -42,7 +42,6 @@ const entries=Object.freeze([
  Object.freeze({path:'features/v13-7-settings.css',category:'features'}),
  Object.freeze({path:'editor/v13-7-typewriter.css',category:'editor'}),
  Object.freeze({path:'features/v13-7-review.css',category:'features'}),
- Object.freeze({path:'features/v13-8-companions.css',category:'features'}),
  Object.freeze({path:'compat/v13-8-grammar-compat.css',category:'compat'}),
  Object.freeze({path:'native/v13-9-native-focus.css',category:'native'}),
  Object.freeze({path:'native/v13-9-native-tasks.css',category:'native'}),

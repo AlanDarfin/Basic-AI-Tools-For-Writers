@@ -6,8 +6,8 @@
 - **1.8.0–2.0.0:** retained dictionary, AI providers, translations, selection tools, English/Portuguese UI and Longform-compatible project notes.
 - **3.x–4.x:** retained autocomplete, variants, snapshots, grammar, templates, TTS and independent module switches.
 - **5.x–6.x:** retained Markdown extensions, editor helpers, Longform hierarchy and project/chapter navigation.
-- **7.x–8.3:** retained compendium, worldbuilding, calendars, study tools, homepage and writing blocks.
-- **9.0.0:** new customizable editing toolbar, native Explorer personalizations, Smart Spaces, redesigned calendar and Obsidian-native settings group.
+- **7.x–8.3:** retained compendium, worldbuilding, calendar (historical; retired in the v18 writing-first cleanup), study tools, homepage and writing blocks.
+- **9.0.0:** new customizable editing toolbar, native Explorer personalizations, Smart Spaces, redesigned calendar (historical; no longer shipped) and Obsidian-native settings group.
 
 ## Feature comparison to reference projects
 
@@ -23,21 +23,21 @@ These are **independent feature adaptations**; no upstream code is vendored. Ori
 | Edge TTS | Multilingual reading | System and optional network engine | Remote protocol may change, requires consent |
 | Keyshots, Easy Typing, Smart Typography, Pandoc Syntax, Extended Syntax | Editor helper functions | Independently configurable writing modules | Upstream command coverage varies |
 | StoryLine, Storyteller Suite, Folder Notes, BookNav / NoteChain | Scene planner, compendium, folder notes, chapter navigation | Independent project and folder workflows | Upstream formats/features vary; avoid simultaneous auto-modification |
-| Full Calendar (archived) + Remastered | Calendar in Markdown | Month, week, day, three days, agenda, sidebar, recurring event exceptions | No Google/CalDAV sync; no claim of upstream recurring event compatibility |
+| Full Calendar (archived) + Remastered | Historical calendar in Markdown (retired in v18) | Month, week, day, three days, agenda, sidebar, recurring event exceptions | No Google/CalDAV sync; no claim of upstream recurring event compatibility |
 | Spaced Repetition | Study module | Local Q/A, cloze and review scheduling | Not full upstream scheduling/features |
 | cMenu | Markdown editing toolbar | 27 actions, custom order, module switch and mobile opt-in | Does not import custom upstream cMenu commands |
 | Make.md | Native explorer and organization | Per-file icons/colors, folder cards/list, virtual Smart Spaces | No complete Make.md databases, formulas, rollups, Flow or full Spaces engine |
-| Harbor / homepage concepts | Landing workspace | Search, clock/calendar, icons, recent files, local shortcuts | Does not replace Obsidian core search or tabs |
+| Harbor / homepage concepts | Landing workspace | Search, icons, recent files, local shortcuts | Does not replace Obsidian core search or tabs |
 
 ## UI audit
 
 **Rules:** default to Obsidian's `--background-*`, `--text-*`, `--interactive-accent`, `--font-*`, `--radius-*` and spacing tokens; keep rules scoped to Basic-owned surfaces; do not restyle other plugins' modals, notes or native file lists; preserve keyboard focus, readable labels, compact 720p/mobile layouts, theme contrast and native mobile editing.
 
 **Actions in v9:**
-- Separated homepage, toolbar, Explorer, Spaces and calendar configuration from the General tab into a Customization group.
+- Separated homepage, toolbar, Explorer and Spaces configuration from the General tab into a Customization group.
 - Added final scoped design-system CSS for consistent cards, tabs, form controls and focus indicators.
 - Reworked Explorer observer from the entire workspace to Explorer containers and stopped redundant icon reconstruction.
-- Kept calendar navigation/sidebar **inside** the calendar view, not a second Obsidian side panel.
+- Historical calendar navigation/sidebar stayed **inside** its view, not a second Obsidian side panel.
 - Mobile cMenu-inspired toolbar disabled by default; module toggles preserve user data.
 
 ## Data, security, lifecycle and accessibility
@@ -46,7 +46,7 @@ These are **independent feature adaptations**; no upstream code is vendored. Ori
 - Network AI/TTS/LanguageTool remain independent opt-in features and may send text to a provider when enabled. Never store credentials in Markdown.
 - Existing user notes, Longform data, local history and dictionary content should not be rewritten automatically by migration.
 - On plugin reload, sidebar snapshot restoration remains; test hot reload with multiple docked panels.
-- Calendar and Smart Spaces use virtual filtering, not a new persistent database or external sync.
+- The retired calendar and Smart Spaces used virtual filtering, not a new persistent database or external sync.
 - Full syntax, source/bundle synchronization, CSS community lint, package metadata and regression checks run in GitHub Actions.
 - **Limits of automated tests:** no actual Obsidian Desktop, Android WebView, screen reader or arbitrary third-party theme instance in CI. Manual acceptance in those environments is still recommended.
 

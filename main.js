@@ -30791,7 +30791,7 @@ function writerV112SidebarWire(plugin,side,entries,bar){
 // v3 module: src/v12/unified-toolkit.js
 /* Basic v12: compatibility-first toolkit integrations.
  * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
- * Syncthing Integration/Manager, Obsidian Git and FIT. No upstream code vendored.
+ * Native writing utilities; no third-party sync adapters are bundled.
  * Native features operate without companion plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
@@ -30800,12 +30800,7 @@ const WRITER_V12_COMPANIONS=[
  {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
  {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
  {id:'dropit',name:'dropit',role:'transfer',mobile:true},
- {id:'syncthing-integration',name:'Syncthing Integration',role:'sync',mobile:true},
- {id:'syncthing-manager',name:'Syncthing Manager',role:'sync',mobile:true},
- {id:'obsidian-git',name:'Obsidian Git',role:'sync',mobile:true},
- {id:'fit',name:'FIT',role:'sync',mobile:true}
 ];
-const WRITER_V12_SYNC=['none','syncthing-manager','syncthing-integration','obsidian-git','fit'];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};
@@ -30813,11 +30808,10 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,syncProvider:'none',maxTaskFiles:250,
+  folderFocus:true,integrations:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
- if(!WRITER_V12_SYNC.includes(cfg.syncProvider))cfg.syncProvider='none';
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
@@ -31257,33 +31251,6 @@ function writerV12RegisterFocus(plugin){
  plugin._writerV12FocusSession={refresh:run,stop};plugin.register(stop);
  workspace.onLayoutReady?.(()=>{if(!stopped)run();});
 }
-function writerV12ConflictViewer(plugin){
- const files=plugin.app.vault.getFiles().filter(file=>/\.sync-conflict-/i.test(file.name)).slice(0,100);
- const modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Conflitos Syncthing · somente leitura','Syncthing conflicts · read-only'));
- modal.contentEl.createEl('p',{text:files.length+' '+writerUi('arquivos de conflito encontrados. Nenhum será apagado ou mesclado.','conflict files found. None will be deleted or merged.')});
- for(const file of files){
-  const button=modal.contentEl.createEl('button',{text:file.path,attr:{type:'button',style:'display:block;width:100%;text-align:left;margin:6px 0;'}});
-  button.addEventListener('click',async()=>{
-   if(file.extension!=='md'&&file.extension!=='txt'){new Notice(writerUi('Abra o arquivo manualmente para comparar.','Open the file manually to compare.'));return;}
-   const child=new Modal(plugin.app);
-   child.titleEl.setText(file.name);
-   const originalPath=file.path.replace(/\.sync-conflict-[^.]+(?=\.[^.]+$)/i,'');
-   const original=plugin.app.vault.getAbstractFileByPath(originalPath);
-   const max=50000;
-   for(const [name,source] of [[writerUi('Conflito','Conflict'),file],[writerUi('Original','Original'),original]]){
-    child.contentEl.createEl('h4',{text:name});
-    const data=source?.extension===file.extension?await plugin.app.vault.cachedRead(source).catch(()=>null):null;
-    const pre=child.contentEl.createEl('pre',{text:data===null?writerUi('Não encontrado','Not found'):data.slice(0,max)});
-    pre.style.cssText='white-space:pre-wrap;max-height:25vh;overflow:auto;';
-   }
-   child.contentEl.createEl('p',{text:writerUi('Compare e resolva manualmente; Basic não altera os arquivos de conflito.','Compare and resolve manually; Basic does not change conflict files.')});
-   child.open();
-  });
- }
- modal.open();
-}
-
 function writerV12BasicTools(plugin,modal){
  const all=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
  const prefix=(plugin.manifest?.id||'basic-ai-tool-for-writers')+':';
@@ -31304,9 +31271,6 @@ function writerV12BasicTools(plugin,modal){
    .addEventListener('click',()=>plugin.app.commands.executeCommandById(action.command.id));
 }
 
-function writerV12OpenIntegrationHub(plugin,role){
- if(role==='sync'&&typeof writerCompanionOpen==='function')return writerCompanionOpen(plugin,'sync');
-}
 function writerV12Templates(plugin,editor){
  if(!editor)return;
  const templates=[
@@ -31329,7 +31293,6 @@ function writerV12Templates(plugin,editor){
 function writerV12Register(plugin){
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
- command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));
  command('v12-tasks','Tarefas: localizar em notas','Tasks: find in notes',()=>void writerV12OpenTasks(plugin));
  command('v12-capture','Captura: guardar na Inbox local','Capture: save to local inbox',()=>writerV12Capture(plugin,false));
  command('v12-brainstorm','Ideias: criar brainstorm local','Ideas: create local brainstorm',()=>writerV12Capture(plugin,true));
@@ -31348,8 +31311,8 @@ function writerV12Settings(plugin,panel){
  const cfg=writerV12Config(plugin);
  panel.createEl('h3',{text:writerUi('Ações rápidas e utilitários','Quick actions and utilities')});
  panel.createEl('p',{cls:'setting-item-description',text:writerUi(
-  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes. Sincronização externa e criptografia não são duplicadas.',
-  'Reuses existing formatting, TTS, explorer, Spaces and AI. External sync and encryption engines are not duplicated.')});
+  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes.',
+  'Reuses existing formatting, TTS, explorer, Spaces and AI.')});
  for(const [key,pt,en] of [
   ['enabled','Ativar ações rápidas e utilitários','Enable quick actions and utilities'],
   ['palette','Paleta de formatação','Formatting palette'],
@@ -31363,8 +31326,6 @@ function writerV12Settings(plugin,panel){
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Central de sincronização','Synchronization center'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open')).onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
 }
 
 // v3 module: src/v12/secure-notes.js
@@ -32639,32 +32600,7 @@ function writerV1201SettingsReader(plugin,panel){
 }
 function writerV1201SettingsConnections(plugin,panel){
  if(typeof writerCompanionSettings==='function')return writerCompanionSettings(plugin,panel);
- const cfg=writerV12Config(plugin);
- panel.createEl('h3',{text:writerUi('Integrações e sincronização','Integrations and synchronization')});
- writerV1201SettingToggle(plugin,panel,'integrations','Central de integrações','Integration center',
-  ['Comandos dos plugins externos exigem instalação separada.','External plugin commands require separate installation.']);
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui não desativa sincronizadores externos automáticos.',
-   'Selecting a provider does not disable external automatic sync jobs.'))
-  .addDropdown(d=>{
-   for(const id of WRITER_V12_SYNC){
-    const label=id==='none'?writerUi('Nenhum','None'):WRITER_V12_COMPANIONS.find(x=>x.id===id)?.name||id;
-    d.addOption(id,label);
-   }
-   d.setValue(cfg.syncProvider).onChange(async value=>{cfg.syncProvider=value;await plugin.saveSettings();});
-  });
- for(const item of WRITER_V12_COMPANIONS){
-  const installed=writerV12CompanionInstalled(plugin,item.id);
-  new Setting(panel).setName(item.name).setDesc(installed?
-   writerUi('Plugin externo instalado e ativo.','External plugin installed and active.'):
-   writerUi('Exige instalar e ativar o plugin original.','Requires installing and enabling the original plugin.'));
- }
- new Setting(panel).setName(writerUi('Sincronização manual','Manual synchronization'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
-   .onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
- new Setting(panel).setName(writerUi('Inspecionar conflitos','Inspect conflicts'))
-  .addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect'))
-   .onClick(()=>writerV12ConflictViewer(plugin)));
+ panel.createEl('p',{cls:'setting-item-description',text:writerUi('As conexões com plugins externos foram desativadas nesta versão.','External plugin connections are disabled in this version.')});
 }
 function writerV1201SettingsSuite(plugin,panel,id){
  const functions={
@@ -39884,7 +39820,6 @@ const WRITER_COMPANION_NOTES=[
   revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
   settingsTabId:'dropit',mobile:true,viewTypes:[],
   actions:[
-   {id:'sync',pt:'Receber agora',en:'Receive now',command:'dropit:sync',effect:'network'},
    {id:'send-note',pt:'Enviar nota atual',en:'Send current note',command:'dropit:send-note',effect:'send',requiresEditor:true},
    {id:'send-selection',pt:'Enviar seleção',en:'Send selection',command:'dropit:send-selection',effect:'send',requiresEditor:true,requiresSelection:true},
    {id:'process-note',pt:'Processar nota com regra do dropit',en:'Process note with a dropit rule',command:'dropit:process-note',effect:'process',requiresEditor:true,desktopOnly:true},
@@ -40041,158 +39976,6 @@ function writerCompanionSnailkitRegister(plugin,isEnabled=()=>true){
  }
  plugin?.register?.(stop);
  refresh();return {refresh,stop};
-}
-
-// v3 module: src/v13/companion-sync.js
-/**
- * Contracts observed in the original companion sources; no upstream code is copied.
- * Commands keep the companion's own editor checks, settings and transport lifecycle.
- * Registration and snapshots never invoke a command, transport, shell or sync task.
- */
-const WRITER_COMPANION_SYNC=[
- {
-  id:'syncthing-integration',name:'Syncthing Integration',role:'sync',
-  repository:'https://github.com/LBF38/obsidian-syncthing-integration',
-  revision:'12ca9b8bdb60a5d6527894aec802be11da06e3c8',license:'MIT',version:'2.4.0',
-  minAppVersion:'1.0.0',mobile:true,settingsTabId:'syncthing-integration',viewTypes:[],
-  descriptionPt:'Conflitos, diferenças e configuração do Syncthing nas telas originais. Este plugin não oferece um comando de sincronização manual.',
-  descriptionEn:'Syncthing conflicts, differences and configuration in the original dialogs. This plugin does not expose a manual sync command.',
-  panels:[
-   {id:'conflicts',pt:'Abrir conflitos',en:'Open conflicts',command:'syncthing-integration:syncthing-conflicts-modal'}
-  ],
-  actions:[
-   {id:'conflicts',pt:'Abrir conflitos',en:'Open conflicts',command:'syncthing-integration:syncthing-conflicts-modal',kind:'inspect',effect:'inspect'},
-   {id:'diff',pt:'Comparar nota atual',en:'Compare current note',command:'syncthing-integration:syncthing-diff-modal',kind:'inspect',effect:'inspect',requiresEditor:true},
-   {id:'configuration',pt:'Abrir configuração do Syncthing',en:'Open Syncthing configuration',command:'syncthing-integration:syncthing-configuration-modal',kind:'network',effect:'network'},
-   {id:'settings',pt:'Abrir configurações da integração',en:'Open integration settings',command:'syncthing-integration:syncthing-plugin-settings',kind:'panel',effect:'panel'}
-  ]
- },
- {
-  id:'syncthing-manager',name:'Syncthing Manager',role:'sync',
-  repository:'https://github.com/gustjose/obsidian-syncthing-manager',
-  revision:'0e1e612982b21a27323e2f62a228689cdcdc6a13',license:'MIT',version:'1.4.5',
-  minAppVersion:'1.11.4',mobile:true,settingsTabId:'syncthing-manager',viewTypes:['syncthing-view'],
-  statusEvents:['syncthing:status-changed'],
-  descriptionPt:'Painel, versões e diagnóstico do Syncthing. A leitura do estado usa apenas informações já mantidas pelo plugin.',
-  descriptionEn:'Syncthing dashboard, versions and diagnostics. Status reads only information already maintained by the plugin.',
-  panels:[
-   {id:'dashboard',pt:'Abrir painel do Syncthing',en:'Open Syncthing dashboard',command:'syncthing-manager:open-syncthing-view',viewType:'syncthing-view'}
-  ],
-  actions:[
-   {id:'dashboard',pt:'Abrir painel do Syncthing',en:'Open Syncthing dashboard',command:'syncthing-manager:open-syncthing-view',viewType:'syncthing-view',kind:'panel',effect:'panel'},
-   {id:'versions',pt:'Ver versões da nota atual',en:'View current note versions',command:'syncthing-manager:view-file-versions',kind:'network',effect:'network',requiresEditor:true},
-   {id:'scan',pt:'Solicitar sincronização agora',en:'Request sync now',command:'syncthing-manager:syncthing-force-scan',kind:'sync',effect:'sync'},
-   {id:'test-connection',pt:'Testar conexão',en:'Test connection',command:'syncthing-manager:test-syncthing-connection',kind:'network',effect:'network'},
-   {id:'diagnostics',pt:'Abrir diagnóstico de conexão',en:'Open connection diagnostics',command:'syncthing-manager:copy-debug-info',kind:'network',effect:'network'}
-  ]
- },
- {
-  id:'obsidian-git',name:'Obsidian Git',role:'sync',
-  repository:'https://github.com/Vinzent03/obsidian-git',
-  revision:'8d1144aef2d41ffca6245a60199656e7a0c5ab17',license:'MIT',version:'2.43.0',
-  minAppVersion:'1.13.0',mobile:true,settingsTabId:'obsidian-git',
-  viewTypes:['git-view','git-history-view','diff-view','split-diff-view','git-read-only-file-view'],
-  statusEvents:['obsidian-git:refreshed','obsidian-git:repository-state-changed'],
-  descriptionPt:'Controle de versão, histórico e diferenças. No celular, as operações dependem do backend Git disponível e inicializado pelo plugin.',
-  descriptionEn:'Source control, history and differences. On mobile, operations depend on the Git backend being available and initialized by the plugin.',
-  panels:[
-   {id:'source-control',pt:'Abrir controle de versão',en:'Open source control',command:'obsidian-git:open-git-view',viewType:'git-view'},
-   {id:'history',pt:'Abrir histórico',en:'Open history',command:'obsidian-git:open-history-view',viewType:'git-history-view'}
-  ],
-  actions:[
-   {id:'source-control',pt:'Abrir controle de versão',en:'Open source control',command:'obsidian-git:open-git-view',viewType:'git-view',kind:'panel',effect:'panel'},
-   {id:'history',pt:'Abrir histórico',en:'Open history',command:'obsidian-git:open-history-view',viewType:'git-history-view',kind:'panel',effect:'panel'},
-   {id:'diff',pt:'Comparar nota atual',en:'Compare current note',command:'obsidian-git:open-diff-view',kind:'inspect',effect:'inspect',requiresEditor:true,requiresReady:true},
-   {id:'changed-files',pt:'Listar arquivos alterados',en:'List changed files',command:'obsidian-git:list-changed-files',kind:'inspect',effect:'inspect',requiresReady:true},
-   {id:'fetch',pt:'Buscar referências remotas',en:'Fetch remote references',command:'obsidian-git:fetch',kind:'network',effect:'network',requiresReady:true},
-   {id:'pull',pt:'Receber alterações remotas',en:'Pull remote changes',command:'obsidian-git:pull',kind:'sync',effect:'sync',requiresReady:true},
-   {id:'push',pt:'Enviar commits existentes',en:'Push existing commits',command:'obsidian-git:push2',kind:'sync',effect:'sync',requiresReady:true},
-   {id:'commit-and-sync',pt:'Criar commit e sincronizar',en:'Commit and sync',command:'obsidian-git:push',kind:'sync',effect:'sync',requiresReady:true}
-  ]
- },
- {
-  id:'fit',name:'FIT',role:'sync',repository:'https://github.com/joshuakto/fit',
-  revision:'e0b7af61393ef9cb973fc01d431b24fd2e9877fc',license:'MIT',version:'1.5.0',
-  minAppVersion:'1.11.4',mobile:true,settingsTabId:'fit',viewTypes:[],
-  descriptionPt:'Sincronização com GitHub e explicação do estado na janela original do FIT. Consultar o estado completo pode acessar o servidor.',
-  descriptionEn:'GitHub sync and status explanations in FIT’s original dialog. Inspecting full status may contact the server.',
-  panels:[],
-  actions:[
-   {id:'explain-status',pt:'Consultar e explicar estado',en:'Inspect and explain status',command:'fit:fit-explain-status',kind:'network',effect:'network'},
-   {id:'sync',pt:'Sincronizar com FIT',en:'Sync with FIT',command:'fit:fit-sync',kind:'sync',effect:'sync'}
-  ]
- }
-];
-
-function writerCompanionSyncInstance(plugin,id){
- try{
-  if(!WRITER_COMPANION_SYNC.some(item=>item.id===id))return null;
-  if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,id))return null;
-  return plugin?.app?.plugins?.plugins?.[id]||null;
- }catch(_){return null;}
-}
-
-/**
- * Availability is observed, never probed by executing a native callback.
- * The common manager additionally checks module/preferences, selected sync provider
- * and editor context immediately before dispatching an explicit user action.
- */
-function writerCompanionSyncActionAvailable(plugin,id,actionId){
- try{
-  const descriptor=WRITER_COMPANION_SYNC.find(item=>item.id===id);
-  const action=descriptor?.actions.find(item=>item.id===actionId);
-  if(!action)return false;
-  const companion=writerCompanionSyncInstance(plugin,id);
-  if(!companion)return false;
-  const command=plugin?.app?.commands?.commands?.[action.command];
-  if(!command||!['callback','checkCallback','editorCallback','editorCheckCallback'].some(key=>typeof command[key]==='function'))return false;
-  if(id==='obsidian-git'&&action.requiresReady&&(companion.gitReady!==true||companion.repositoryMissing===true))return false;
-  return true;
- }catch(_){return false;}
-}
-
-/**
- * Redacted cached snapshot only. No native settings, credentials, hostnames,
- * repository paths, device names, file lists, logs or transport methods are read.
- * lastSync is a native time label (Syncthing Manager) or epoch milliseconds (FIT).
- */
-function writerCompanionSyncStatus(plugin,id){
- const companion=writerCompanionSyncInstance(plugin,id);
- if(!companion)return {status:'unavailable'};
- try{
-  if(id==='syncthing-manager'){
-   const statuses={conectado:'synced',sincronizando:'syncing',escutando:'listening',pausado:'paused',
-    'pausado-remoto':'remote-paused','aguardando-dispositivos':'waiting',desconectado:'offline',
-    erro:'error',configurando:'setup',desconhecido:'unknown'};
-   const currentStatus=companion.currentStatus;
-   const result={status:typeof currentStatus==='string'&&Object.prototype.hasOwnProperty.call(statuses,currentStatus)?statuses[currentStatus]:'unknown'};
-   const paused=companion.isPaused,count=companion.connectedDevices,lastSync=companion.lastSyncTime;
-   if(typeof paused==='boolean')result.paused=paused;
-   if(Number.isSafeInteger(count)&&count>=0)result.connectedDevicesCount=count;
-   if(typeof lastSync==='string'&&/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?:\s?[ap]\.?m\.?)?$/i.test(lastSync))result.lastSync=lastSync;
-   return result;
-  }
-  if(id==='obsidian-git'){
-   const state=companion.state;
-   if(companion.repositoryMissing===true)return {status:'setup'};
-   if(state?.offlineMode===true)return {status:'offline'};
-   if(state?.mergeInProgress===true)return {status:'conflict'};
-   // GitOperation is the source enum idle=0, pull=1, commit=2, push=3,
-   // fetch=4, checkout=5. Unknown values remain unknown on future versions.
-   const operation=state?.operation;
-   if(Number.isInteger(operation)&&operation>=1&&operation<=5)return {status:'syncing'};
-   return {status:companion.gitReady===true&&operation===0?'idle':'unknown'};
-  }
-  if(id==='fit'){
-   const active=companion.fitSync?.isActive;
-   const result={status:active===true?'syncing':active===false?'idle':'unknown'};
-   const lastSync=companion.localStore?.lastSyncedAt;
-   if(Number.isSafeInteger(lastSync)&&lastSync>0&&lastSync<=8640000000000000)result.lastSync=lastSync;
-   return result;
-  }
- }catch(_){return {status:'unknown'};}
- // Syncthing Integration exposes dialogs, not a verified cached status contract.
- return {status:'unknown'};
 }
 
 // v3 module: src/v13/grammar-companion.js
@@ -40794,7 +40577,6 @@ let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
 function writerCompanionCatalog(){
  const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
   typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
-  typeof WRITER_COMPANION_SYNC!=='undefined'?WRITER_COMPANION_SYNC:[],
   typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
  // The sync modal refreshes periodically; layout and service adapters are event-driven.
  // The audited catalog is static; rebuild only when a source array is replaced.
@@ -40836,8 +40618,6 @@ function writerCompanionActionAvailable(plugin,item,action){
  if(item.id==='languagetool'&&typeof writerLanguageToolEnabled==='function'&&!writerLanguageToolEnabled(plugin))return false;
  if(action.requiresSetting&&plugin.app.plugins.plugins[item.id]?.settings?.[action.requiresSetting]!==true)return false;
  if(action.module&&typeof writerModuleOn==='function'&&!writerModuleOn(plugin,action.module))return false;
- if(item.role==='sync'&&typeof writerCompanionSyncActionAvailable==='function'&&
-  !writerCompanionSyncActionAvailable(plugin,item.id,action.id))return false;
  return true;
 }
 function writerCompanionEditorContext(plugin){
@@ -40854,9 +40634,6 @@ async function writerCompanionRun(plugin,id,actionId,context){
  if(!action||!writerCompanionActionAvailable(plugin,item,action))return false;
  if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
   new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
- }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id){
-  new Notice(writerUi('Selecione este provedor de sincronização primeiro.','Select this synchronization provider first.'));return false;
  }
  if(action.requiresEditor){
   const saved=context||writerCompanionEditorContext(plugin),live=plugin.app.workspace.getLeavesOfType?.('markdown')||[];
@@ -40876,7 +40653,6 @@ async function writerCompanionRun(plugin,id,actionId,context){
    !(plugin.app.workspace.getLeavesOfType?.('markdown')||[]).includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||
    saved.leaf.view.file?.path!==saved.path||action.requiresSelection&&!saved.editor.getSelection?.().trim())return false;
  }
- if(item.role==='sync'&&['sync','network'].includes(action.effect)&&writerV12Config(plugin).syncProvider!==id)return false;
  try{
   // Obsidian returns dispatch success, not a promise for the companion's transport.
   return plugin.app.commands.executeCommandById(action.command)!==false;
@@ -40971,11 +40747,6 @@ function writerCompanionStatus(plugin,item){
  if(!instance)return writerUi('Instale e ative o plugin original','Install and enable the original plugin');
  if(!writerCompanionEnabled(plugin,item.id))return writerUi('Compatibilidade desligada no Basic','Compatibility disabled in Basic');
  const version=instance.manifest?.version||'?';
- if(item.role==='sync'&&typeof writerCompanionSyncStatus==='function'){
-   const status=writerCompanionSyncStatus(plugin,item.id);
-   const labels={setup:['Configure o provedor','Set up provider'],offline:['Sem conexão','Offline'],syncing:['Sincronizando','Syncing'],synced:['Sincronizado','Synced'],idle:['Pronto','Ready'],paused:['Pausado','Paused'],'remote-paused':['Pausado em outro dispositivo','Paused on another device'],conflict:['Conflito','Conflict'],error:['Erro de conexão','Connection error'],waiting:['Aguardando dispositivos','Waiting for devices'],listening:['Aguardando alterações','Listening for changes']};
-   if(labels[status?.status])return version+' · '+writerUi(...labels[status.status]);
- }
  return version+' · '+writerUi('Ativo','Active');
 }
 function writerCompanionButton(root,text,callback,disabled=false){
@@ -40985,10 +40756,10 @@ function writerCompanionButton(root,text,callback,disabled=false){
 function writerCompanionRender(plugin,root,context){
  root.empty();root.addClass('writer-companion-center');
  if(!writerV12On(plugin,'integrations')){root.createEl('p',{text:writerUi('As integrações estão desligadas nas configurações do Basic.','Integrations are disabled in Basic settings.')});return;}
- writerCompanionSyncSelector(plugin,root);
- for(const item of writerCompanionCatalog().filter(item=>item.role==='sync')){
+ for(const item of writerCompanionCatalog()){
   const card=root.createDiv({cls:'writer-companion-card'});card.dataset.companion=item.id;
-  card.createEl('h3',{text:item.name});card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
+  card.createEl('h3',{text:item.name});
+  card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
   const description=item.description?writerUi(item.description.pt,item.description.en):writerUi(item.descriptionPt||'',item.descriptionEn||'');
   if(description)card.createEl('p',{cls:'setting-item-description',text:description});
   if(item.notes)card.createEl('p',{cls:'setting-item-description',text:writerUi(item.notes.pt,item.notes.en)});
@@ -40998,10 +40769,8 @@ function writerCompanionRender(plugin,root,context){
    if(!writerCompanionCommands(plugin)[action.command]||item.mobile===false&&writerCompanionMobile(plugin))continue;
    if(action.desktopOnly&&writerCompanionMobile(plugin))continue;
    const available=writerCompanionActionAvailable(plugin,item,action);
-   const selected=item.role!=='sync'||!['sync','network'].includes(action.effect)||writerV12Config(plugin).syncProvider===item.id;
-   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available||!selected);
+   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available);
    if(!available)button.title=writerUi('O plugin ou módulo não disponibilizou este comando.','The plugin or module has not made this command available.');
-   else if(!selected)button.title=writerUi('Selecione este sincronizador primeiro.','Select this sync provider first.');
   }
   const panels=[...(item.panels||[]).map(view=>view.viewType),...(item.views||[]).map(view=>typeof view==='string'?view:view.type||view.viewType||view.id)].filter(Boolean);
   for(const type of [...new Set(panels)]){
@@ -41009,16 +40778,9 @@ function writerCompanionRender(plugin,root,context){
    const available=writerCompanionViewAvailable(plugin,type)&&writerCompanionEnabled(plugin,item.id)&&(!view?.requiresSetting||plugin.app.plugins.plugins[item.id]?.settings?.[view.requiresSetting]===true);
    if(writerCompanionViewAvailable(plugin,type))writerCompanionButton(actions,(view?writerUi(view.pt,view.en):writerUi('Abrir painel','Open panel')+' · '+item.name)+' · '+writerUi({left:'à esquerda',right:'à direita',tab:'em aba'}[writerCompanionConfig(plugin).panelPlacement],{left:'left',right:'right',tab:'tab'}[writerCompanionConfig(plugin).panelPlacement]),()=>writerCompanionOpenPanel(plugin,item.id,type),!available);
   }
-
  }
  const footer=root.createDiv({cls:'writer-companion-actions'});
  writerCompanionButton(footer,writerUi('Atualizar recursos','Refresh capabilities'),()=>writerCompanionRender(plugin,root,context));
-}
-function writerCompanionSyncSelector(plugin,panel){
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui habilita ações manuais. As rotinas automáticas continuam nas configurações do plugin original.','This selection enables manual actions. Automatic schedules remain in the original plugin settings.'))
-  .addDropdown(d=>{d.addOption('none',writerUi('Nenhum','None'));for(const item of writerCompanionCatalog().filter(item=>item.role==='sync'))d.addOption(item.id,item.name);
-   d.setValue(writerV12Config(plugin).syncProvider).onChange(async value=>{if(!WRITER_V12_SYNC.includes(value))return;writerV12Config(plugin).syncProvider=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();});});
 }
 function writerCompanionSettings(plugin,panel){
  const cfg=writerCompanionConfig(plugin);
@@ -41031,7 +40793,6 @@ function writerCompanionSettings(plugin,panel){
  });
  for(const [key,pt,en] of [['mobileLayout','Organizar botões no mobile','Arrange mobile buttons']])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]).onChange(async value=>{cfg[key]=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
  new Setting(panel).setName(writerUi('Ícones do explorador quando há duplicação','Explorer icons when both plugins add one')).addDropdown(d=>d.addOption('companion','Ultimate Toolkit').addOption('basic',writerUi('Basic personalizado','Custom Basic')).addOption('both',writerUi('Ambos','Both')).setValue(cfg.explorerIcons).onChange(async value=>{if(['companion','basic','both'].includes(value)){cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}}));
- writerCompanionSyncSelector(plugin,panel);
  for(const item of writerCompanionCatalog()){
   new Setting(panel).setName(item.name).setDesc(writerCompanionStatus(plugin,item))
    .addToggle(t=>t.setValue(cfg.enabledById[item.id]!==false).onChange(async value=>{cfg.enabledById[item.id]=value;if(!value&&item.id==='ahmed-toolkit')writerCompanionSpeechControl(plugin,'stop');await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}))
@@ -41043,20 +40804,6 @@ function writerCompanionSettings(plugin,panel){
   }
  }
  writerCompanionSpeechSettings(plugin,panel);
- new Setting(panel).setName(writerUi('Conflitos locais','Local conflicts')).addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect')).onClick(()=>writerV12ConflictViewer(plugin)));
-}
-async function writerCompanionOpen(plugin,role){
- if(role!=='sync'||!writerV12On(plugin,'integrations'))return false;
- if(plugin._writerCompanionSyncModal)return true;
- const context=writerCompanionEditorContext(plugin),modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Sincronização manual','Manual synchronization'));
- modal.onOpen=()=>writerCompanionRender(plugin,modal.contentEl,context);
- modal.onClose=()=>{
-  modal.contentEl.empty();
-  if(plugin._writerCompanionSyncModal===modal)plugin._writerCompanionSyncModal=null;
- };
- modal.refresh=()=>writerCompanionRender(plugin,modal.contentEl,context);
- plugin._writerCompanionSyncModal=modal;modal.open();return true;
 }
 function writerCompanionRegisterCopilotCommands(plugin){
  if(typeof plugin?.addCommand!=='function')return;
@@ -41100,24 +40847,15 @@ function writerCompanionRegister(plugin){
  const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
  const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;
  let stopped=false,fingerprint='';
- const refreshModal=()=>{
-  if(stopped)return;
-  const modal=plugin._writerCompanionSyncModal;
-  if(!modal){fingerprint='';return;}
-  if(!writerV12On(plugin,'integrations')){modal.close();return;}
-  const next=JSON.stringify([writerV12Config(plugin).syncProvider,writerCompanionConfig(plugin),writerCompanionCatalog().filter(item=>item.role==='sync').map(item=>[item.id,writerCompanionStatus(plugin,item),item.actions.map(action=>writerCompanionActionAvailable(plugin,item,action))])]);
-  if(next===fingerprint)return;fingerprint=next;modal.refresh();
- };
+
  const refresh=()=>{
   if(stopped)return;
   // These adapters already observe DOM, viewport and Snailkit service events.
   // Keep full refreshes on explicit settings/lifecycle changes, not a polling timer.
   snail?.refresh();layout?.refresh();
   if(plugin._writerCompanionSpeechHandle&&(typeof writerCompanionToolkitAllowed!=='function'||!writerCompanionToolkitAllowed(plugin)||plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableTTS!==true))writerCompanionSpeechControl(plugin,'stop');
-  refreshModal();
  };
  const stop=()=>{if(stopped)return;stopped=true;snail?.stop();layout?.stop();writerCompanionSpeechControl(plugin,'stop');
-  plugin._writerCompanionSyncModal?.close();
  };
  plugin._writerCompanionManager={refresh,stop};plugin.register(stop);
  if(typeof plugin.app.workspace.on==='function'){
@@ -41127,7 +40865,6 @@ function writerCompanionRegister(plugin){
   });
   if(typeof plugin.registerEvent==='function')plugin.registerEvent(ref);else plugin.register(()=>plugin.app.workspace.offref?.(ref));
  }
- plugin.registerInterval(setInterval(refreshModal,2000));
  plugin.app.workspace.onLayoutReady(()=>{if(!stopped){writerCompanionDropLegacyLeaves(plugin);refresh();}});
 }
 

@@ -12,7 +12,7 @@ A busca de tarefas exclui checkboxes dentro de propriedades, comentários e bloc
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
 
-**18.0.0:** variantes de escrita com IA mais seguras, alternativas que preservam Markdown, histórico de revisões mais previsível e prévias antes de restaurar versões. [Notas da versão](releases/18.0.0.md).
+**18.0.0:** variantes de escrita com IA mais seguras, alternativas que preservam Markdown, histórico de revisões mais previsível e prévias antes de restaurar versões. Aposenta o módulo independente de calendário, a camada genérica de compatibilidade com plugins, o subsistema de sincronização e o Media Gallery; mantém LanguageTool dedicado, tradutores, Social Post Cards e Fictional Chats. [Notas da versão](releases/18.0.0.md).
 
 **17.5.0:** Controles avançados do LanguageTool, preferências gramaticais por nota, seleção de integração, sugestões responsivas e diagnósticos. [Notas da versão](releases/17.5.0.md).
 

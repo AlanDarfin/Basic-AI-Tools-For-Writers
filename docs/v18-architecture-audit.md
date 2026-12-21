@@ -47,7 +47,7 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Completed: confirmed autosnapshot cadence is in-memory per note, defaults to off, clamps the interval to at least 60 seconds, and excludes the history directory itself.
 - Completed: reviewed the current AI variant response parser. It splits only on line breaks, strips simple bullet/number prefixes, and treats each remaining line as a complete alternative. This can fragment multiline paragraphs and mishandle provider preambles or Markdown-wrapped answers; hardening should use explicit output boundaries and reject malformed/duplicate candidates without changing source text before confirmation.
 - Completed: reviewed the LanguageTool bridge. Grammar results are checked against the unchanged source before display; the review action rechecks the current note before adding a variant. The editor also masks Markdown while preserving UTF-16 offsets, so the review integration must retain exact offset mapping and stale-result rejection.
-- Set-aside candidates for v18 scope (not deleted): social post cards (`socialBlocks`), fictional chat blocks (`fictionalChats`), and media gallery blocks (`mediaGallery`). These are presentation/creative-content modules rather than core prose editing, grammar review, or revision recovery. Keep them intact unless the maintainer explicitly approves removal.
+- Scope decision: retain Social Post Cards (`socialBlocks`) and Fictional Chats (`fictionalChats`) as occasional creative-writing tools. Retire Media Gallery (`mediaGallery`) because it is not part of the everyday writing workflow. Translation and LanguageTool remain active.
 - Pending: inspect the remaining UI behavior in Obsidian, including mobile and light/dark presentation.
 
 ## Phase 2 progress
@@ -77,15 +77,15 @@ The requested v18 direction already has foundations in the codebase. Do not crea
 - Verified: `npm run build` and `npm run check` pass with 200/200 regression files; the settings search index, bundle and styles were regenerated from their sources.
 - Completed: the bilingual "What's new" cards now surface the safer variants, AI toggle and predictable snapshot history; the catalog and renderer lists stay covered by a regression check.
 - Phase 5 checkpoint recorded in [V18_VALIDATION.md](V18_VALIDATION.md): clean build, 200/200 regressions, synchronized artifacts, no release metadata or dependency changes.
-- Completed: GitHub Actions on [PR #218](https://github.com/AlanDarfin/Basic-AI-Tools-For-Writers/pull/218) passed (Full validation, 50s); the PR is open and mergeable.
-- Pending: remaining command/retention consolidation, merge decision and Obsidian desktop/Android validation.
+- Completed: PR #218 was merged after its full GitHub Actions validation passed. Its variants, review and snapshot work is now part of the v18 development baseline.
+- Remaining manual gate: validate Obsidian desktop and Android, including light/dark themes, narrow panes and mobile controls.
 
 ## Phase 6 progress — writing-first cleanup
 
 - Completed: the writing-first prune retired Media Gallery, the calendar/study-feed integration and the Companion/sync subsystem from source, generated runtime, styles, settings and regression registration. Translation, Social Post Cards, Fictional Chats and every core writing module remain registered; `tests/v18-module-cleanup.test.cjs` guards both sides of that boundary.
 - Completed: settings routes removed together with the retired modules were restored without their deleted bridge calls (`v9Explorer`, `v10Tools`), and stale calendar/companion CSS, homepage widget defaults, hot-reload state and network disclosures were cleaned up.
 - Completed: Smart Typography now respects CommonMark fence boundaries, including fences inside blockquotes and mismatched closing markers, so automatic substitutions never rewrite fenced code. Regression coverage lives in `tests/v13-typing-dashes-backspace.test.cjs`.
-- Verified: `npm run build` and `npm run check` pass with 190/190 regression files and synchronized bundle/styles.
+- Verified on the consolidated cleanup branch: GitHub Actions `Full validation` passed, including reproducible build, committed artifact verification, syntax/bundle/regression checks, CSS lint, metadata and bilingual documentation checks, and the three-file package smoke test. The cleanup suite now contains 190 regression files; generated `main.js` and `styles.css` are synchronized.
 
 ## v18 work sequence
 

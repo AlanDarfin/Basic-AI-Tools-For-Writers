@@ -31335,7 +31335,6 @@ function writerV12Settings(plugin,panel){
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
 }
-
 // v3 module: src/v12/secure-notes.js
 /* Basic v12: local encrypted note envelopes. Never replaces an existing file,
  * never persists keys or plaintext. AES-256-GCM + PBKDF2-SHA256 via WebCrypto.

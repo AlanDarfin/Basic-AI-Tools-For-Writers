@@ -21,7 +21,7 @@ test('v12 keeps only non-sync companion descriptors',()=>{
 test('settings normalize task scan limits without sync configuration',()=>{
  const plugin={settings:{v12Toolkit:{maxTaskFiles:20000}}};
  const cfg=v.writerV12Config(plugin);
- assert.equal(cfg.syncProvider,'none');
+ assert.equal('syncProvider' in cfg,false);
  assert.equal(cfg.maxTaskFiles,1000);
  assert.equal(cfg.enabled,true);
  assert.equal(plugin.settings.v12Toolkit,cfg);

@@ -118,9 +118,10 @@ test('stable source IDs resolve relocated modules without changing bundle marker
  assert.equal(resolveSourcePath('src/v13/grammar-settings.js'),'src/settings/grammar-settings.js');
  assert.ok(!fs.existsSync('src/v13/grammar-settings.js'));
  assert.ok(fs.existsSync('src/settings/grammar-settings.js'));
- assert.equal(resolveSourcePath('src/v13/grammar-companion.js'),'src/integrations/grammar-companion.js');
- assert.ok(!fs.existsSync('src/v13/grammar-companion.js'));
- assert.ok(fs.existsSync('src/integrations/grammar-companion.js'));
+ assert.equal(resolveSourcePath('src/v13/language-tool.js'),'src/integrations/language-tool.js');
+ assert.ok(!fs.existsSync('src/v13/language-tool.js'));
+ assert.ok(fs.existsSync('src/integrations/language-tool.js'));
+ assert.ok(!fs.existsSync('src/integrations/grammar-companion.js'));
  assert.equal(resolveSourcePath('src/v5/pandoc-export.js'),'src/writing/pandoc-export.js');
  assert.ok(!fs.existsSync('src/v5/pandoc-export.js'));
  assert.ok(fs.existsSync('src/writing/pandoc-export.js'));
@@ -173,7 +174,7 @@ test('project and workspace sources use owner directories',()=>{
 });
 
 test('every manifest module has a physical home in its owner domain',()=>{
- assert.equal(entries.length,118);
+ assert.equal(entries.length,113);
  for(const entry of entries){
   assert.ok(entry.path.startsWith('src/'+entry.domain+'/'),entry.id);
   assert.notEqual(entry.id,entry.path);

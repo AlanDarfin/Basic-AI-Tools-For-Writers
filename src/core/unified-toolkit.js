@@ -1,9 +1,7 @@
 'use strict';
-/* Basic v12: compatibility-first toolkit integrations.
- * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
- * Native writing utilities; no third-party sync adapters are bundled.
- * Native features operate without companion plugins; sensitive transports and
- * cryptographic functions are deliberately NOT emulated.
+/* Basic v12: native writing utilities.
+ * No third-party companion adapters or external transport are bundled.
+ * Sensitive transports and cryptographic functions are deliberately NOT emulated.
  */
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
@@ -20,7 +18,11 @@ function writerV12Config(plugin){
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
  cfg.openCapturedNote=cfg.openCapturedNote!==false;
+ // Remove retired third-party integration preferences from older installations.
  delete cfg.syncProvider;
+ delete cfg.integrations;
+ delete plugin.settings.companionCompatibility;
+ delete plugin.settings.reviewExternalTool;
  return cfg;
 }
 function writerV12On(plugin,key){

@@ -44,9 +44,6 @@ const routes=[
  ['typewriter','v4/integrations','writerV137TypewriterSettings'],
  ['writingProfiles','v4/editor','writerV4RenderSettings'],
  ['editorAdvanced','v4/integrations','renderSettings'],
- ['v10Tools','v13/native-support-settings','writerNativeFloatingSettings'],
- ['v9Explorer','v13/native-support-settings','writerNativeExplorerSupportSettings'],
- ['tts','v13/companion-bridge','writerCompanionSpeechSettings'],
  ['review','v13/grammar-companion','writerLanguageToolSettings'],
  ['whatsNew','v18/whats-new','writerV13RenderWhatsNew'],
 

@@ -51,9 +51,7 @@ function writerLanguageToolInstalled(plugin){return writerLanguageToolPlugin(plu
 function writerLanguageToolEnabled(plugin){
  if(!writerModuleOn(plugin,'review'))return false;
  const id=writerLanguageToolPreferredId(plugin);
- if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,id);
- return plugin.settings?.v12Toolkit?.enabled!==false&&plugin.settings?.v12Toolkit?.integrations!==false&&
-  plugin.settings?.companionCompatibility?.enabledById?.[id]!==false&&!!writerLanguageToolPlugin(plugin,id);
+ return !!writerLanguageToolPlugin(plugin,id);
 }
 function writerLanguageToolState(plugin){
  const {id,descriptor,instance}=writerLanguageToolActive(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);

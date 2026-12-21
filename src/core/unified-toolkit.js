@@ -10,12 +10,7 @@ const WRITER_V12_COMPANIONS=[
  {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
  {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
  {id:'dropit',name:'dropit',role:'transfer',mobile:true},
- {id:'syncthing-integration',name:'Syncthing Integration',role:'sync',mobile:true},
- {id:'syncthing-manager',name:'Syncthing Manager',role:'sync',mobile:true},
- {id:'obsidian-git',name:'Obsidian Git',role:'sync',mobile:true},
- {id:'fit',name:'FIT',role:'sync',mobile:true}
 ];
-const WRITER_V12_SYNC=['none','syncthing-manager','syncthing-integration','obsidian-git','fit'];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};

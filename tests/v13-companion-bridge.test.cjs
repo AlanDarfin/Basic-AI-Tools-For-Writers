@@ -67,9 +67,9 @@ test('configuration normalization is stable, preserves choices/unknown data, and
 });
 
 test('live companion gates reject unloaded plugins, mobile desktop-only features, and newly disabled commands',async()=>{
- const h=runtime(),item=h.api.writerCompanionCatalog().find(item=>item.id==='dropit'),action=item.actions.find(action=>action.id==='sync');
+ const h=runtime(),item=h.api.writerCompanionCatalog().find(item=>item.id==='dropit'),action=item.actions.find(action=>action.id==='send-note');
  assert.equal(h.api.writerCompanionActionAvailable(h.plugin,item,action),true);
- h.api.writerCompanionConfig(h.plugin).enabledById.dropit=false;assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','sync'),false);
+ h.api.writerCompanionConfig(h.plugin).enabledById.dropit=false;assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','send-note'),false);
  h.api.writerCompanionConfig(h.plugin).enabledById.dropit=true;delete h.plugin.app.plugins.plugins.dropit;
  assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','sync'),false);
  h.plugin.app.isMobile=true;assert.equal(h.api.writerCompanionEnabled(h.plugin,'visual-kit'),false);
@@ -114,10 +114,12 @@ test('active Markdown editor tracking preserves explicit companion actions after
  for(const cleanup of h.cleanups)cleanup();assert.equal(h.events.size,0);
 });
 test('host restoration failure and native command failure return false instead of leaking rejected UI actions',async()=>{
- const h=runtime();h.ws.setActiveLeaf=async()=>{throw Error('Leaf was closed');};
+ const h=runtime(),activate=h.ws.setActiveLeaf;
+ h.ws.setActiveLeaf=async()=>{throw Error('Leaf was closed');};
  assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','send-note',h.api.writerCompanionEditorContext(h.plugin)),false);
+ h.ws.setActiveLeaf=activate;
  h.plugin.app.commands.executeCommandById=()=>{throw Error('Native plugin stopped');};
- assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','sync'),false);
+ assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','send-note',h.api.writerCompanionEditorContext(h.plugin)),false);
  assert.ok(h.notices.length>=1);
 });
 

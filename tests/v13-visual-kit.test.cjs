@@ -23,14 +23,17 @@ test('Basic owns the bundled lifecycle and keeps the settings isolated',async()=
  assert.equal(h.count(),1);
  const [host,translate,read,write,owns]=h.children[0].args;
  assert.equal(host,h.plugin);assert.equal(translate('pt','en'),'en');assert.equal(read().settings.width,480);
- assert.equal(owns(),true);h.plugin.app.plugins.enabledPlugins.add('visual-kit');assert.equal(owns(),false);
+ assert.equal(owns(),true);h.plugin.app.plugins.enabledPlugins.add('visual-kit');assert.equal(owns(),true);
  await write({settings:{width:640},index:[]});assert.equal(h.saved[0].settings.width,640);
  assert.equal(h.plugin.settings.keep,true);h.disposals[0]();assert.equal(h.plugin._writerVisualKit,null);
 });
-test('mobile, explicit opt-out, and an enabled upstream plugin never initialize the desktop bundle',()=>{
- for(const options of [{mobile:true},{external:true},{enabled:false}]){
+test('mobile and explicit opt-out skip the desktop bundle, while an upstream name collision does not',()=>{
+ for(const options of [{mobile:true},{enabled:false}]){
   const h=runtime(options);h.register(h.plugin);assert.equal(h.count(),0);
  }
+ const collision=runtime({external:true});collision.register(collision.plugin);
+ assert.equal(collision.count(),1);
+ assert.equal(collision.plugin._writerVisualKit.args[4](),true);
 });
 test('packaged desktop code remains lazy; HTML extensions and network lookups are opt-in',()=>{
  const bundle=fs.readFileSync('main.js','utf8');

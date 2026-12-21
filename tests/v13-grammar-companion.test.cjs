@@ -26,7 +26,7 @@ function runtime(lang='en'){
   addDropdown(callback){return this.control(callback);}
  }
  const api=vm.runInNewContext(fs.readFileSync('src/integrations/grammar-companion.js','utf8')+
-  '\n({WRITER_COMPANION_GRAMMAR,writerLanguageToolState,writerLanguageToolEnabled,writerLanguageToolCommand,writerLanguageToolReview,writerLanguageToolUpdate,writerLanguageToolSettings,writerLanguageToolPanel,writerLanguageToolRegister})',{
+  '\n({WRITER_LANGUAGE_TOOL_ADAPTER,writerLanguageToolState,writerLanguageToolEnabled,writerLanguageToolCommand,writerLanguageToolReview,writerLanguageToolUpdate,writerLanguageToolSettings,writerLanguageToolPanel,writerLanguageToolRegister})',{
   Setting,Notice:class{constructor(message){notices.push(message);}},writerUi:(pt,en)=>lang==='pt'?pt:en,
   writerModuleOn:plugin=>plugin.settings.visibleModules.review!==false,document,
   setInterval(callback){timers.push(callback);return timers.length;},clearInterval(){},VIEW:'basic'
@@ -40,7 +40,7 @@ function runtime(lang='en'){
   staticLanguage:'pt-BR',dictionary:['Imagined'],apikeySecret:'private-reference',pendingDictEdits:[{word:'Draft'}]},
   async update(patch){updates.push(patch);this.options={...this.options,...patch};}},
   async runDetection(editor){assert.equal(editor,cm);assert.equal(workspace.getActiveFile().path,file.path);return true;}};
- const commands={};for(const action of api.WRITER_COMPANION_GRAMMAR[0].actions)commands[action.command]={};
+ const commands={};for(const action of api.WRITER_LANGUAGE_TOOL_ADAPTER.actions)commands[action.command]={};
  const executed=[];
  const plugin={settings:{reviewEngine:'external',visibleModules:{review:true}},app:{plugins:{plugins:{languagetool:instance}},workspace,
   vault:{getAbstractFileByPath:path=>path===file.path?file:null},commands:{commands,executeCommandById(command){executed.push({command,file:workspace.getActiveFile().path});return true;}},
@@ -59,23 +59,6 @@ test('external LanguageTool commands restore the chosen Markdown editor before n
  assert.equal(h.api.writerLanguageToolCommand(h.plugin,'clear',{path:'Closed.md'}),false);
  assert.equal(h.executed.length,2);assert.match(h.notices[0],/Open the note/);
  assert.equal(h.api.writerLanguageToolCommand(h.plugin,'accept-all',h.file),false,'no mass edits in bridge');
-});
-
-test('the installed Advanced variant can be selected and receives only its own commands and settings writes',async()=>{
- const h=runtime(),writes=[],advanced={manifest:{version:'1.0.3'},settings:{options:{shouldAutoCheck:false,pickyMode:false,staticLanguage:'en-GB'},
-  async update(patch){writes.push(patch);this.options={...this.options,...patch};}},
-  async runDetection(cm){assert.equal(cm,h.cm);return false;}};
- h.plugin.app.plugins.plugins['language-tool']=advanced;h.plugin.settings.reviewExternalTool='language-tool';h.plugin.saveSettings=async()=>{};
- for(const action of h.api.WRITER_COMPANION_GRAMMAR[1].actions)h.commands[action.command]={};
- const state=h.api.writerLanguageToolState(h.plugin);assert.equal(state.id,'language-tool');assert.equal(state.name,'Language Tool Advanced');
- assert.equal(state.canCheck,true);assert.equal(state.canConfigure,true);
- assert.equal(h.api.writerLanguageToolCommand(h.plugin,'clear',h.file),true);
- assert.equal(h.executed.at(-1).command,'language-tool:clear');
- await h.api.writerLanguageToolUpdate(h.plugin,'pickyMode',true);assert.deepEqual(JSON.parse(JSON.stringify(writes)),[{pickyMode:true}]);
- assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),true);assert.match(h.view.status,/No LanguageTool suggestions/);
- const panel=new Element();h.api.writerLanguageToolSettings(h.plugin,panel);
- const preferred=h.rows.find(row=>row.name==='Preferred plugin');assert.ok(preferred);
- await preferred.control.change('languagetool');assert.equal(h.plugin.settings.reviewExternalTool,'languagetool');
 });
 
 test('a native command is never sent to another split of the same note',()=>{
@@ -117,11 +100,8 @@ test('missing methods and exact command capabilities are detected separately',()
  assert.equal(buttons.find(button=>button.textContent==='Next suggestion').disabled,true);
 });
 
-test('disabled modules and disabled bridges block all external checks, commands and option writes',async()=>{
- for(const change of [h=>h.plugin.settings.visibleModules.review=false,
-  h=>h.plugin.settings.v12Toolkit={integrations:false},h=>h.plugin.settings.v12Toolkit={enabled:false},
-  h=>h.plugin.settings.companionCompatibility={enabledById:{languagetool:false}},
-  h=>delete h.plugin.app.plugins.plugins.languagetool]){
+test('disabled Review module blocks external checks, commands and option writes',async()=>{
+ for(const change of [h=>h.plugin.settings.visibleModules.review=false,h=>delete h.plugin.app.plugins.plugins.languagetool]){
   const h=runtime();change(h);
   assert.equal(h.api.writerLanguageToolState(h.plugin).enabled,false);
   assert.equal(await h.api.writerLanguageToolReview(h.plugin,h.file,h.view),false);
@@ -235,7 +215,7 @@ test('external review card shows availability and groups secondary actions',()=>
  assert.ok(more,'secondary actions are grouped');
  assert.ok(more.all().some(element=>element.textContent==='LanguageTool settings'));
  assert.ok(card.all().some(element=>element.textContent==='Check note or selection'));
- h.plugin.settings.companionCompatibility={enabledById:{languagetool:false}};
+ h.plugin.settings.visibleModules.review=false;
  h.view.reviewResults=new Element();h.api.writerLanguageToolPanel(h.view);
  const disabled=h.view.reviewResults.all().find(element=>element.cls==='writer-review-external');
  assert.equal(disabled.dataset.state,'unavailable');
@@ -281,10 +261,10 @@ test('runtime watcher removes optional UI styling after disable and refreshes on
  const h=runtime();h.workspace.getLeavesOfType=type=>type==='basic'?[{view:h.view}]:[h.leaf];
  const registration=h.api.writerLanguageToolRegister(h.plugin);assert.equal(h.classes.has('writer-grammar-external-compat'),true);
  const count=h.view.refreshes;registration.refresh();assert.equal(h.view.refreshes,count);
- h.plugin.settings.companionCompatibility={enabledById:{languagetool:false}};registration.refresh();
+ h.plugin.settings.visibleModules.review=false;registration.refresh();
  assert.equal(h.classes.has('writer-grammar-external-compat'),false);assert.equal(h.view.refreshes,count+1);
  for(const callback of h.cleanup)callback();assert.equal(h.classes.size,0);
- h.plugin.settings.companionCompatibility.enabledById.languagetool=true;registration.refresh();assert.equal(h.classes.size,0);
+ h.plugin.settings.visibleModules.review=true;registration.refresh();assert.equal(h.classes.size,0);
 });
 
 test('runtime capability refresh waits for an active review and cancels its Basic UI when the bridge is disabled',()=>{
@@ -293,7 +273,7 @@ test('runtime capability refresh waits for an active review and cancels its Basi
  let cancellations=0;h.view.cancelReview=()=>{cancellations++;h.view.reviewBusy=false;};
  const registration=h.api.writerLanguageToolRegister(h.plugin);assert.equal(h.view.refreshes,undefined);
  h.view.reviewBusy=false;registration.refresh();assert.equal(h.view.refreshes,1);
- h.view.reviewBusy=true;h.plugin.settings.v12Toolkit={integrations:false};registration.refresh();
+ h.view.reviewBusy=true;h.plugin.settings.visibleModules.review=false;registration.refresh();
  assert.equal(cancellations,1);assert.equal(h.view.refreshes,2);assert.equal(h.view.reviewBusy,false);
  registration.stop();
 });

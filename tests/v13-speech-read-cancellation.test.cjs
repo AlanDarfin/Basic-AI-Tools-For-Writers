@@ -5,34 +5,33 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=['src/core/core.js','src/writing/final-suite.js','src/integrations/speech-accessibility.js'].map(path=>fs.readFileSync(path,'utf8')).join('\n');
 function deferred(){let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};}
-function fixture(provider='system'){
- const utterances=[],edge=[],toolkit=[],states=[],commands=new Map(),cleanups=[];let reads=0,read=async()=> 'Current note.',active,leaves=[];
+function fixture(engine='system'){
+ const utterances=[],edge=[],states=[],commands=new Map(),cleanups=[];let reads=0,read=async()=> 'Current note.',active,leaves=[];
  class TFile{constructor(path){this.path=path;this.basename=path.replace(/.*\//,'').replace(/\.md$/,'');this.extension='md';this.stat={mtime:1,size:20};}}
  const file=active=new TFile('Chapter.md'),files=new Map([[file.path,file]]);
  const speech={speak:item=>utterances.push(item),cancel(){},pause(){},resume(){},getVoices:()=>[]};
  const sandbox={console,Date,MarkdownView:class{},TFile,EditorView:{},writerUi:(_pt,en)=>en,lfMsg:(_pt,en)=>en,writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
   speechSynthesis:speech,SpeechSynthesisUtterance:class{constructor(text){this.text=text;}},WebSocket:class{},WRITER_EDGE_VOICES:{'en-US':'Test voice'},
   document:{querySelectorAll:()=>[]},navigator:{language:'en-US'},Notice:class{},
-  writerCompanionConfig:plugin=>plugin.settings.companionCompatibility,
-  writerCompanionSpeechStart:(_plugin,text)=>{toolkit.push(text);return true;},writerCompanionSpeechControl:()=>false};
+
  const api=vm.runInNewContext(source+'\n({WriterFinalFeatures,writerFinalMerge,writerV107SpeechConfig,writerV107SpeechStart,writerV107SpeechRegister,writerV107SpeechReadNote})',sandbox);
  const workspace={getActiveFile:()=>active,getActiveViewOfType:()=>workspace.activeLeaf?.view||null,getLeavesOfType:type=>type==='markdown'?leaves:[],getMostRecentLeaf:()=>workspace.activeLeaf,on:()=>({}),containerEl:{ownerDocument:{defaultView:{speechSynthesis:speech,SpeechSynthesisUtterance:sandbox.SpeechSynthesisUtterance}}}};
- const plugin={settings:{visibleModules:{},finalSuite:{},companionCompatibility:{ttsProvider:provider==='toolkit'?'ahmed-toolkit':'basic'}},
-  app:{workspace,vault:{cachedRead:file=>{reads++;return read(file);},getAbstractFileByPath:path=>files.get(path)||null,on:()=>({})},plugins:{plugins:{'ahmed-toolkit':{}}}},
+ const plugin={settings:{visibleModules:{},finalSuite:{}},
+  app:{workspace,vault:{cachedRead:file=>{reads++;return read(file);},getAbstractFileByPath:path=>files.get(path)||null,on:()=>({})}},
   addCommand:command=>commands.set(command.id,command),registerEvent(){},register:callback=>cleanups.push(callback),registerDomEvent(){},saveSettings:async()=>{}};
  api.writerFinalMerge(plugin);api.writerV107SpeechConfig(plugin.settings);
- plugin.settings.finalSuite.tts.engine=provider==='edge'?'edge':'system';plugin.settings.finalSuite.tts.allowOnline=provider==='edge';
+ plugin.settings.finalSuite.tts.engine=engine==='edge'?'edge':'system';plugin.settings.finalSuite.tts.allowOnline=engine==='edge';
  const reader=plugin.writerFinalFeatures=new api.WriterFinalFeatures(plugin);
  reader.onTtsState=(...args)=>states.push(args);
  reader.edgePlayer={start:async text=>edge.push(text),stop(){},pause(){},resume(){}};
- return {api,plugin,reader,workspace,file,files,utterances,edge,toolkit,states,commands,cleanups,
+ return {api,plugin,reader,workspace,file,files,utterances,edge,states,commands,cleanups,
   reads:()=>reads,read:fn=>{read=fn;},active:file=>{active=file;},newFile:path=>new TFile(path),
   editor(text){const view={file,editor:{getValue:()=>text,getSelection:()=>''}};const leaf={view};leaves=[leaf];workspace.activeLeaf=leaf;return view;},
-  audio:()=>[...utterances.map(item=>item.text),...edge,...toolkit]};
+  audio:()=>[...utterances.map(item=>item.text),...edge]};
 }
 
 test('late disk reads cannot start any provider after Stop or disabling speech',async()=>{
- for(const provider of ['system','edge','toolkit'])for(const cancel of [h=>h.reader.stop(),h=>{h.plugin.settings.visibleModules.tts=false;},h=>{h.plugin.settings.finalSuite.tts.enabled=false;}]){
+ for(const provider of ['system','edge'])for(const cancel of [h=>h.reader.stop(),h=>{h.plugin.settings.visibleModules.tts=false;},h=>{h.plugin.settings.finalSuite.tts.enabled=false;}]){
   const h=fixture(provider),pending=deferred();h.read(()=>pending.promise);
   const reading=h.reader.speakActive();assert.equal(h.reads(),1);cancel(h);pending.resolve('Cancelled content.');
   await reading;assert.deepEqual(h.audio(),[],provider);
@@ -47,18 +46,12 @@ test('a changed note, file identity or file content invalidates the pending read
  }
 });
 
-test('provider, permission and voice changes cannot reuse an earlier read request',async()=>{
- for(const change of [h=>{h.plugin.settings.companionCompatibility.ttsProvider='ahmed-toolkit';},
-  h=>{h.plugin.settings.finalSuite.tts.voice='new voice';},h=>{h.plugin.settings.finalSuite.tts.allowOnline=false;},
+test('permission, voice and engine changes cannot reuse an earlier read request',async()=>{
+ for(const change of [h=>{h.plugin.settings.finalSuite.tts.voice='new voice';},h=>{h.plugin.settings.finalSuite.tts.allowOnline=false;},
   h=>{h.plugin.settings.finalSuite.tts={...h.plugin.settings.finalSuite.tts};}]){
   const h=fixture('edge'),pending=deferred();h.read(()=>pending.promise);const reading=h.reader.speakActive();change(h);pending.resolve('Earlier choice.');
   await reading;assert.deepEqual(h.audio(),[]);
  }
-});
-
-test('a replacement Toolkit instance cannot inherit a pending speech request',async()=>{
- const h=fixture('toolkit'),pending=deferred();h.read(()=>pending.promise);const reading=h.reader.speakActive();
- h.plugin.app.plugins.plugins['ahmed-toolkit']={};pending.resolve('Old instance.');await reading;assert.deepEqual(h.audio(),[]);
 });
 
 test('the newest Read wins regardless of the order disk reads complete',async()=>{
@@ -104,7 +97,7 @@ test('an obsolete online failure does not overwrite a newer reading state',async
 
 test('local note commands respect Stop, note changes, preferences and unload after disk reads',async()=>{
  for(const cancel of [h=>h.commands.get('v107-tts-stop').callback(),h=>h.reader.stop(),h=>h.active(h.newFile('Other.md')),
-  h=>{h.plugin.settings.v107Speech.enabled=false;},h=>{h.plugin.settings.companionCompatibility.ttsProvider='ahmed-toolkit';},h=>{for(const cleanup of h.cleanups)cleanup();}]){
+  h=>{h.plugin.settings.v107Speech.enabled=false;},h=>{for(const cleanup of h.cleanups)cleanup();}]){
   const h=fixture(),pending=deferred();h.api.writerV107SpeechRegister(h.plugin);h.read(()=>pending.promise);
   const reading=h.commands.get('v107-local-tts-note').callback();cancel(h);pending.resolve('Stale local note.');await reading;
   assert.deepEqual(h.audio(),[]);
@@ -136,7 +129,3 @@ test('the local Stop command also cancels a pending read from the final reader',
  assert.deepEqual(h.audio(),[]);
 });
 
-test('a local pending read cannot inherit a replacement Toolkit instance',async()=>{
- const h=fixture('toolkit'),pending=deferred();h.read(()=>pending.promise);const reading=h.api.writerV107SpeechReadNote(h.plugin);
- h.plugin.app.plugins.plugins['ahmed-toolkit']={};pending.resolve('Old local instance.');await reading;assert.deepEqual(h.audio(),[]);
-});

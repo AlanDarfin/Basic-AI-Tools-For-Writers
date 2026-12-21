@@ -44,7 +44,7 @@ const routes=[
  ['typewriter','v4/integrations','writerV137TypewriterSettings'],
  ['writingProfiles','v4/editor','writerV4RenderSettings'],
  ['editorAdvanced','v4/integrations','renderSettings'],
- ['review','v13/grammar-companion','writerLanguageToolSettings'],
+ ['review','v13/language-tool','writerLanguageToolSettings'],
  ['whatsNew','v18/whats-new','writerV13RenderWhatsNew'],
 
  ['extendedSyntax','v5/extended-syntax','renderSettings'],

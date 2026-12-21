@@ -152,7 +152,6 @@ A revisão gramatical automática e a IA durante a digitação podem transmitir 
 - Recuperação, snapshots e cópias exportadas podem conter texto das notas sem criptografia. Proteja o cofre, os dados do plugin e os backups conforme sua necessidade.
 - Notas protegidas criptografam o conteúdo de novos arquivos com AES-256-GCM. Os nomes continuam visíveis e senhas perdidas não são recuperáveis. Bloqueio da interface e foco de pastas oferecem privacidade visual, não criptografia dos arquivos.
 - IA externa, revisão remota, voz online, rádio e imagens remotas usam serviços de rede. As vozes do navegador ou sistema operacional não têm funcionamento offline garantido.
-- A sincronização opcional encaminha comandos para plugins instalados separadamente. Escolher um provedor no Basic não interrompe a sincronização automática de outro plugin.
 
 Leia os [detalhes de segurança e uso dos dados](../SECURITY.md) antes de usar serviços externos ou notas criptografadas.
 

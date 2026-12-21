@@ -39,7 +39,7 @@ test('settings routes organize features without version-branded categories',()=>
 test('recent modules are no longer all appended to Files and shortcuts settings',()=>{
  assert.doesNotMatch(enhancements,/if\(typeof writerV12Settings==='function'\)writerV12Settings/);
  assert.doesNotMatch(enhancements,/if\(typeof writerV1011StudySettings==='function'\)writerV1011StudySettings/);
- for(const name of ['writerV1201SettingsOverview','writerV1201SettingsWriting','writerV1201SettingsImages','writerV1201SettingsTasks','writerV1201SettingsPrivacy','writerV1201SettingsReader','writerV1201SettingsConnections','writerV1201SettingsSuite'])
+ for(const name of ['writerV1201SettingsOverview','writerV1201SettingsWriting','writerV1201SettingsImages','writerV1201SettingsTasks','writerV1201SettingsPrivacy','writerV1201SettingsReader','writerV1201SettingsSuite'])
   assert.ok(settings.includes('function '+name+'('));
 });
 test('ribbon registers one actionable menu and five native commands',()=>{

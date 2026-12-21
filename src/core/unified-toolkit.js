@@ -5,17 +5,6 @@
  * Native features operate without companion plugins; sensitive transports and
  * cryptographic functions are deliberately NOT emulated.
  */
-const WRITER_V12_COMPANIONS=[
- {id:'ahmed-toolkit',name:'Ultimate Toolkit',role:'toolkit',mobile:true},
- {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
- {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
- {id:'dropit',name:'dropit',role:'transfer',mobile:true},
- {id:'syncthing-integration',name:'Syncthing Integration',role:'sync',mobile:true},
- {id:'syncthing-manager',name:'Syncthing Manager',role:'sync',mobile:true},
- {id:'obsidian-git',name:'Obsidian Git',role:'sync',mobile:true},
- {id:'fit',name:'FIT',role:'sync',mobile:true}
-];
-const WRITER_V12_SYNC=['none','syncthing-manager','syncthing-integration','obsidian-git','fit'];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};
@@ -23,11 +12,10 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,syncProvider:'none',maxTaskFiles:250,
+  folderFocus:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
- if(!WRITER_V12_SYNC.includes(cfg.syncProvider))cfg.syncProvider='none';
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
@@ -37,9 +25,6 @@ function writerV12Config(plugin){
 function writerV12On(plugin,key){
  const cfg=writerV12Config(plugin);
  return cfg.enabled!==false&&cfg[key]!==false;
-}
-function writerV12CompanionInstalled(plugin,id){
- return !!plugin.app.plugins?.plugins?.[id];
 }
 function writerV12Commands(plugin,id){
  const list=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
@@ -209,7 +194,6 @@ function writerV12RegisterImageViewer(plugin){
    img.setAttribute('title',writerUi('Toque para ampliar','Tap to enlarge'));
    img.addEventListener('click',event=>{
     if(!writerV12On(plugin,'imageTools'))return;
-    if(typeof writerCompanionEnabled==='function'&&writerCompanionEnabled(plugin,'ahmed-toolkit')&&plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableImageControl===true)return;
     event.preventDefault();event.stopPropagation();
     writerV12Lightbox(plugin,img);
    });
@@ -467,33 +451,6 @@ function writerV12RegisterFocus(plugin){
  plugin._writerV12FocusSession={refresh:run,stop};plugin.register(stop);
  workspace.onLayoutReady?.(()=>{if(!stopped)run();});
 }
-function writerV12ConflictViewer(plugin){
- const files=plugin.app.vault.getFiles().filter(file=>/\.sync-conflict-/i.test(file.name)).slice(0,100);
- const modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Conflitos Syncthing · somente leitura','Syncthing conflicts · read-only'));
- modal.contentEl.createEl('p',{text:files.length+' '+writerUi('arquivos de conflito encontrados. Nenhum será apagado ou mesclado.','conflict files found. None will be deleted or merged.')});
- for(const file of files){
-  const button=modal.contentEl.createEl('button',{text:file.path,attr:{type:'button',style:'display:block;width:100%;text-align:left;margin:6px 0;'}});
-  button.addEventListener('click',async()=>{
-   if(file.extension!=='md'&&file.extension!=='txt'){new Notice(writerUi('Abra o arquivo manualmente para comparar.','Open the file manually to compare.'));return;}
-   const child=new Modal(plugin.app);
-   child.titleEl.setText(file.name);
-   const originalPath=file.path.replace(/\.sync-conflict-[^.]+(?=\.[^.]+$)/i,'');
-   const original=plugin.app.vault.getAbstractFileByPath(originalPath);
-   const max=50000;
-   for(const [name,source] of [[writerUi('Conflito','Conflict'),file],[writerUi('Original','Original'),original]]){
-    child.contentEl.createEl('h4',{text:name});
-    const data=source?.extension===file.extension?await plugin.app.vault.cachedRead(source).catch(()=>null):null;
-    const pre=child.contentEl.createEl('pre',{text:data===null?writerUi('Não encontrado','Not found'):data.slice(0,max)});
-    pre.style.cssText='white-space:pre-wrap;max-height:25vh;overflow:auto;';
-   }
-   child.contentEl.createEl('p',{text:writerUi('Compare e resolva manualmente; Basic não altera os arquivos de conflito.','Compare and resolve manually; Basic does not change conflict files.')});
-   child.open();
-  });
- }
- modal.open();
-}
-
 function writerV12BasicTools(plugin,modal){
  const all=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
  const prefix=(plugin.manifest?.id||'basic-ai-tool-for-writers')+':';
@@ -514,9 +471,6 @@ function writerV12BasicTools(plugin,modal){
    .addEventListener('click',()=>plugin.app.commands.executeCommandById(action.command.id));
 }
 
-function writerV12OpenIntegrationHub(plugin,role){
- if(role==='sync'&&typeof writerCompanionOpen==='function')return writerCompanionOpen(plugin,'sync');
-}
 function writerV12Templates(plugin,editor){
  if(!editor)return;
  const templates=[
@@ -539,7 +493,6 @@ function writerV12Templates(plugin,editor){
 function writerV12Register(plugin){
  writerV12Config(plugin);
  const command=(id,pt,en,callback)=>plugin.addCommand({id,name:writerUi(pt,en),callback});
- command('v12-sync-center','Sincronização: abrir central','Sync: open center',()=>writerV12OpenIntegrationHub(plugin,'sync'));
  command('v12-tasks','Tarefas: localizar em notas','Tasks: find in notes',()=>void writerV12OpenTasks(plugin));
  command('v12-capture','Captura: guardar na Inbox local','Capture: save to local inbox',()=>writerV12Capture(plugin,false));
  command('v12-brainstorm','Ideias: criar brainstorm local','Ideas: create local brainstorm',()=>writerV12Capture(plugin,true));
@@ -558,8 +511,8 @@ function writerV12Settings(plugin,panel){
  const cfg=writerV12Config(plugin);
  panel.createEl('h3',{text:writerUi('Ações rápidas e utilitários','Quick actions and utilities')});
  panel.createEl('p',{cls:'setting-item-description',text:writerUi(
-  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes. Sincronização externa e criptografia não são duplicadas.',
-  'Reuses existing formatting, TTS, explorer, Spaces and AI. External sync and encryption engines are not duplicated.')});
+  'Aproveita a formatação, o TTS, o explorador, os Spaces e a IA já presentes no Basic.',
+  'Reuses Basic’s existing formatting, TTS, explorer, Spaces and AI.')});
  for(const [key,pt,en] of [
   ['enabled','Ativar ações rápidas e utilitários','Enable quick actions and utilities'],
   ['palette','Paleta de formatação','Formatting palette'],
@@ -567,12 +520,9 @@ function writerV12Settings(plugin,panel){
   ['taskNavigator','Navegação de tarefas','Task navigation'],
   ['localInbox','Captura e brainstorm locais','Local capture and brainstorm'],
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
-  ['integrations','Central de integrações externas','External integration center']
  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
   .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
    .onChange(async val=>{cfg.maxTaskFiles=val;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Central de sincronização','Synchronization center'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open')).onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
 }

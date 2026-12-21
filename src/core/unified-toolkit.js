@@ -192,7 +192,6 @@ function writerV12RegisterImageViewer(plugin){
    img.setAttribute('title',writerUi('Toque para ampliar','Tap to enlarge'));
    img.addEventListener('click',event=>{
     if(!writerV12On(plugin,'imageTools'))return;
-    if(typeof writerCompanionEnabled==='function'&&writerCompanionEnabled(plugin,'ahmed-toolkit')&&plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableImageControl===true)return;
     event.preventDefault();event.stopPropagation();
     writerV12Lightbox(plugin,img);
    });

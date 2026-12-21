@@ -10,7 +10,7 @@ const entries=Object.freeze([
  Object.freeze({path:'blocks/v8-folder-inscribe.css',category:'blocks'}),
  Object.freeze({path:'blocks/v8-interactive-media.css',category:'blocks'}),
  Object.freeze({path:'features/v8-finish-suite.css',category:'features'}),
- Object.freeze({path:'features/v8-calendar-studies.css',category:'features'}),
+ Object.freeze({path:'features/v8-study.css',category:'features'}),
  Object.freeze({path:'features/v9-final.css',category:'features'}),
  Object.freeze({path:'core/v9-design-system.css',category:'core'}),
  Object.freeze({path:'features/v9-1-unified.css',category:'features'}),

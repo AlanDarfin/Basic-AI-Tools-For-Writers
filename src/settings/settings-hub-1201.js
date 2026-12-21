@@ -135,32 +135,7 @@ function writerV1201SettingsReader(plugin,panel){
 }
 function writerV1201SettingsConnections(plugin,panel){
  if(typeof writerCompanionSettings==='function')return writerCompanionSettings(plugin,panel);
- const cfg=writerV12Config(plugin);
- panel.createEl('h3',{text:writerUi('Integrações e sincronização','Integrations and synchronization')});
- writerV1201SettingToggle(plugin,panel,'integrations','Central de integrações','Integration center',
-  ['Comandos dos plugins externos exigem instalação separada.','External plugin commands require separate installation.']);
- new Setting(panel).setName(writerUi('Provedor manual de sincronização','Manual synchronization provider'))
-  .setDesc(writerUi('Selecionar aqui não desativa sincronizadores externos automáticos.',
-   'Selecting a provider does not disable external automatic sync jobs.'))
-  .addDropdown(d=>{
-   for(const id of WRITER_V12_SYNC){
-    const label=id==='none'?writerUi('Nenhum','None'):WRITER_V12_COMPANIONS.find(x=>x.id===id)?.name||id;
-    d.addOption(id,label);
-   }
-   d.setValue(cfg.syncProvider).onChange(async value=>{cfg.syncProvider=value;await plugin.saveSettings();});
-  });
- for(const item of WRITER_V12_COMPANIONS){
-  const installed=writerV12CompanionInstalled(plugin,item.id);
-  new Setting(panel).setName(item.name).setDesc(installed?
-   writerUi('Plugin externo instalado e ativo.','External plugin installed and active.'):
-   writerUi('Exige instalar e ativar o plugin original.','Requires installing and enabling the original plugin.'));
- }
- new Setting(panel).setName(writerUi('Sincronização manual','Manual synchronization'))
-  .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
-   .onClick(()=>writerV12OpenIntegrationHub(plugin,'sync')));
- new Setting(panel).setName(writerUi('Inspecionar conflitos','Inspect conflicts'))
-  .addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect'))
-   .onClick(()=>writerV12ConflictViewer(plugin)));
+ panel.createEl('p',{cls:'setting-item-description',text:writerUi('As conexões com plugins externos foram desativadas nesta versão.','External plugin connections are disabled in this version.')});
 }
 function writerV1201SettingsSuite(plugin,panel,id){
  const functions={

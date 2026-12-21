@@ -30818,6 +30818,7 @@ function writerV12Config(plugin){
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
+ delete cfg.syncProvider;
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';

@@ -6,7 +6,7 @@ const WRITER_LT_ACTIONS=[
  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
 ];
-const WRITER_COMPANION_GRAMMAR=[{
+const WRITER_LANGUAGE_TOOL_PROVIDERS=[{
  id:'languagetool',name:'LanguageTool',repository:'https://github.com/wrenger/obsidian-languagetool',
  revision:'0d663b6c713ee88eeee35cc128a23c0277c72a69',version:'1.6.0',minAppVersion:'1.13.6',
  license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',settingsKey:'options',actions:WRITER_LT_ACTIONS
@@ -29,12 +29,12 @@ const WRITER_COMPANION_GRAMMAR=[{
   {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'obsidian-languagetool-plugin:ltautocheck-text',effect:'setting',module:'review'}
  ]
 }];
-function writerLanguageToolDescriptor(id){return WRITER_COMPANION_GRAMMAR.find(item=>item.id===id)||WRITER_COMPANION_GRAMMAR[0];}
+function writerLanguageToolDescriptor(id){return WRITER_LANGUAGE_TOOL_PROVIDERS.find(item=>item.id===id)||WRITER_LANGUAGE_TOOL_PROVIDERS[0];}
 function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
 function writerLanguageToolPreferredId(plugin){
  const chosen=String(plugin.settings?.reviewExternalTool||'');
  if(chosen&&writerLanguageToolDescriptor(chosen).id===chosen&&writerLanguageToolPlugin(plugin,chosen))return chosen;
- return WRITER_COMPANION_GRAMMAR.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
+ return WRITER_LANGUAGE_TOOL_PROVIDERS.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
 }
 function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
 function writerLanguageToolOptions(descriptor,instance){return descriptor?.settingsKey==='options'?instance?.settings?.options:instance?.settings;}
@@ -150,7 +150,7 @@ function writerLanguageToolSettings(plugin,panel){
  root.createEl('p',{cls:'setting-item-description',text:writerUi(
   'O idioma, a conta, o dicionário e a verificação automática do plugin externo são independentes dos do Basic. Propriedades lt-language, lt-autoCheck e lt-picky da nota podem substituir as preferências dele.',
   'The external plugin’s language, account, dictionary and automatic checking are independent of Basic. Note properties lt-language, lt-autoCheck and lt-picky can override its preferences.')});
- const available=WRITER_COMPANION_GRAMMAR.filter(item=>writerLanguageToolPlugin(plugin,item.id));
+ const available=WRITER_LANGUAGE_TOOL_PROVIDERS.filter(item=>writerLanguageToolPlugin(plugin,item.id));
  if(available.length)new Setting(root).setName(writerUi('Plugin preferido','Preferred plugin'))
   .setDesc(writerUi('Escolha qual integração externa o Basic controla neste modo.','Choose which external integration Basic controls in this mode.'))
   .addDropdown(dropdown=>{

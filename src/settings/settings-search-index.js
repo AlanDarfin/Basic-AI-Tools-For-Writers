@@ -656,11 +656,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "homepage",
-  "titlePt": "Abrir calendário completo",
-  "titleEn": "Open full calendar"
- },
- {
-  "id": "homepage",
   "titlePt": "Abrir homepage em toda nova aba vazia",
   "titleEn": "Open homepage in every new empty tab",
   "descriptionPt": "Ativado por padrão. Apenas abas vazias: nunca substitui arquivos ou outras visualizações.",
@@ -907,13 +902,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Books and projects",
   "descriptionPt": "Oculta o painel e os atalhos de projetos.",
   "descriptionEn": "Hides project pane and shortcuts."
- },
- {
-  "id": "modules",
-  "titlePt": "Calendário e eventos",
-  "titleEn": "Calendar and events",
-  "descriptionPt": "Agenda local de eventos em notas Markdown.",
-  "descriptionEn": "Local calendar events stored in Markdown notes."
  },
  {
   "id": "modules",
@@ -3022,88 +3010,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v7Worldbuilding",
   "titlePt": "Compêndio por tags",
   "titleEn": "Tag-driven compendium"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Atualizar automaticamente",
-  "titleEn": "Automatic refresh"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Mês compacto",
-  "titleEn": "Compact month"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Vista inicial",
-  "titleEn": "Default view"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no computador",
-  "titleEn": "Desktop sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Ativar assinaturas externas",
-  "titleEn": "Enable external subscriptions"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Limite de importação por vez",
-  "titleEn": "Events per import"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Exportar agenda",
-  "titleEn": "Export calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Importar ICS",
-  "titleEn": "Import ICS"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Painel lateral no celular inicialmente",
-  "titleEn": "Initial mobile sidebar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Máximo de eventos por dia no mês",
-  "titleEn": "Maximum month events per day"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir o calendário em",
-  "titleEn": "Open calendar in",
-  "descriptionPt": "Escolha onde o comando principal abre o calendário.",
-  "descriptionEn": "Choose where the main calendar command opens."
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Abrir calendário de escrita",
-  "titleEn": "Open writing calendar"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Intervalo (horas)",
-  "titleEn": "Refresh interval (hours)"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Sincronizar agora",
-  "titleEn": "Sync now"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora final da grade",
-  "titleEn": "Timeline end hour"
- },
- {
-  "id": "v9Calendar",
-  "titlePt": "Hora inicial da grade",
-  "titleEn": "Timeline start hour"
  },
  {
   "id": "v9Explorer",

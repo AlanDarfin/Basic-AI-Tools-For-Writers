@@ -3,8 +3,7 @@
  display:flex;align-items:flex-start;gap:12px;max-width:1100px;
 }
 .writer-v924-masonry>.writer-v924-column{display:flex;flex:1 1 0;min-width:0;flex-direction:column;gap:12px;}
-.writer-v924-masonry .writer-v903-widget,
-.writer-v924-masonry .writer-v903-calendar-widget{min-width:0;width:100%;box-sizing:border-box;}
+.writer-v924-masonry .writer-v903-widget{min-width:0;width:100%;box-sizing:border-box;}
 .writer-v924-masonry .writer-v903-widget-controls{flex-shrink:0;}
 .writer-v924-masonry .writer-v924-drag-handle{cursor:grab;touch-action:auto;}
 .writer-v924-masonry .writer-v924-drag-handle:active{cursor:grabbing;}

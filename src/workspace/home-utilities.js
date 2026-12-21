@@ -1,5 +1,5 @@
 'use strict';
-/* Homepage utilities: calendar, native Web Viewer and conservative empty-tab detection. */
+/* Homepage utilities: native Web Viewer and conservative empty-tab detection. */
 const WRITER_V8_HOME_ICONS=['house','book-open','feather','pen-line','notebook-pen','library','sparkles','sun','moon-star','flower-2','rocket','pencil','book','books','bookmark','star','heart','lightbulb','brain','graduation-cap','file-text','folder','archive','palette','brush','wand-sparkles','calendar-days','clock','pencil-line','notebook','pen','library-big','layout-dashboard','globe','leaf','coffee','music','headphones','flag','compass','map','gem','trophy','shield','user','users','image','images','flame','cloud','settings'];
 function writerV8HomeIconName(value){
  const name=String(value||'').trim();
@@ -161,20 +161,6 @@ async function writerV8HomeOpenURL(plugin,input,current=()=>true){
  const scope=plugin.app.workspace.containerEl?.ownerDocument?.defaultView || (typeof window!=='undefined'?window:null);
  if(typeof scope?.open==='function'){scope.open(url,mobile?'_system':'_blank');return 'external';}
  throw Error(writerUi('Navegador externo indisponível.','External browser unavailable.'));
-}
-function writerV8HomeRenderClock(view,parent){
- const clock=parent.createDiv({cls:'writer-v8-home-clock',attr:{'aria-label':writerUi('Hora local','Local time')}});
- const digits=clock.createEl('strong',{cls:'writer-v8-home-clock-digits'});
- const date=clock.createSpan({cls:'writer-v8-home-clock-date'});
- const locale=writerUi('pt-BR','en-US');
- const refresh=()=>{
-  const now=new Date();
-  digits.setText(new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',hour12:false}).format(now));
-  date.setText(new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'}).format(now));
- };
- refresh();
- // Refresh only the mounted homepage clock; no calendar UI or vault work.
- view.writerV8ClockRefresh=refresh;
 }
 function writerV8HomeIsRootEmpty(leaf){
  if(!leaf||typeof leaf.getViewState!=='function')return false;

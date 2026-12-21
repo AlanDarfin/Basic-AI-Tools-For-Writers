@@ -176,8 +176,8 @@ async function writerV16HomeExportDraft(view,slot,raw,current,selected,editor){
  if(!body)return {file:null,cleared:false};
  const vault=view.app.vault,folder='Quick Notes';
  if(!vault.getAbstractFileByPath(folder))await vault.createFolder(folder);
- // Use the vault's local calendar day, like tasks and calendar events, so a
- // quick note written near midnight does not land on the UTC day instead.
+ // Use the vault's local date so a quick note written near midnight
+ // does not land on the UTC day instead.
  const now=new Date();
  const label=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
  let path=folder+'/'+label+'-writing.md',n=2;
@@ -217,11 +217,6 @@ class WriterV8HomeView extends ItemView{
     }
    },0);
   }
-  this.writerV8ClockTimer=setInterval(()=>{
-   if(this.disposed||this.homeSession!==session)return;
-   this.writerV8ClockRefresh?.();
-   this.syncSurfingVisibility();
-  },1000);
  }
  async onClose(){
   this.disposed=true;this.homeSession=null;
@@ -232,7 +227,6 @@ class WriterV8HomeView extends ItemView{
   this.homeSearchInput=null;this.disposeSurfingBar();
   this.homeResumeRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
-  clearInterval(this.writerV8ClockTimer);this.writerV8ClockTimer=null;this.writerV8ClockRefresh=null;
   const unsaved=!!this.saveTimer;clearTimeout(this.saveTimer);this.saveTimer=null;
   if(unsaved)await this.plugin.saveSettings();
  }
@@ -271,7 +265,6 @@ class WriterV8HomeView extends ItemView{
   this.homeRenderGeneration=(this.homeRenderGeneration||0)+1;
   this.widgetFrameQueue?.dispose();this.widgetFrameQueue=null;
   clearTimeout(this.homeSearchTimer);this.homeSearchTimer=null;
-  this.writerV8ClockRefresh=null;
   this.widgetResizeObserver?.disconnect();this.widgetResizeObserver=null;
   this.disposeSurfingBar();
   this.homeResumeRefresh=null;
@@ -620,7 +613,7 @@ class WriterV8HomeView extends ItemView{
    card.addEventListener('click',event=>{
     if(!selected||selected===key||event.target.closest('.writer-v903-widget-controls'))return;
     // Only use the heading, avoiding accidental moves while editing widget contents.
-    if(!event.target.closest('.writer-v903-widget-heading,.writer-v903-calendar-controls'))return;
+    if(!event.target.closest('.writer-v903-widget-heading'))return;
     this.reorderWidget(selected,key,false);selected=null;
    });
   }

@@ -1634,7 +1634,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const registerWorkspaceFeatures=()=>{
       if(this._writerStartupCancelled)return;
       const registrations=[
-        ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
+        ['language-tool',()=>{if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
         ['study',()=>writerV83RegisterStudy(this)],
         ['toolbar',()=>writerV9RegisterToolbar(this)],

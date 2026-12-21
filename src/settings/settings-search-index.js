@@ -1751,13 +1751,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
-  "titlePt": "Plugin preferido",
-  "titleEn": "Preferred plugin",
-  "descriptionPt": "Escolha qual integração externa o Basic controla neste modo.",
-  "descriptionEn": "Choose which external integration Basic controls in this mode."
- },
- {
-  "id": "review",
   "titlePt": "Respeitar expressões em outros idiomas",
   "titleEn": "Respect phrases in other languages",
   "descriptionPt": "Evita tratar interjeições e expressões comuns em inglês e outros idiomas como erros de ortografia em português. Detecção conservadora, não uma tradução automática.",
@@ -2275,13 +2268,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Permitir voz online do Toolkit",
-  "titleEn": "Allow Toolkit online speech",
-  "descriptionPt": "Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.",
-  "descriptionEn": "Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit."
- },
- {
-  "id": "tts",
   "titlePt": "Verificar vozes disponíveis",
   "titleEn": "Check available voices"
  },
@@ -2353,22 +2339,10 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Provedor de leitura",
-  "titleEn": "Speech provider",
-  "descriptionPt": "Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.",
-  "descriptionEn": "Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately."
- },
- {
-  "id": "tts",
   "titlePt": "Voz do sistema",
   "titleEn": "System voice",
   "descriptionPt": "As vozes dependem do WebView; talvez não estejam disponíveis no Android.",
   "descriptionEn": "Voices depend on the WebView and might be unavailable on Android."
- },
- {
-  "id": "tts",
-  "titlePt": "Vozes e player do Toolkit",
-  "titleEn": "Toolkit voices and player"
  },
  {
   "id": "tts",
@@ -2683,13 +2657,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v10Tools",
   "titlePt": "Permitir edição de arquivos de texto (até 512 KiB)",
   "titleEn": "Allow text-file edits (up to 512 KiB)"
- },
- {
-  "id": "v10Tools",
-  "titlePt": "Organizar controles flutuantes no mobile",
-  "titleEn": "Arrange floating controls on mobile",
-  "descriptionPt": "Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.",
-  "descriptionEn": "Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available."
  },
  {
   "id": "v10Tools",
@@ -3025,13 +2992,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v9Explorer",
   "titlePt": "Arrastar para reordenar manualmente",
   "titleEn": "Drag to reorder manually"
- },
- {
-  "id": "v9Explorer",
-  "titlePt": "Prioridade dos ícones duplicados",
-  "titleEn": "Duplicate icon priority",
-  "descriptionPt": "Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.",
-  "descriptionEn": "When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences."
  },
  {
   "id": "v9Explorer",

@@ -4026,13 +4026,10 @@ class WriterFinalFeatures{
   const request=this.ttsRequestId;
   const cfg=this.cfg.tts;
   if(!writerModuleOn(this.plugin,'tts')||!cfg.enabled)return new Notice(writerUi('Ative a leitura de texto nas configurações.','Enable text-to-speech in settings.'));
-  const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(this.plugin).ttsProvider:'basic';
-  const selectedProvider=provider(),companion=this.plugin.app.plugins?.plugins?.['ahmed-toolkit'];
   const keys=['enabled','engine','allowOnline','readSelection','maxCharacters','chunkSize','language','edgeVoice','voice','rate','pitch','volume','pauseMusic','resumeMusic'];
   const values=keys.map(key=>cfg[key]);
   const current=()=>!this.ttsDisposed&&this.ttsRequestId===request&&writerModuleOn(this.plugin,'tts')&&
-   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index])&&provider()===selectedProvider&&
-   (selectedProvider!=='ahmed-toolkit'||this.plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+   this.cfg.tts===cfg&&keys.every((key,index)=>cfg[key]===values[index]);
   const fromCursor=options?.fromCursor===true;
   // On Android, tapping a sidebar button often makes the sidebar the active leaf.
   // Find the last markdown editor before falling back to the vault note on disk.
@@ -4074,9 +4071,6 @@ class WriterFinalFeatures{
   // before slicing so a cursor inside a fence/comment never reads hidden code.
   const text=writerMaskMarkdown(raw).slice(cursor).replace(/ {2,}/g,' ').trim().slice(0,maximum);
   if(!text)return new Notice(writerUi('Nenhum texto disponível para leitura.','No readable text.'));
-  if(typeof writerCompanionConfig==='function'&&writerCompanionConfig(this.plugin).ttsProvider==='ahmed-toolkit'){
-   return writerCompanionSpeechStart(this.plugin,text,note.basename);
-  }
   const engine=cfg.engine||'system';
   if(engine==='edge'){
    if(!cfg.allowOnline)return new Notice(writerUi('Ative o envio de texto à Microsoft nas configurações de voz antes de usar vozes online.','Enable "Allow text to be sent to Microsoft" in TTS settings before using online voices.'));
@@ -4114,18 +4108,15 @@ class WriterFinalFeatures{
   next();
  }
  pause(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'pause');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.pause();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.pause();this.onTtsState('paused');}
  }
  resume(){
-  if(this.plugin._writerCompanionSpeechHandle){writerCompanionSpeechControl(this.plugin,'resume');return;}
   if(this.cfg.tts.engine==='edge')this.edgePlayer?.resume();
   else if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined'){speechSynthesis.resume();this.onTtsState('playing');}
  }
  stop(){
   this.ttsRequestId=(this.ttsRequestId||0)+1;
-  if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(this.plugin,'stop');
   this.ttsRunId=(this.ttsRunId||0)+1;
   this.edgePlayer?.stop();
   if((this.speaking||this.plugin._writerV107SpeechActive)&&typeof speechSynthesis!=='undefined')speechSynthesis.cancel();
@@ -4243,7 +4234,6 @@ function writerRenderFinalSettings(panel,plugin,section){
  }
  if(section==='toc'){str('maxDepth','Max heading level');bool('numbered','Numbered table of contents');bool('folded','Start folded');}
  if(section==='tts'){
-  if(typeof writerCompanionSpeechSettings==='function')writerCompanionSpeechSettings(plugin,panel);
   new Setting(panel).setName(translateLabel('Voice engine')).setDesc(translateLabel('System voices work offline. Edge online voices work even if Linux has no speech engine, but send the text to Microsoft and require internet.')).addDropdown(d=>{
    d.addOption('system',translateLabel('System / offline (Web Speech)'));
    d.addOption('edge',translateLabel('Microsoft Edge neural / online'));
@@ -5845,7 +5835,7 @@ function writerDiagnostics(plugin){
   ?(settings.reviewEngine==='external'?
     (typeof writerLanguageToolState==='function'&&writerLanguageToolState(plugin).canCheck?
      writerUi('Plugin externo ativo; preferências próprias','External plugin active; independent preferences'):
-     writerUi('Plugin externo indisponível ou integração desativada','External plugin unavailable or bridge disabled')):
+     writerUi('Plugin externo indisponível','External plugin unavailable')):
     settings.autoGrammar?.enabled===false?writerUi('Manual','Manual'):writerUi('Automático quando Revisão está aberta','Automatic while Review is open'))
   :writerUi('Oculto','Hidden')]);
  const endpoint=String(settings.reviewEngine==='external'?
@@ -27937,7 +27927,6 @@ function writerV107SpeechAllowed(plugin){
 }
 function writerV107SpeechStop(plugin){
  if(typeof plugin.writerFinalFeatures?.stop==='function'){plugin.writerFinalFeatures.stop();return;}
- if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(plugin,'stop');
  plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1;
  if(plugin._writerV107SpeechActive)plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis?.cancel();
  plugin._writerV107SpeechActive=false;
@@ -27945,8 +27934,6 @@ function writerV107SpeechStop(plugin){
 function writerV107SpeechStart(plugin,text){
  if(!writerV107SpeechAllowed(plugin))return false;
  plugin.writerFinalFeatures?.stop();
- if(typeof writerCompanionConfig==='function'&&writerCompanionConfig(plugin).ttsProvider==='ahmed-toolkit')return writerCompanionSpeechStart(plugin,text);
- if(typeof writerCompanionSpeechControl==='function')writerCompanionSpeechControl(plugin,'stop');
  const speech=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis;
  const Utterance=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.SpeechSynthesisUtterance;
  if(!speech||!Utterance){new Notice(writerUi('O Android/WebView não disponibilizou voz local. Use a opção Edge TTS do Basic.','No local speech voice in this WebView. Try Basic Edge TTS.'));return false;}
@@ -27976,14 +27963,11 @@ async function writerV107SpeechReadNote(plugin){
  if(!(file instanceof TFile)||file.extension!=='md')return false;
  const path=file.path,mtime=file.stat?.mtime,size=file.stat?.size,cfg=plugin.settings.v107Speech;
  const keys=['enabled','lang','voice','rate','pitch'],values=keys.map(key=>cfg?.[key]);
- const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(plugin).ttsProvider:'basic',selectedProvider=provider();
- const companion=plugin.app.plugins?.plugins?.['ahmed-toolkit'];
  const leaves=workspace.getLeavesOfType?.('markdown')||[];
  const view=[workspace.activeLeaf?.view,workspace.getMostRecentLeaf?.()?.view,...leaves.map(leaf=>leaf.view)]
   .find(item=>item?.file===file&&typeof item.editor?.getValue==='function');
  const editor=view?.editor;
- const current=()=>writerV107SpeechAllowed(plugin)&&token===plugin._writerV107SpeechId&&provider()===selectedProvider&&
-  (selectedProvider!=='ahmed-toolkit'||plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion)&&
+ const current=()=>writerV107SpeechAllowed(plugin)&&token===plugin._writerV107SpeechId&&
   cfg===plugin.settings.v107Speech&&keys.every((key,index)=>cfg?.[key]===values[index])&&
   workspace.getActiveFile?.()===file&&file.path===path&&
   (!view||view.file===file&&view.editor===editor&&(workspace.getLeavesOfType?.('markdown')||[]).some(leaf=>leaf.view===view))&&
@@ -28000,7 +27984,6 @@ function writerV107SpeechPanel(plugin){
  const modal=new Modal(plugin.app);modal.setTitle(writerUi('Leitura em voz alta','Text to speech'));
  modal.onOpen=()=>{
   const root=modal.contentEl,cfg=plugin.settings.v107Speech;
-  if(typeof writerCompanionSpeechSettings==='function')writerCompanionSpeechSettings(plugin,root);
   root.createEl('p',{cls:'setting-item-description',text:writerUi('Usa vozes disponibilizadas pelo sistema ou navegador. A disponibilidade e o uso de rede dependem da voz escolhida e do dispositivo.','Uses voices provided by the system or browser. Availability and network use depend on the selected voice and device.')});
   const speech=plugin.app.workspace.containerEl?.ownerDocument?.defaultView?.speechSynthesis;
   const list=speech?.getVoices?.()||[];
@@ -28012,8 +27995,8 @@ function writerV107SpeechPanel(plugin){
   new Setting(root).setName(writerUi('Idioma','Language')).addText(t=>t.setValue(cfg.lang).onChange(async v=>{cfg.lang=v.slice(0,18);await plugin.saveSettings();}));
   new Setting(root).setName(writerUi('Velocidade','Rate')).addSlider(s=>s.setLimits(.5,2,.05).setValue(cfg.rate).setDynamicTooltip().onChange(async v=>{cfg.rate=v;await plugin.saveSettings();}));
   const commands=root.createDiv({cls:'writer-v10-discovery-actions'});
-  commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerCompanionSpeechHandle?writerCompanionSpeechControl(plugin,'pause'):plugin._writerV107SpeechActive&&speech?.pause());
-  commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerCompanionSpeechHandle?writerCompanionSpeechControl(plugin,'resume'):plugin._writerV107SpeechActive&&speech?.resume());
+  commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.pause());
+  commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.resume());
   commands.createEl('button',{text:writerUi('Parar','Stop')}).addEventListener('click',()=>{if(!plugin._writerV107SpeechDisposed)writerV107SpeechStop(plugin);});
  };
  modal.open();
@@ -30795,18 +30778,10 @@ function writerV112SidebarWire(plugin,side,entries,bar){
 }
 
 // v3 module: src/v12/unified-toolkit.js
-/* Basic v12: compatibility-first toolkit integrations.
- * Original code; inspired by Ultimate Toolkit, Visual Kit, Snailkit, dropit,
- * Native writing utilities; no third-party sync adapters are bundled.
- * Native features operate without companion plugins; sensitive transports and
- * cryptographic functions are deliberately NOT emulated.
+/* Basic v12: native writing utilities.
+ * No third-party companion adapters or external transport are bundled.
+ * Sensitive transports and cryptographic functions are deliberately NOT emulated.
  */
-const WRITER_V12_COMPANIONS=[
- {id:'ahmed-toolkit',name:'Ultimate Toolkit',role:'toolkit',mobile:true},
- {id:'visual-kit',name:'Visual Kit',role:'visual',mobile:false},
- {id:'snailkit',name:'Snailkit',role:'notes',mobile:true},
- {id:'dropit',name:'dropit',role:'transfer',mobile:true},
-];
 function writerV12Config(plugin){
  const original=plugin.settings.v12Toolkit;
  const old=original&&typeof original==='object'&&!Array.isArray(original)?original:{};
@@ -30814,29 +30789,24 @@ function writerV12Config(plugin){
  // Normalize it in place so another feature read cannot discard their edits.
  const cfg=plugin.settings.v12Toolkit=Object.assign(old,{
   enabled:true,palette:true,imageTools:true,taskNavigator:true,localInbox:true,secureNotes:false,selectionTools:false,
-  folderFocus:true,integrations:true,maxTaskFiles:250,
+  folderFocus:true,maxTaskFiles:250,
   captureFolder:'Inbox',brainstormFolder:'Basic Brainstorms',openCapturedNote:true,
   ...old
  });
- delete cfg.syncProvider;
  cfg.maxTaskFiles=Math.max(25,Math.min(1000,Number(cfg.maxTaskFiles)||250));
  cfg.captureFolder=writerV12CaptureFolder(cfg.captureFolder)||'Inbox';
  cfg.brainstormFolder=writerV12CaptureFolder(cfg.brainstormFolder)||'Basic Brainstorms';
  cfg.openCapturedNote=cfg.openCapturedNote!==false;
+ // Remove retired third-party integration preferences from older installations.
  delete cfg.syncProvider;
+ delete cfg.integrations;
+ delete plugin.settings.companionCompatibility;
+ delete plugin.settings.reviewExternalTool;
  return cfg;
 }
 function writerV12On(plugin,key){
  const cfg=writerV12Config(plugin);
  return cfg.enabled!==false&&cfg[key]!==false;
-}
-function writerV12CompanionInstalled(plugin,id){
- return !!plugin.app.plugins?.plugins?.[id];
-}
-function writerV12Commands(plugin,id){
- const list=plugin.app.commands?.listCommands?.()||Object.values(plugin.app.commands?.commands||{});
- return list.filter(cmd=>typeof cmd.id==='string'&&
-  (cmd.id.startsWith(id+':')||cmd.id.startsWith(id+'-')||cmd.id===id)).slice(0,70);
 }
 function writerV12Item(pt,en,kind,value){
  return {name:writerUi(pt,en),kind,value};
@@ -31001,7 +30971,6 @@ function writerV12RegisterImageViewer(plugin){
    img.setAttribute('title',writerUi('Toque para ampliar','Tap to enlarge'));
    img.addEventListener('click',event=>{
     if(!writerV12On(plugin,'imageTools'))return;
-    if(typeof writerCompanionEnabled==='function'&&writerCompanionEnabled(plugin,'ahmed-toolkit')&&plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableImageControl===true)return;
     event.preventDefault();event.stopPropagation();
     writerV12Lightbox(plugin,img);
    });
@@ -31328,8 +31297,7 @@ function writerV12Settings(plugin,panel){
   ['taskNavigator','Navegação de tarefas','Task navigation'],
   ['localInbox','Captura e brainstorm locais','Local capture and brainstorm'],
   ['folderFocus','Foco temporário por pasta','Temporary folder focus'],
-  ['integrations','Central de integrações externas','External integration center']
- ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
+  ])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false)
   .onChange(async val=>{cfg[key]=val;await plugin.saveSettings();if(plugin._writerV12FocusSession?.refresh)plugin._writerV12FocusSession.refresh();else writerV12FocusRefresh(plugin);}));
  new Setting(panel).setName(writerUi('Limite de notas na busca por tarefas','Task scan note limit'))
   .addSlider(s=>s.setLimits(25,1000,25).setValue(cfg.maxTaskFiles).setDynamicTooltip()
@@ -32256,11 +32224,8 @@ function writerV1201Read(plugin){
  else plugin.writerFinalFeatures?.stop();
  const token=plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1,cfg=plugin.settings.v107Speech;
  const keys=['enabled','lang','voice','rate','pitch'],values=keys.map(key=>cfg?.[key]);
- const provider=()=>typeof writerCompanionConfig==='function'?writerCompanionConfig(plugin).ttsProvider:'basic',selectedProvider=provider();
- const companion=plugin.app.plugins?.plugins?.['ahmed-toolkit'];
  const current=()=>allowed()&&token===plugin._writerV107SpeechId&&cfg===plugin.settings.v107Speech&&
-  keys.every((key,index)=>cfg?.[key]===values[index])&&provider()===selectedProvider&&
-  (selectedProvider!=='ahmed-toolkit'||plugin.app.plugins?.plugins?.['ahmed-toolkit']===companion);
+  keys.every((key,index)=>cfg?.[key]===values[index]);
  const editor=writerV1201Editor(plugin),selected=editor?.getSelection?.()||'';
  const domText=typeof writerV12SelectedText==='function'?writerV12SelectedText(plugin):'';
  const play=source=>{
@@ -32605,10 +32570,6 @@ function writerV1201SettingsReader(plugin,panel){
  new Setting(panel).setName(writerUi('Controles de voz local','Local speech controls'))
   .addButton(b=>b.setButtonText(writerUi('Abrir','Open'))
    .onClick(()=>typeof writerV107SpeechPanel==='function'&&writerV107SpeechPanel(plugin)));
-}
-function writerV1201SettingsConnections(plugin,panel){
- if(typeof writerCompanionSettings==='function')return writerCompanionSettings(plugin,panel);
- panel.createEl('p',{cls:'setting-item-description',text:writerUi('As conexões com plugins externos foram desativadas nesta versão.','External plugin connections are disabled in this version.')});
 }
 function writerV1201SettingsSuite(plugin,panel,id){
  const functions={
@@ -33739,7 +33700,7 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'modules',group:'general',pt:'Recursos',en:'Features',descriptionPt:'Escolha quais recursos aparecem nos painéis, menus e comandos.',descriptionEn:'Choose the features shown in panes, menus and commands.',keywords:'módulos modules visibility ocultar hide ativar enabled'},
  {id:'workspaceProfiles',group:'general',pt:'Perfis de escrita',en:'Writing profiles',descriptionPt:'Salve combinações de preferências e desfaça a última aplicação.',descriptionEn:'Save combinations of preferences and undo the last application.'},
  {id:'diagnostics',group:'general',pt:'Diagnóstico e atalhos',en:'Diagnostics & shortcuts',descriptionPt:'Confira o estado local e possíveis conflitos de atalhos.',descriptionEn:'Check local status and possible shortcut conflicts.'},
- {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot companion toolbar'},
+ {id:'whatsNew',group:'general',pt:'Novidades do Basic',en:'What’s new in Basic',descriptionPt:'Um resumo dos recursos recentes e onde configurá-los.',descriptionEn:'A summary of recent features and where to configure them.',keywords:'novidades novos recursos updates whats new recent changes languagetool copilot toolbar'},
  {id:'compatibility',group:'general',pt:'Compatibilidade',en:'Compatibility',descriptionPt:'Controle o carregamento dos recursos avançados após reiniciar.',descriptionEn:'Control advanced feature loading after restarting.'},
  {id:'homepage',group:'customize',pt:'Página inicial',en:'Homepage',descriptionPt:'Busca, atalhos, widgets e livros na página inicial.',descriptionEn:'Search, shortcuts, widgets and books on the homepage.',modules:['writingHome']},
  {id:'v9Explorer',group:'customize',pt:'Explorador de arquivos',en:'File explorer',descriptionPt:'Ícones, cores, prévias e apresentação das pastas.',descriptionEn:'Icons, colors, previews and folder presentation.',modules:['nativeExplorer']},
@@ -35722,13 +35683,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "review",
-  "titlePt": "Plugin preferido",
-  "titleEn": "Preferred plugin",
-  "descriptionPt": "Escolha qual integração externa o Basic controla neste modo.",
-  "descriptionEn": "Choose which external integration Basic controls in this mode."
- },
- {
-  "id": "review",
   "titlePt": "Respeitar expressões em outros idiomas",
   "titleEn": "Respect phrases in other languages",
   "descriptionPt": "Evita tratar interjeições e expressões comuns em inglês e outros idiomas como erros de ortografia em português. Detecção conservadora, não uma tradução automática.",
@@ -36246,13 +36200,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Permitir voz online do Toolkit",
-  "titleEn": "Allow Toolkit online speech",
-  "descriptionPt": "Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.",
-  "descriptionEn": "Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit."
- },
- {
-  "id": "tts",
   "titlePt": "Verificar vozes disponíveis",
   "titleEn": "Check available voices"
  },
@@ -36324,22 +36271,10 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
  },
  {
   "id": "tts",
-  "titlePt": "Provedor de leitura",
-  "titleEn": "Speech provider",
-  "descriptionPt": "Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.",
-  "descriptionEn": "Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately."
- },
- {
-  "id": "tts",
   "titlePt": "Voz do sistema",
   "titleEn": "System voice",
   "descriptionPt": "As vozes dependem do WebView; talvez não estejam disponíveis no Android.",
   "descriptionEn": "Voices depend on the WebView and might be unavailable on Android."
- },
- {
-  "id": "tts",
-  "titlePt": "Vozes e player do Toolkit",
-  "titleEn": "Toolkit voices and player"
  },
  {
   "id": "tts",
@@ -36654,13 +36589,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v10Tools",
   "titlePt": "Permitir edição de arquivos de texto (até 512 KiB)",
   "titleEn": "Allow text-file edits (up to 512 KiB)"
- },
- {
-  "id": "v10Tools",
-  "titlePt": "Organizar controles flutuantes no mobile",
-  "titleEn": "Arrange floating controls on mobile",
-  "descriptionPt": "Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.",
-  "descriptionEn": "Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available."
  },
  {
   "id": "v10Tools",
@@ -36996,13 +36924,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "v9Explorer",
   "titlePt": "Arrastar para reordenar manualmente",
   "titleEn": "Drag to reorder manually"
- },
- {
-  "id": "v9Explorer",
-  "titlePt": "Prioridade dos ícones duplicados",
-  "titleEn": "Duplicate icon priority",
-  "descriptionPt": "Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.",
-  "descriptionEn": "When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences."
  },
  {
   "id": "v9Explorer",
@@ -39618,411 +39539,23 @@ function writerV13ArcRender(view,panel,project,rows){
  }
 }
 
-// v3 module: src/v13/companion-toolkit.js
-/* Independently implemented compatibility descriptors. No companion code is bundled.
- * Capabilities below were verified against the source revisions in each descriptor.
- * Companion settings remain owned and persisted by the companion itself.
- */
-const WRITER_COMPANION_TOOLKIT_SPECS=[
- {
-  id:'ahmed-toolkit',name:'Ultimate Toolkit',mobile:true,
-  source:{repo:'https://github.com/ahmdmusa/obsidian-toolkit',sha:'70506a95a9059aa86da1c7688ea24f8df3dd4899',version:'2.9.17',license:'MIT'},
-  description:{pt:'Leitura pelo motor do Toolkit, player flutuante e ferramentas de escrita do plugin instalado.',en:'Speech through Toolkit’s engine, its floating player and the installed plugin’s writing tools.'},
-  notes:{pt:'O player é uma janela flutuante nativa, não um painel lateral. O motor online auditado envia trechos ao Google Translate e usa árabe ou inglês. Vozes e rede são controladas pelo Toolkit.',en:'The player is a native floating window, not a sidebar view. The audited online engine sends passages to Google Translate and uses Arabic or English. Toolkit controls voices and networking.'},
-  commands:[
-   {id:'ahmed-toolkit:flowkit-tts-show-player',pt:'Abrir player do Toolkit',en:'Open Toolkit player',kind:'panel',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-selection',pt:'Toolkit: ler seleção',en:'Toolkit: read selection',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-note',pt:'Toolkit: ler nota atual',en:'Toolkit: read current note',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:flowkit-tts-play-from-cursor',pt:'Toolkit: ler a partir do cursor',en:'Toolkit: read from cursor',kind:'speech',module:'tts',requiresSetting:'enableTTS'},
-   {id:'ahmed-toolkit:open-formatting-palette',pt:'Abrir paleta de formatação',en:'Open formatting palette',kind:'menu',requiresSetting:'enableFormatting'},
-   {id:'ahmed-toolkit:focus-current-folder',pt:'Focar pasta atual',en:'Focus current folder',kind:'action',requiresSetting:'enableFolderFocus'},
-   {id:'ahmed-toolkit:clear-folder-focus',pt:'Limpar foco da pasta',en:'Clear folder focus',kind:'action',requiresSetting:'enableFolderFocus'}
-  ],
-  views:[],
-  saveMethod:'saveSettings',
-  settings:[
-   {key:'enableTTS',type:'boolean',pt:'Leitura do Toolkit',en:'Toolkit speech',requiresReload:true,description:{pt:'O motor responde imediatamente; atalhos e menus nativos exigem recarregar o Toolkit.',en:'The engine updates immediately; native commands and menus require reloading Toolkit.'}},
-   {key:'ttsEngine',type:'select',pt:'Motor de voz do Toolkit',en:'Toolkit speech engine',options:[{value:'offline',pt:'Vozes do sistema',en:'System voices'},{value:'online',pt:'Motor online do Toolkit',en:'Toolkit online engine'}]},
-   {key:'ttsRate',type:'number',pt:'Velocidade do Toolkit',en:'Toolkit speech rate',min:0.5,max:2,step:0.05},
-   {key:'ttsPitch',type:'number',pt:'Tom do Toolkit',en:'Toolkit pitch',min:0.5,max:1.5,step:0.05},
-   {key:'ttsShowFloatingPlayer',type:'boolean',pt:'Player flutuante durante a leitura',en:'Floating player during speech'},
-   {key:'enableImageControl',type:'boolean',pt:'Controles de imagem do Toolkit',en:'Toolkit image controls'},
-   {key:'enableFormatting',type:'boolean',pt:'Formatação do Toolkit',en:'Toolkit formatting',requiresReload:true},
-   {key:'enableFolderFocus',type:'boolean',pt:'Foco de pastas do Toolkit',en:'Toolkit folder focus',requiresReload:true},
-   {key:'enableFileTree',type:'boolean',pt:'Ícones de arquivos e pastas do Toolkit',en:'Toolkit file and folder icons',requiresReload:true},
-   {key:'fileTreeThumbnails',type:'boolean',pt:'Miniaturas de imagens no explorador',en:'Image thumbnails in file explorer',requiresReload:true},
-   {key:'fileTreeRowHeight',type:'select',pt:'Espaçamento do explorador do Toolkit',en:'Toolkit explorer spacing',requiresReload:true,options:[{value:'compact',pt:'Compacto',en:'Compact'},{value:'default',pt:'Padrão',en:'Default'},{value:'spacious',pt:'Espaçoso',en:'Spacious'}]}
-  ]
- },
- {
-  id:'visual-kit',name:'Visual Kit',mobile:false,
-  source:{repo:'https://github.com/pedrohf-dev/visual-kit',sha:'e5766c85a36c7895bf775ae597ec05f8edb88217',version:'0.9.0',license:'MIT'},
-  description:{pt:'Editor e visualizador HTML, anotações em imagens e colagem de imagens do Visual Kit instalado.',en:'HTML editor and viewer, image annotation and image pasting through the installed Visual Kit.'},
-  notes:{pt:'Anotações abrem a janela nativa sobre a imagem no cursor. A visualização HTML usa o arquivo HTML atual. O plugin original é exclusivo de desktop.',en:'Annotation opens the native dialog for the image at the cursor. HTML viewing uses the current HTML file. The original plugin is desktop only.'},
-  commands:[
-   {id:'visual-kit:annotate-image',pt:'Anotar imagem no cursor',en:'Annotate image at cursor',kind:'editor',editor:true},
-   {id:'visual-kit:normalize-image-sizes',pt:'Configurar tamanhos de imagem',en:'Configure image sizes',kind:'editor',editor:true},
-   {id:'visual-kit:copy-with-images',pt:'Copiar com imagens',en:'Copy with images',kind:'clipboard',editor:true},
-   {id:'visual-kit:create-html-note',pt:'Criar nota HTML',en:'Create HTML note',kind:'create',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:save-html-template',pt:'Salvar nota HTML como modelo',en:'Save HTML note as template',kind:'create',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:copy-as-rich-html',pt:'Copiar seleção HTML formatada',en:'Copy formatted HTML selection',kind:'clipboard',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:copy-whole-html-note',pt:'Copiar nota HTML completa',en:'Copy whole HTML note',kind:'clipboard',requiresSetting:'htmlNotes'},
-   {id:'visual-kit:rebuild-image-duplicate-index',pt:'Reconstruir índice de imagens duplicadas',en:'Rebuild duplicate image index',kind:'action'}
-  ],
-  views:[{type:'visual-kit-html-note',id:'visual-kit-html-note',pt:'Abrir HTML no Visual Kit',en:'Open HTML in Visual Kit',file:true,extensions:['html','htm'],requiresSetting:'htmlNotes'}],
-  saveMethod:'persist',
-  settings:[
-   {key:'htmlNotes',type:'boolean',pt:'Editor de notas HTML',en:'HTML note editor',requiresReload:true},
-   {key:'htmlRegisterExtensions',type:'boolean',pt:'Abrir HTML automaticamente no Visual Kit',en:'Open HTML automatically in Visual Kit',requiresReload:true},
-   {key:'htmlDefaultMode',type:'select',pt:'Modo inicial do HTML',en:'Initial HTML mode',options:[{value:'visual',pt:'Visual',en:'Visual'},{value:'source',pt:'Código',en:'Source'},{value:'preview',pt:'Prévia',en:'Preview'}]},
-   {key:'htmlImportImages',type:'boolean',pt:'Importar imagens ao colar HTML',en:'Import images when pasting HTML'},
-   {key:'htmlExternalImages',type:'select',pt:'Imagens externas em HTML',en:'External HTML images',options:[{value:'download',pt:'Baixar para o cofre',en:'Download into vault'},{value:'block',pt:'Bloquear',en:'Block'}]},
-   {key:'multiPaste',type:'boolean',pt:'Colar várias imagens',en:'Paste multiple images'},
-   {key:'pasteWidth',type:'boolean',pt:'Aplicar largura ao colar',en:'Apply width when pasting'},
-   {key:'width',type:'number',pt:'Largura padrão de imagem',en:'Default image width',min:1,max:10000,step:1},
-   {key:'preserveHeight',type:'boolean',pt:'Preservar altura ao normalizar',en:'Preserve height when normalizing'},
-   {key:'duplicates',type:'boolean',pt:'Detectar imagens duplicadas',en:'Detect duplicate images'},
-   {key:'duplicateAction',type:'select',pt:'Ao encontrar imagem duplicada',en:'When a duplicate image is found',options:[{value:'reuse',pt:'Reutilizar',en:'Reuse'},{value:'ask',pt:'Perguntar',en:'Ask'},{value:'save',pt:'Salvar outra cópia',en:'Save another copy'}]},
-   {key:'quickTools',type:'boolean',pt:'Ferramentas rápidas de imagem',en:'Quick image tools'},
-   {key:'autoMarkers',type:'boolean',pt:'Marcadores para reabrir anotações',en:'Markers for reopening annotations'},
-   {key:'editable',type:'boolean',pt:'Manter anotações editáveis',en:'Keep annotations editable'},
-   {key:'ribbon',type:'boolean',pt:'Botão de imagens na barra lateral',en:'Image button in ribbon',afterSave:'updateRibbon'}
-  ]
- }
-];
-
-const WRITER_COMPANION_TOOLKIT_SESSIONS=new WeakMap();
-const WRITER_COMPANION_TOOLKIT_OWNERS=new WeakMap();
-function writerCompanionToolkitMessage(pt,en){return typeof writerUi==='function'?writerUi(pt,en):en;}
-function writerCompanionToolkitAllowed(plugin){
- if(!plugin?.settings)return false;
- const settings=plugin.settings,cfg=settings.v12Toolkit;
- if(cfg?.enabled===false||cfg?.integrations===false)return false;
- if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,'ahmed-toolkit'))return false;
- if(settings.companionCompatibility?.enabledById?.['ahmed-toolkit']===false)return false;
- if(settings.visibleModules?.tts===false||settings.finalSuite?.tts?.enabled===false)return false;
- if(typeof writerModuleOn==='function'&&!writerModuleOn(plugin,'tts'))return false;
- return settings.companionCompatibility?.ttsProvider==='ahmed-toolkit';
-}
-function writerCompanionToolkitInstance(plugin){return plugin?.app?.plugins?.plugins?.['ahmed-toolkit']||null;}
-function writerCompanionToolkitManagerReady(manager){
- return !!manager&&['playText','pause','resume','stop'].every(key=>typeof manager[key]==='function')&&Array.isArray(manager.sentences);
-}
-function writerCompanionToolkitOwns(plugin,handle){
- const owner=handle&&WRITER_COMPANION_TOOLKIT_OWNERS.get(handle);
- if(!owner||owner.plugin!==plugin||WRITER_COMPANION_TOOLKIT_SESSIONS.get(plugin)!==handle)return null;
- const live=writerCompanionToolkitInstance(plugin);
- // A replacement instance or a native Toolkit read must never inherit Basic controls.
- if(live!==owner.instance||live?.ttsMgr!==owner.manager||owner.manager.sentences!==owner.sentences)return null;
- return owner;
-}
-function writerCompanionToolkitSpeechStatus(plugin,handle){
- const instance=writerCompanionToolkitInstance(plugin),manager=instance?.ttsMgr;
- const available=!!instance&&writerCompanionToolkitManagerReady(manager),enabled=writerCompanionToolkitAllowed(plugin)&&instance?.settings?.enableTTS===true;
- const owner=writerCompanionToolkitOwns(plugin,handle||WRITER_COMPANION_TOOLKIT_SESSIONS.get(plugin));
- return {available,enabled,owned:!!owner,speaking:!!owner&&manager.isPlaying===true,paused:!!owner&&manager.isPlaying===true&&manager.isPaused===true,
-  engine:instance?.settings?.ttsEngine==='offline'?'offline':'online',onlineAllowed:plugin?.settings?.companionCompatibility?.allowToolkitOnline===true};
-}
-function writerCompanionToolkitSpeech(plugin,text,title){
- if(!writerCompanionToolkitAllowed(plugin))throw new Error(writerCompanionToolkitMessage('Ative a integração e o módulo de leitura e escolha o Toolkit como provedor.','Enable the integration and speech module, and select Toolkit as the provider.'));
- const instance=writerCompanionToolkitInstance(plugin),manager=instance?.ttsMgr;
- if(!instance||!writerCompanionToolkitManagerReady(manager))throw new Error(writerCompanionToolkitMessage('O motor de leitura do Toolkit não está disponível nesta versão ou o plugin está desligado.','Toolkit’s speech engine is unavailable in this version or the plugin is disabled.'));
- if(instance.settings?.enableTTS!==true)throw new Error(writerCompanionToolkitMessage('Ative a leitura nas configurações do Toolkit.','Enable speech in Toolkit settings.'));
- const online=instance.settings.ttsEngine!=='offline';
- if(online&&plugin.settings.companionCompatibility?.allowToolkitOnline!==true)throw new Error(writerCompanionToolkitMessage('O motor online do Toolkit envia texto ao Google Translate. Ative a permissão específica do Toolkit nas integrações do Basic ou selecione vozes do sistema no Toolkit.','Toolkit’s online engine sends text to Google Translate. Enable Toolkit’s specific permission in Basic integrations or select system voices in Toolkit.'));
- const passage=typeof text==='string'?text.trim():'';
- if(!passage)throw new Error(writerCompanionToolkitMessage('Não há texto para ler.','There is no text to read.'));
- const max=Number(plugin.settings.finalSuite?.tts?.maxCharacters);
- if(Number.isFinite(max)&&max>0&&passage.length>max)throw new Error(writerCompanionToolkitMessage('A seleção excede o limite de leitura configurado no Basic.','The selection exceeds Basic’s configured speech limit.'));
- const previous=manager.sentences;
- manager.playText(passage,typeof title==='string'&&title.trim()?title:writerCompanionToolkitMessage('Leitura do Basic','Basic speech'));
- if(manager.sentences===previous||!Array.isArray(manager.sentences)||manager.isPlaying!==true)throw new Error(writerCompanionToolkitMessage('O Toolkit não iniciou a leitura deste texto.','Toolkit did not start reading this text.'));
- const handle=Object.freeze({provider:'ahmed-toolkit'});
- WRITER_COMPANION_TOOLKIT_OWNERS.set(handle,{plugin,instance,manager,sentences:manager.sentences});
- WRITER_COMPANION_TOOLKIT_SESSIONS.set(plugin,handle);
- return handle;
-}
-function writerCompanionToolkitControl(plugin,handle,action){
- if(!['pause','resume','stop'].includes(action))return false;
- const owner=writerCompanionToolkitOwns(plugin,handle);
- if(!owner)return false;
- // Stop remains available when a Basic switch is disabled, for owned-session cleanup.
- if(action!=='stop'&&(!writerCompanionToolkitAllowed(plugin)||owner.instance.settings?.enableTTS!==true))return false;
- if(action!=='stop'&&owner.manager.isPlaying!==true)return false;
- if(action==='stop'){
-  WRITER_COMPANION_TOOLKIT_SESSIONS.delete(plugin);
-  WRITER_COMPANION_TOOLKIT_OWNERS.delete(handle);
-  // Toolkit stop() cancels global Web Speech; do not call it after native playback ended.
-  if(owner.manager.isPlaying===true)owner.manager.stop(true);
- }else owner.manager[action]();
- return true;
-}
-
-// v3 module: src/v13/companion-notes.js
-/**
- * Companion contracts checked against the original sources, not copied from them.
- * Native commands keep their own checks, settings, transport and confirmation flows.
- * No task is changed, file sent, process started or network request made on registration.
- */
-const WRITER_COMPANION_NOTES=[
- {
-  id:'snailkit',name:'Snailkit',repository:'https://github.com/arnaudgastelblum/snailkit',
-  revision:'ef857e50f501dc7cfa9cda47b63919259e1b06ed',license:'MIT',version:'0.2.9',
-  settingsTabId:'snailkit',mobile:true,viewTypes:['snailkit-tasks'],
-  settingsSections:[
-   {id:'workbench',pt:'Painel e abas',en:'Workbench and tabs'},
-   {id:'note-rail',pt:'Botões flutuantes das notas',en:'Floating note buttons'},
-   {id:'tasks',pt:'Tarefas e captura',en:'Tasks and capture'},
-   {id:'home',pt:'Página inicial e notas',en:'Home and notes'},
-   {id:'sessions',pt:'Sessões de ideias',en:'Brainstorm sessions'}
-  ],
-  actions:[
-   {id:'home',pt:'Abrir página inicial',en:'Open home',command:'snailkit:workbench-home',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'tasks',pt:'Abrir tarefas',en:'Open tasks',command:'snailkit:workbench-tasks',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'tasks-side',pt:'Tarefas na lateral',en:'Tasks in sidebar',command:'snailkit:tasks-open-side',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'today',pt:'Tarefas de hoje',en:'Today’s tasks',command:'snailkit:tasks-open-today',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'brainstorms',pt:'Abrir sessões de ideias',en:'Open brainstorm sessions',command:'snailkit:workbench-brainstorms',viewType:'snailkit-tasks',effect:'panel'},
-   {id:'note-menu',pt:'Menu flutuante da nota',en:'Floating note menu',command:'snailkit:note-rail-open-menu',effect:'panel',requiresEditor:true},
-   {id:'note-contents',pt:'Sumário da nota',en:'Note contents',command:'snailkit:note-rail-open-contents',effect:'panel',requiresEditor:true},
-   {id:'note-tasks',pt:'Tarefas da nota',en:'Note tasks',command:'snailkit:note-rail-open-tasks',effect:'panel',requiresEditor:true},
-   {id:'note-bookmarks',pt:'Favoritos da nota',en:'Note bookmarks',command:'snailkit:note-rail-open-bookmarks',effect:'panel',requiresEditor:true},
-   {id:'note-actions',pt:'Ações da nota',en:'Note actions',command:'snailkit:note-rail-open-actions',effect:'panel',requiresEditor:true},
-   {id:'note-calendar',pt:'Calendário do menu da nota',en:'Note menu calendar',command:'snailkit:note-rail-open-calendar',effect:'panel',requiresEditor:true},
-   {id:'new-task',pt:'Nova tarefa',en:'New task',command:'snailkit:tasks-new-task',effect:'create'},
-   {id:'new-note',pt:'Nova nota',en:'New note',command:'snailkit:home-new-note',effect:'create'},
-   {id:'new-session',pt:'Nova sessão de ideias',en:'New brainstorm session',command:'snailkit:sessions-new',effect:'create'},
-   {id:'adopt-session',pt:'Usar nota como sessão de ideias',en:'Use note as brainstorm session',command:'snailkit:sessions-adopt',effect:'write',requiresEditor:true}
-  ]
- },
- {
-  id:'companion',name:'Companion',repository:'https://github.com/rizerphe',
-  revision:'installed-1.8.0',license:'not-stated',version:'1.8.0',
-  settingsTabId:'companion',mobile:true,viewTypes:[],
-  descriptionPt:'Conclusão de texto com IA no editor. O Basic apenas abre comandos existentes; não lê chaves, presets ou estado do plugin.',
-  descriptionEn:'AI text completion in the editor. Basic only opens existing commands; it never reads keys, presets or plugin state.',
-  notesPt:'Desligado por padrão. Ative somente se quiser usar os comandos do Companion; configure modelos e credenciais nas configurações dele.',
-  notesEn:'Off by default. Enable only to use Companion commands; configure models and credentials in its own settings.',
-  actions:[
-   {id:'toggle',pt:'Ativar ou desativar conclusão',en:'Toggle completion',command:'companion:toggle',effect:'inspect'},
-   {id:'suggest',pt:'Gerar conclusão',en:'Generate completion',command:'companion:suggest',effect:'ai',requiresEditor:true},
-   {id:'accept',pt:'Aceitar conclusão',en:'Accept completion',command:'companion:accept',effect:'write',requiresEditor:true},
-   {id:'presets',pt:'Carregar preset',en:'Load preset',command:'companion:load-preset',effect:'inspect'}
-  ]
- },
- {
-  id:'copilot',name:'Copilot',repository:'https://github.com/logancyang/obsidian-copilot',
-  revision:'installed-4.2.0',license:'not-stated',version:'4.2.0',settingsTabId:'copilot',mobile:true,
-  viewTypes:['copilot-chat-view','copilot-relevant-notes-view'],
-  descriptionPt:'Atalhos para abrir o chat rápido do Copilot e adicionar uma seleção ao contexto. O Basic não acessa modelos, credenciais, agentes ou ferramentas autônomas.',
-  descriptionEn:'Shortcuts to open Copilot Quick Chat and add a selection to its context. Basic does not access models, credentials, agents or autonomous tools.',
-  notesPt:'Desligado por padrão. O texto só é enviado quando você usa o próprio Copilot para enviar a mensagem.',
-  notesEn:'Off by default. Text is sent only when you use Copilot itself to submit a message.',
-  actions:[
-   {id:'open-chat',pt:'Abrir chat rápido do Copilot',en:'Open Copilot Quick Chat',command:'copilot:chat-open-window',effect:'panel'},
-   {id:'new-chat',pt:'Nova conversa rápida do Copilot',en:'New Copilot Quick Chat',command:'copilot:new-chat',effect:'create'},
-   {id:'add-selection',pt:'Adicionar seleção ao contexto do Copilot',en:'Add selection to Copilot context',command:'copilot:add-selection-to-chat-context',effect:'context',requiresEditor:true,requiresSelection:true,desktopOnly:true}
-  ]
- },
- {
-  id:'dropit',name:'dropit',repository:'https://github.com/smart-kits/dropit-obsidian',
-  revision:'00d5e59ec23d90571da51f9eb460f7c9f45256d8',license:'MIT',version:'3.3.1',
-  settingsTabId:'dropit',mobile:true,viewTypes:[],
-  actions:[
-   {id:'send-note',pt:'Enviar nota atual',en:'Send current note',command:'dropit:send-note',effect:'send',requiresEditor:true},
-   {id:'send-selection',pt:'Enviar seleção',en:'Send selection',command:'dropit:send-selection',effect:'send',requiresEditor:true,requiresSelection:true},
-   {id:'process-note',pt:'Processar nota com regra do dropit',en:'Process note with a dropit rule',command:'dropit:process-note',effect:'process',requiresEditor:true,desktopOnly:true},
-   {id:'rerun-last',pt:'Repetir último processamento',en:'Repeat last processing',command:'dropit:rerun-last',effect:'process',desktopOnly:true}
-  ]
- }
-];
-
-/** Open the companion's own settings so credentials, pairing and rules stay native. */
-function writerCompanionNotesOpenSettings(plugin,id,section){
- const descriptor=WRITER_COMPANION_NOTES.find(item=>item.id===id);
- const companion=plugin?.app?.plugins?.plugins?.[id];
- if(!descriptor||!companion)return false;
- try{
-  if(id==='snailkit'&&typeof companion.openSettings==='function'){
-   const selected=descriptor.settingsSections.some(item=>item.id===section)?section:undefined;
-   companion.openSettings(selected);return true;
-  }
-  if(id==='dropit'&&typeof companion.openSettings==='function'){
-   companion.openSettings();return true;
-  }
-  const setting=plugin?.app?.setting;
-  if(typeof setting?.open!=='function'||typeof setting?.openTabById!=='function')return false;
-  setting.open();setting.openTabById(descriptor.settingsTabId);return true;
- }catch(_){return false;}
-}
-
-/** Always resolve the running service: Snailkit removes it when Tasks is disabled. */
-function writerCompanionSnailkitService(plugin){
- try{
-  if(typeof writerCompanionEnabled==='function'&&!writerCompanionEnabled(plugin,'snailkit'))return null;
-  const api=plugin?.app?.plugins?.plugins?.snailkit?.api;
-  if(api?.version!==1||typeof api.isEnabled!=='function'||!api.isEnabled('tasks')||typeof api.service!=='function')return null;
-  const service=api.service('tasks');
-  return service?.version===1?service:null;
- }catch(_){return null;}
-}
-function writerCompanionSnailkitLocation(value){
- return value&&typeof value.path==='string'&&value.path.length>0&&
-  Number.isInteger(value.line)&&value.line>=0&&typeof value.raw==='string'&&value.raw.length>0?
-  {path:value.path,line:value.line,raw:value.raw}:null;
-}
-function writerCompanionSnailkitTask(value){
- const location=writerCompanionSnailkitLocation(value);
- if(!location||typeof value.done!=='boolean')return null;
- const task={...location,done:value.done};
- for(const key of ['key','text','title','plainTitle','description','tag'])task[key]=typeof value[key]==='string'?value[key]:'';
- for(const key of ['due','doneDate','notePath'])task[key]=typeof value[key]==='string'?value[key]:null;
- task.priority=['high','medium','low'].includes(value.priority)?value.priority:null;
- task.tags=Array.isArray(value.tags)?value.tags.filter(tag=>typeof tag==='string'):[];
- task.markers=Object.fromEntries(Object.entries(value.markers||{}).filter(([key,item])=>typeof key==='string'&&typeof item==='string'));
- return task;
-}
-/** Read a detached snapshot; the external service remains the source of truth. */
-function writerCompanionSnailkitTasks(plugin,includeDone=false){
- const service=writerCompanionSnailkitService(plugin);
- try{
-  if(typeof service?.isReady!=='function'||!service.isReady()||typeof service.getTasks!=='function')return [];
-  const tasks=service.getTasks({includeDone:includeDone===true});
-  return Array.isArray(tasks)?tasks.map(writerCompanionSnailkitTask).filter(Boolean):[];
- }catch(_){return [];}
-}
-/** Called only by a user action; native find/setDone preserve concurrent edits. */
-async function writerCompanionSnailkitSetDone(plugin,value,done){
- const location=writerCompanionSnailkitLocation(value);
- if(!location||typeof done!=='boolean')return null;
- const service=writerCompanionSnailkitService(plugin);
- try{
-  if(typeof service?.isReady!=='function'||!service.isReady()||typeof service.find!=='function'||typeof service.setDone!=='function')return null;
-  const current=service.find(location);
-  if(!current||current.path!==location.path||current.raw!==location.raw)return null;
-  // Resolve again after find: disabling/replacing the companion must invalidate old UI.
-  if(writerCompanionSnailkitService(plugin)!==service)return null;
-  const result=await service.setDone(location,done);
-  return writerCompanionSnailkitTask(result);
- }catch(_){return null;}
-}
-
-/**
- * A Basic tab in Snailkit's native page/sidebar. Returns an idempotent lifecycle.
- * The common companion manager calls refresh() after preferences or plugins change.
- */
-function writerCompanionSnailkitRegister(plugin,isEnabled=()=>true){
- let stopped=false,service=null,removeTab=null,refreshing=false;
- const events=[];
- const moduleOn=id=>typeof writerModuleOn==='function'?writerModuleOn(plugin,id):plugin?.settings?.visibleModules?.[id]!==false;
- const enabled=()=>{try{return !stopped&&isEnabled()===true;}catch(_){return false;}};
- const label=(pt,en)=>typeof writerUi==='function'?writerUi(pt,en):en;
- const mounts=new Set();
- const cleanup=()=>{
-  const remove=removeTab;removeTab=null;service=null;
-  try{remove?.();}catch(_){}
-  for(const mounted of [...mounts])mounted.destroy();
- };
- const mount=el=>{
-  let destroyed=false;
-  el.addClass?.('basic-companion-snailkit');
-  const heading=el.createEl('h3',{text:label('Escrita com Basic','Writing with Basic')});
-  const description=el.createEl('p',{text:label('Abra seu projeto e suas ferramentas sem sair do painel de tarefas.','Open your project and writing tools from your task workspace.')});
-  const actions=el.createDiv({cls:'basic-companion-snailkit-actions'});
-  const buttons=[];
-  const add=(pt,en,module,method,arg)=>{
-   const button=actions.createEl('button',{text:label(pt,en),attr:{type:'button'}});
-   button.addEventListener('click',()=>{
-   if(destroyed||!enabled()||!writerCompanionSnailkitService(plugin)||module&&!moduleOn(module))return;
-    if(typeof plugin?.[method]!=='function')return;
-    try{Promise.resolve(plugin[method](arg)).catch(()=>{});}catch(_){}
-   });
-   buttons.push({button,module,method});
-  };
-  add('Projetos e manuscritos','Projects and manuscripts','projects','openProjects');
-  add('Ferramentas de escrita','Writing tools','tools','openWritingTools');
-  add('Opções de escrita','Writing options',null,'openCoreSettings','editorAdvanced');
-  const instance={
-   update(){
-    if(destroyed)return;
-    for(const {button,module,method} of buttons){
-     const available=enabled()&&(!module||moduleOn(module))&&typeof plugin?.[method]==='function';
-     button.hidden=!available;button.disabled=!available;
-    }
-   },
-   destroy(){
-    if(destroyed)return;destroyed=true;mounts.delete(instance);
-    el.removeClass?.('basic-companion-snailkit');
-    heading.remove?.();description.remove?.();actions.remove?.();
-   }
-  };
-  mounts.add(instance);instance.update();return instance;
- };
- const refresh=()=>{
-  if(refreshing||stopped)return;
-  refreshing=true;
-  try{
-   const next=enabled()?writerCompanionSnailkitService(plugin):null;
-   if(next===service){for(const mounted of mounts)mounted.update();return;}
-   cleanup();
-   if(typeof next?.addViewTab!=='function')return;
-   const remove=next.addViewTab({id:'basic-writing',icon:'pen-line',label:label('Escrita · Basic','Writing · Basic'),mount});
-   if(typeof remove!=='function')return;
-   service=next;removeTab=remove;
-   if(!enabled()||writerCompanionSnailkitService(plugin)!==next)cleanup();
-  }catch(_){cleanup();}
-  finally{refreshing=false;}
- };
- const stop=()=>{
-  if(stopped)return;stopped=true;cleanup();
-  for(const {emitter,ref} of events.splice(0))try{emitter.offref?.(ref);}catch(_){}
- };
- const workspace=plugin?.app?.workspace;
- if(typeof workspace?.on==='function'){
-  for(const event of ['snailkit:services-changed','layout-ready']){
-   try{events.push({emitter:workspace,ref:workspace.on(event,refresh)});}catch(_){}
-  }
- }
- plugin?.register?.(stop);
- refresh();return {refresh,stop};
-}
-
-// v3 module: src/v13/grammar-companion.js
-/* Independent bridge to the installed plugin. No LanguageTool source is bundled. */
+// v3 module: src/v13/language-tool.js
+/* Dedicated adapter for the separately installed LanguageTool plugin. No upstream source is bundled. */
 const WRITER_LT_ACTIONS=[
  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'languagetool:check',requiresEditor:true,effect:'network',module:'review'},
  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'languagetool:clear',requiresEditor:true,effect:'inspect',module:'review'},
  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'languagetool:next',requiresEditor:true,effect:'inspect',module:'review'},
  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'languagetool:toggle-auto-check',effect:'setting',module:'review'}
 ];
-const WRITER_COMPANION_GRAMMAR=[{
+const WRITER_LANGUAGE_TOOL_ADAPTER={
  id:'languagetool',name:'LanguageTool',repository:'https://github.com/wrenger/obsidian-languagetool',
  revision:'0d663b6c713ee88eeee35cc128a23c0277c72a69',version:'1.6.0',minAppVersion:'1.13.6',
  license:'AGPL-3.0',mobile:true,settingsTabId:'languagetool',settingsKey:'options',actions:WRITER_LT_ACTIONS
-},{
- id:'language-tool',name:'Language Tool Advanced',repository:'https://github.com/DuckTapeKiller/language-tool-advanced',
- version:'1.0.3',minAppVersion:'1.13.6',license:'MIT',mobile:false,settingsTabId:'language-tool',settingsKey:'options',
- actions:[
-  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'language-tool:check',requiresEditor:true,effect:'network',module:'review'},
-  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'language-tool:clear',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'language-tool:next',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'language-tool:toggle-auto-check',effect:'setting',module:'review'}
- ]
-},{
- id:'obsidian-languagetool-plugin',name:'LanguageTool Integration',repository:'https://github.com/Clemens-E/obsidian-languagetool-plugin',
- version:'0.5.0',minAppVersion:'1.8.10',license:'MIT',mobile:true,settingsTabId:'obsidian-languagetool-plugin',settingsKey:'',
- actions:[
-  {id:'check',pt:'Verificar nota ou seleção',en:'Check note or selection',command:'obsidian-languagetool-plugin:ltcheck-text',requiresEditor:true,effect:'network',module:'review'},
-  {id:'clear',pt:'Limpar sugestões',en:'Clear suggestions',command:'obsidian-languagetool-plugin:ltclear',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'next',pt:'Próxima sugestão',en:'Next suggestion',command:'obsidian-languagetool-plugin:ltjump-to-next-suggestion',requiresEditor:true,effect:'inspect',module:'review'},
-  {id:'toggle-auto-check',pt:'Alternar verificação automática',en:'Toggle automatic checking',command:'obsidian-languagetool-plugin:ltautocheck-text',effect:'setting',module:'review'}
- ]
-}];
-function writerLanguageToolDescriptor(id){return WRITER_COMPANION_GRAMMAR.find(item=>item.id===id)||WRITER_COMPANION_GRAMMAR[0];}
+};
+function writerLanguageToolDescriptor(){return WRITER_LANGUAGE_TOOL_ADAPTER;}
 function writerLanguageToolPlugin(plugin,id){return plugin.app?.plugins?.plugins?.[id]||null;}
-function writerLanguageToolPreferredId(plugin){
- const chosen=String(plugin.settings?.reviewExternalTool||'');
- if(chosen&&writerLanguageToolDescriptor(chosen).id===chosen&&writerLanguageToolPlugin(plugin,chosen))return chosen;
- return WRITER_COMPANION_GRAMMAR.find(item=>writerLanguageToolPlugin(plugin,item.id))?.id||'languagetool';
+function writerLanguageToolPreferredId(){
+ return 'languagetool';
 }
 function writerLanguageToolActive(plugin){const id=writerLanguageToolPreferredId(plugin);return {id,descriptor:writerLanguageToolDescriptor(id),instance:writerLanguageToolPlugin(plugin,id)};}
 function writerLanguageToolOptions(descriptor,instance){return descriptor?.settingsKey==='options'?instance?.settings?.options:instance?.settings;}
@@ -40037,11 +39570,7 @@ async function writerLanguageToolSave(descriptor,instance,patch){
 }
 function writerLanguageToolInstalled(plugin){return writerLanguageToolPlugin(plugin,'languagetool');}
 function writerLanguageToolEnabled(plugin){
- if(!writerModuleOn(plugin,'review'))return false;
- const id=writerLanguageToolPreferredId(plugin);
- if(typeof writerCompanionEnabled==='function')return writerCompanionEnabled(plugin,id);
- return plugin.settings?.v12Toolkit?.enabled!==false&&plugin.settings?.v12Toolkit?.integrations!==false&&
-  plugin.settings?.companionCompatibility?.enabledById?.[id]!==false&&!!writerLanguageToolPlugin(plugin,id);
+ return writerModuleOn(plugin,'review')&&!!writerLanguageToolInstalled(plugin);
 }
 function writerLanguageToolState(plugin){
  const {id,descriptor,instance}=writerLanguageToolActive(plugin),enabled=!!instance&&writerLanguageToolEnabled(plugin);
@@ -40134,23 +39663,12 @@ function writerLanguageToolSettings(plugin,panel){
  root.createEl('h4',{text:writerUi('Corretor externo: ','External checker: ')+(state.name||'LanguageTool')});
  root.createEl('p',{cls:'setting-item-description',attr:{role:'status'},text:!state.installed?
   writerUi('Não instalado ou desativado. O corretor integrado funciona sem este plugin.','Not installed or disabled. The built-in checker works without this plugin.'):
-  !state.enabled?writerUi('A integração está desativada em Recursos ou Integrações. O plugin externo mantém seu próprio funcionamento.',
-   'The bridge is disabled in Features or Integrations. The external plugin keeps its own behavior.'):
+  !state.enabled?writerUi('O recurso de revisão está desativado. O plugin externo mantém seu próprio funcionamento.',
+   'The Review feature is disabled. The external plugin keeps its own behavior.'):
   writerUi('Plugin ativo','Plugin active')+(state.version?' · '+state.version:'')});
  root.createEl('p',{cls:'setting-item-description',text:writerUi(
   'O idioma, a conta, o dicionário e a verificação automática do plugin externo são independentes dos do Basic. Propriedades lt-language, lt-autoCheck e lt-picky da nota podem substituir as preferências dele.',
   'The external plugin’s language, account, dictionary and automatic checking are independent of Basic. Note properties lt-language, lt-autoCheck and lt-picky can override its preferences.')});
- const available=WRITER_COMPANION_GRAMMAR.filter(item=>writerLanguageToolPlugin(plugin,item.id));
- if(available.length)new Setting(root).setName(writerUi('Plugin preferido','Preferred plugin'))
-  .setDesc(writerUi('Escolha qual integração externa o Basic controla neste modo.','Choose which external integration Basic controls in this mode.'))
-  .addDropdown(dropdown=>{
-   dropdown.addOption('',writerUi('Detectar automaticamente','Detect automatically'));
-   for(const item of available)dropdown.addOption(item.id,item.name+' · '+item.version);
-   dropdown.setValue(String(plugin.settings.reviewExternalTool||'')).onChange(async value=>{
-    plugin.settings.reviewExternalTool=value;await plugin.saveSettings();
-    for(const leaf of plugin.app.workspace.getLeavesOfType?.(typeof VIEW==='string'?VIEW:'offline-dictionary-view')||[])leaf.view?.updateReviewEngineUI?.();
-   });
-  });
  new Setting(root).setName(writerUi('Configuração completa do plugin','Full plugin settings'))
   .addButton(button=>button.setButtonText(writerUi('Abrir configurações','Open settings')).setDisabled(!state.installed).onClick(()=>{
    const active=writerLanguageToolActive(plugin);if(!active.instance)return;
@@ -40212,8 +39730,8 @@ function writerLanguageToolPanel(view){
  info.createEl('p',{text:state.enabled?writerUi(
   'O plugin externo controla os sublinhados e as sugestões no editor. O Basic usa o idioma e a conta dele neste modo.',
   'The external plugin controls editor underlines and suggestions. Basic uses its language and account in this mode.'):
-  writerUi('Ative o LanguageTool e sua integração. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
-   'Enable LanguageTool and its bridge. Basic does not send checks while the external checker is selected.')});
+  writerUi('Ative o plugin LanguageTool. O Basic não envia verificações enquanto o corretor externo estiver selecionado.',
+   'Enable the LanguageTool plugin. Basic does not send checks while the external checker is selected.')});
  const actions=info.createDiv({cls:'writer-tools-v3-actions'});
  const more=info.createEl('details',{cls:'writer-review-external-more'});
  more.createEl('summary',{text:writerUi('Mais ações','More actions')});
@@ -40269,7 +39787,7 @@ function writerLanguageToolPanel(view){
   plugin.app.setting?.open?.();plugin.app.setting?.openTabById?.(state.descriptor.settingsTabId);
  });
  view.reviewStatus.setText(state.canCheck?writerUi('Controles do LanguageTool externo disponíveis.','External LanguageTool controls are ready.'):
-  writerUi('LanguageTool externo indisponível ou integração desativada.','External LanguageTool unavailable or bridge disabled.'));
+  writerUi('LanguageTool externo indisponível.','External LanguageTool unavailable.'));
 }
 function writerLanguageToolRegister(plugin){
  if(typeof document==='undefined')return;
@@ -40280,7 +39798,7 @@ function writerLanguageToolRegister(plugin){
   const body=document.body;if(body){body.classList.toggle('writer-grammar-external-compat',enabled);bodies.add(body);}
   // Nothing can change in Basic's review pane unless the external engine is
   // actually selected. Skip the command fingerprint and leaf scan while idle,
-  // but still run once when the bridge is turned off to cancel a busy review.
+  // but still run once when the external engine is disabled to cancel a busy review.
   if(!enabled&&!wasActive){previous='[]';pendingRefresh=false;return;}
   wasActive=enabled;
   const state=writerLanguageToolState(plugin);
@@ -40298,606 +39816,6 @@ function writerLanguageToolRegister(plugin){
  refresh();const timer=setInterval(refresh,1500);plugin.registerInterval?.(timer);
  const stop=()=>{stopped=true;clearInterval(timer);for(const body of bodies)body.classList.remove('writer-grammar-external-compat');bodies.clear();};
  plugin.register?.(stop);return {refresh,stop};
-}
-
-// v3 module: src/v13/companion-layout.js
-/* Native companion controls keep their own DOM, handlers and preferences.
- * Selectors audited in Toolkit 2.9.17 and Snailkit 0.2.9; no settings are rewritten. */
-function writerCompanionRect(rect){
- const left=Number(rect?.left),top=Number(rect?.top);
- const width=Number(rect?.width??(rect?.right-left)),height=Number(rect?.height??(rect?.bottom-top));
- return [left,top,width,height].every(Number.isFinite)&&width>0&&height>0?
-  {left,top,width,height,right:left+width,bottom:top+height}:null;
-}
-function writerCompanionRectsOverlap(a,b,gap=0){
- return a.left<b.right+gap&&a.right>b.left-gap&&a.top<b.bottom+gap&&a.bottom>b.top-gap;
-}
-/** Find the nearest clear place, constrained to the owning pane and visible viewport.
- * Returns null when no complete fit exists: never move a control into another pane. */
-function writerCompanionControlPlace(rect,bounds,obstacles=[],gap=8){
- const source=writerCompanionRect(rect),area=writerCompanionRect(bounds);
- if(!source||!area||source.width>area.width||source.height>area.height)return null;
- const blocked=obstacles.map(writerCompanionRect).filter(Boolean);
- const clamp=(n,low,high)=>Math.max(low,Math.min(high,n));
- const xs=[source.left,area.left,area.right-source.width];
- const ys=[source.top,area.top,area.bottom-source.height];
- for(const o of blocked){xs.push(o.left-source.width-gap,o.right+gap);ys.push(o.top-source.height-gap,o.bottom+gap);}
- const candidates=[];
- for(const x of xs)for(const y of ys){
-  const left=clamp(x,area.left,area.right-source.width),top=clamp(y,area.top,area.bottom-source.height);
-  const candidate={left,top,width:source.width,height:source.height,right:left+source.width,bottom:top+source.height};
-  if(blocked.some(o=>writerCompanionRectsOverlap(candidate,o,gap)))continue;
-  candidates.push({...candidate,distance:(left-source.left)**2+(top-source.top)**2});
- }
- candidates.sort((a,b)=>a.distance-b.distance);
- return candidates[0]||null;
-}
-/** Passive screen coordination must survive disabling quick actions or command bridges. */
-function writerCompanionLayoutAllowed(plugin,id){
- return !!plugin?.app?.plugins?.plugins?.[id]&&plugin?.settings?.companionCompatibility?.enabledById?.[id]!==false;
-}
-function writerCompanionRectsUnion(rects){
- const all=rects.map(writerCompanionRect).filter(Boolean);if(!all.length)return null;
- const left=Math.min(...all.map(r=>r.left)),top=Math.min(...all.map(r=>r.top));
- return writerCompanionRect({left,top,width:Math.max(...all.map(r=>r.right))-left,height:Math.max(...all.map(r=>r.bottom))-top});
-}
-/** Shrink scrollable surfaces only to actual free vertical space; never drop obstacles. */
-function writerCompanionCompactPlace(rect,bounds,obstacles,minHeight=80){
- const direct=writerCompanionControlPlace(rect,bounds,obstacles);if(direct)return direct;
- const r=writerCompanionRect(rect),area=writerCompanionRect(bounds);if(!r||!area)return null;
- const edges=[area.top,area.bottom,...obstacles.flatMap(o=>[o.top-8,o.bottom+8])];
- const heights=[...new Set(edges.flatMap(a=>edges.map(b=>Math.min(r.height,Math.floor(b-a)))))].filter(h=>h>=minHeight&&h<r.height).sort((a,b)=>b-a);
- for(const height of heights){const candidate=writerCompanionControlPlace({...r,height},area,obstacles);if(candidate)return candidate;}
- return null;
-}
-function writerCompanionLayoutRegister(plugin){
- const doc=plugin?.app?.workspace?.containerEl?.ownerDocument||(typeof document==='object'?document:null),win=doc?.defaultView;
- if(!doc||!win)return {refresh(){},stop(){}};
- const shifted=new Map(),marked=new Set(),cleanups=[],ownedAttributes=new WeakMap(),fanAnchors=new WeakMap();
- let frame=null,stopped=false,dragging=false;
- const enabled=id=>writerCompanionLayoutAllowed(plugin,id),config=()=>plugin?.settings?.companionCompatibility||{};
- const query=selector=>Array.from(doc.querySelectorAll(selector));
- const attribute=(el,key)=>el.getAttribute?.(key)??null;
- const stamp=(el,key)=>{let values=ownedAttributes.get(el);if(!values){values=new Map();ownedAttributes.set(el,values);}values.set(key,attribute(el,key));};
- const remember=el=>{
-  let saved=shifted.get(el);
-  if(!saved){saved={props:new Map(),applied:new Map(),attrs:new Map(),attrApplied:new Map(),hadClass:el.classList.contains('writer-companion-managed'),hadSuspended:el.classList.contains('writer-companion-suspended')};shifted.set(el,saved);}
-  return saved;
- };
- const manage=(el,properties)=>{
-  const saved=remember(el);
-  for(const [key,value] of Object.entries(properties)){
-   if(!saved.props.has(key))saved.props.set(key,{value:el.style.getPropertyValue(key),priority:el.style.getPropertyPriority(key)});
-   if(el.style.getPropertyValue(key)!==value)el.style.setProperty(key,value);
-   saved.applied.set(key,value);
-  }
-  stamp(el,'style');el.classList.add('writer-companion-managed');stamp(el,'class');
- };
- const setAttribute=(el,key,value)=>{
-  if(typeof el.setAttribute!=='function')return;
-  const saved=remember(el);if(!saved.attrs.has(key))saved.attrs.set(key,attribute(el,key));
-  el.setAttribute(key,value);saved.attrApplied.set(key,value);stamp(el,key);
- };
- const suspend=(el,reason)=>{
-  manage(el,{visibility:'hidden','pointer-events':'none'});
-  el.classList.add('writer-companion-suspended');stamp(el,'class');
-  setAttribute(el,'aria-hidden','true');setAttribute(el,'data-basic-companion-hidden',reason);
- };
- const restore=()=>{
-  const restoredFans=[];
-  for(const [el,saved] of shifted){
-   const fanBefore=el.matches('.sk-tasks-fab.is-fan')?writerCompanionRect(el.getBoundingClientRect()):null;
-   for(const [key,value] of saved.props){
-    if(el.style.getPropertyValue(key)!==saved.applied.get(key))continue;
-    if(value.value)el.style.setProperty(key,value.value,value.priority);else el.style.removeProperty(key);
-   }
-   stamp(el,'style');
-   for(const [key,value] of saved.attrs){
-    if(attribute(el,key)!==saved.attrApplied.get(key))continue;
-    if(value===null)el.removeAttribute?.(key);else el.setAttribute?.(key,value);stamp(el,key);
-   }
-   if(!saved.hadClass)el.classList.remove('writer-companion-managed');
-   if(!saved.hadSuspended)el.classList.remove('writer-companion-suspended');stamp(el,'class');
-   if(fanBefore){
-    const after=writerCompanionRect(el.getBoundingClientRect());
-    if(after&&['left','top','width','height'].some(key=>after[key]!==fanBefore[key]))restoredFans.push(el);
-   }
-  }
-  shifted.clear();
-  for(const el of marked){el.classList.remove('writer-companion-icon-toolkit','writer-companion-icon-basic');stamp(el,'class');}marked.clear();
-  return restoredFans;
- };
- const redrawRestoredFans=fabs=>{
-  let changed=false;
-  for(const fab of fabs){
-   if(fab.isConnected===false||!fab.matches('.sk-tasks-fab.is-fan'))continue;
-   const r=writerCompanionRect(fab.getBoundingClientRect());if(!r)continue;
-   fanAnchors.set(fab,[r.left,r.top,r.width,r.height].join(','));changed=true;
-  }
-  // Snailkit draws its SVG from the FAB rect only on open/resize. Restore its
-  // native anchor after an opt-out or Basic unload, without closing the fan.
-  if(changed&&typeof win.dispatchEvent==='function'&&typeof win.Event==='function')win.dispatchEvent(new win.Event('resize'));
- };
- const visible=el=>{
-  const r=writerCompanionRect(el.getBoundingClientRect());if(!r||el.hidden)return null;
-  const style=win.getComputedStyle(el);
-  // Opening transitions start at opacity zero; their open classes already express intent.
-  const opening=el.matches('.is-open,.is-active,.is-visible,[popover]');
-  return style.display!=='none'&&style.visibility!=='hidden'&&!(Number(style.opacity)===0&&style.pointerEvents==='none'&&!opening)?r:null;
- };
- const toolkit='.fs-float-btn,.fs-hint,.fk-tts-player,.fk-selection-toolbar,.fk-live-image-toolbar,.ic-lightbox-overlay';
- const snail='.sk-note-rail,.sk-note-rail-panel,.sk-note-rail-tooltip,.sk-tasks-fab,.sk-tasks-fan,.sk-pins-popup,.sk-tag-picker-pop,.sk-tag-picker-backdrop,.sk-tag-card,.sk-tasks-donepop,.sk-slash-menu-menu,.sk-tables-ui.sk-tables-toolbar,.sk-tables-popover,.sk-search-backdrop,.sk-search-dialog,.sk-sessions-panel.is-sheet,.sk-sessions-sheet-back,.sk-sessions-sheet,.sk-sessions-tri';
- const nativePriority='.modal-container,.menu,.popover,.suggestion-container,.bases-toolbar-menu,.writer-lt-mobile-modal,.cm-tooltip,.lt-tooltip';
- const snailModal='.sk-tag-picker-pop,.sk-tag-picker-backdrop,.sk-search-backdrop,.sk-search-dialog,.sk-sessions-panel.is-sheet,.sk-sessions-sheet-back,.sk-sessions-sheet,.sk-sessions-tri';
- const snailPopups='.sk-pins-popup,.sk-tag-picker-pop,.sk-tag-card,.sk-tasks-donepop,.sk-slash-menu-menu,.sk-tables-popover';
- const reserved='.mobile-navbar,.mobile-toolbar,.writer-v9-format-toolbar,.writer-review-floating,.writer-review-panel,.writer-v1201-zen-exit,.status-bar,.writer-mobile-status,.view-header,.workspace-tab-header-container,.writer-native-mobile-controls';
- const contains=(parent,child)=>parent===child||parent.contains?.(child)===true;
- const related=(el,roots)=>roots.some(root=>contains(root,el)||contains(el,root));
- const refresh=()=>{
-  if(stopped||dragging)return;
-  const restoredFans=restore();
-  if(enabled('ahmed-toolkit')&&config().explorerIcons!=='both'&&config().explorerIcons!==false){
-   for(const leaf of plugin.app.workspace.getLeavesOfType?.('file-explorer')||[]){
-    for(const row of leaf.view?.containerEl?.querySelectorAll?.('.nav-file-title,.nav-folder-title')||[]){
-     if(!row.querySelector(':scope > .ft-icon')||!row.querySelector(':scope > .writer-v9-explorer-icon'))continue;
-     row.classList.add(config().explorerIcons==='basic'?'writer-companion-icon-basic':'writer-companion-icon-toolkit');stamp(row,'class');marked.add(row);
-    }
-   }
-  }
-  const mobile=plugin.app.isMobile===true||doc.body.classList.contains('is-mobile')||(typeof Platform!=='undefined'&&Platform.isMobile===true);
-  if(!mobile||config().mobileLayout===false){redrawRestoredFans(restoredFans);return;}
-  if(!enabled('snailkit'))redrawRestoredFans(restoredFans);
-  const floats=[...new Set([...(enabled('snailkit')?query(snail):[]),...(enabled('ahmed-toolkit')?query(toolkit):[])])].filter(el=>visible(el));
-  if(!floats.length)return;
-  const primary=query(nativePriority).filter(el=>visible(el));
-  if(primary.length){for(const el of floats)if(!related(el,primary))suspend(el,'dialog');return;}
-  const vv=win.visualViewport,viewport={left:vv?.offsetLeft||0,top:vv?.offsetTop||0,width:vv?.width||win.innerWidth,height:vv?.height||win.innerHeight};
-  const probe=doc.createElement('div');probe.className='writer-companion-safe-area';doc.body.appendChild(probe);
-  const probeStyle=win.getComputedStyle(probe),bodyStyle=win.getComputedStyle(doc.body);
-  const safe=(padding,side)=>Math.max(parseFloat(padding)||0,parseFloat(bodyStyle.getPropertyValue?.('--safe-area-inset-'+side))||0);
-  const top=safe(probeStyle.paddingTop,'top'),bottom=safe(probeStyle.paddingBottom,'bottom'),left=safe(probeStyle.paddingLeft,'left'),right=safe(probeStyle.paddingRight,'right');probe.remove();
-  const area=writerCompanionRect({left:viewport.left+left+8,top:viewport.top+top+8,width:viewport.width-left-right-16,height:viewport.height-top-bottom-16});if(!area)return;
-  const obstacles=query(reserved).map(el=>visible(el)).filter(Boolean);
-  const boundsFor=el=>{
-   const pane=el.closest?.('.workspace-leaf-content'),r=pane&&writerCompanionRect(pane.getBoundingClientRect());
-   if(!r)return area;
-   const x=Math.max(area.left,r.left+4),y=Math.max(area.top,r.top+4);
-   return writerCompanionRect({left:x,top:y,width:Math.min(area.right,r.right-4)-x,height:Math.min(area.bottom,r.bottom-4)-y});
-  };
-  const restrict=(el,bounds)=>{
-   let r=visible(el);if(!r)return null;
-   const props={};
-   if(r.width>bounds.width)props['max-width']=Math.floor(bounds.width)+'px';
-   if(r.height>bounds.height){props['max-height']=Math.floor(bounds.height)+'px';props['overflow-y']='auto';}
-   if(Object.keys(props).length){manage(el,props);r=visible(el);}return r;
-  };
-  const applyMove=(el,from,to)=>{
-   const props={};
-   if(el.matches('.fk-tts-player')){props.left=Math.round(to.left)+'px';props.top=Math.round(to.top)+'px';props.right='auto';props.bottom='auto';}
-   else {props['--writer-companion-x']=Math.round(to.left-from.left)+'px';props['--writer-companion-y']=Math.round(to.top-from.top)+'px';}
-   manage(el,props);
-  };
-  const fit=(el,scrollable=false)=>{
-   const bounds=boundsFor(el);if(!bounds){suspend(el,'space');return null;}
-   let r=restrict(el,bounds);if(!r)return null;
-   const translated=win.getComputedStyle(el).translate;
-   if(translated&&!['none','0px','0px 0px'].includes(translated)){
-    if(obstacles.some(o=>writerCompanionRectsOverlap(r,o,8))||r.left<bounds.left||r.top<bounds.top||r.right>bounds.right||r.bottom>bounds.bottom){suspend(el,'space');return null;}
-    obstacles.push(r);return r;
-   }
-   const place=scrollable?writerCompanionCompactPlace(r,bounds,obstacles):writerCompanionControlPlace(r,bounds,obstacles);
-   if(!place){suspend(el,'space');return null;}
-   if(place.height<r.height){manage(el,{'max-height':Math.floor(place.height)+'px','overflow-y':'auto'});r=visible(el)||r;}
-   applyMove(el,r,place);obstacles.push(place);return place;
-  };
-  const exclusive=floats.filter(el=>el.matches(snailModal)||el.matches('.ic-lightbox-overlay'));
-  if(exclusive.length){for(const el of floats)if(!related(el,exclusive))suspend(el,'popup');return;}
-  const popups=floats.filter(el=>el.matches(snailPopups));
-  if(popups.length){for(const el of floats)if(!related(el,popups))suspend(el,'popup');for(const popup of popups)fit(popup,true);return;}
-  const fans=floats.filter(el=>el.matches('.sk-tasks-fan'));
-  if(fans.length){
-   const fabs=floats.filter(el=>el.matches('.sk-tasks-fab.is-fan'));
-   for(const el of floats)if(!related(el,[...fans,...fabs]))suspend(el,'popup');
-   let moved=false;
-   for(const fab of fabs){const place=fit(fab),before=fanAnchors.get(fab);if(!place){for(const fan of fans)suspend(fan,'space');continue;}
-    const key=[place.left,place.top,place.width,place.height].join(',');if(before!==key){fanAnchors.set(fab,key);moved=true;}}
-   for(const fan of fans){const r=visible(fan),bounds=boundsFor(fan);if(!r||!bounds)continue;
-    // Clip the native veil without translating SVG paths away from the FAB.
-    manage(fan,{'clip-path':'inset('+Math.max(0,bounds.top-r.top)+'px '+Math.max(0,r.right-bounds.right)+'px '+Math.max(0,r.bottom-bounds.bottom)+'px '+Math.max(0,bounds.left-r.left)+'px)'});}
-   if(moved&&typeof win.dispatchEvent==='function'&&typeof win.Event==='function')win.dispatchEvent(new win.Event('resize'));
-   return;
-  }
-  const panels=floats.filter(el=>el.matches('.sk-note-rail-panel'));
-  if(panels.length){
-   const roots=[];
-   for(const panel of panels){const host=panel.parentElement||panel.closest?.('.sk-note-rail-host'),rail=host?.querySelector?.('.sk-note-rail');roots.push(panel,...(rail?[rail]:[]));}
-   for(const el of floats)if(!related(el,roots))suspend(el,'popup');
-   for(const panel of panels){
-    const host=panel.parentElement||panel.closest?.('.sk-note-rail-host'),rail=host?.querySelector?.('.sk-note-rail'),bounds=boundsFor(panel);
-    if(!bounds){suspend(panel,'space');if(rail)suspend(rail,'space');continue;}
-    if(rail)restrict(rail,bounds);
-    const rr=rail&&visible(rail),width=Math.max(100,bounds.width-(rr?.width||0)-8);
-    manage(panel,{'max-width':Math.floor(width)+'px','max-height':Math.floor(bounds.height)+'px','overflow-y':'auto'});
-    let union=writerCompanionRectsUnion([visible(panel),rr].filter(Boolean)),place=union&&writerCompanionCompactPlace(union,bounds,obstacles);
-    if(place&&place.height<union.height){
-     for(const el of [panel,rail].filter(Boolean))manage(el,{'max-height':Math.floor(place.height)+'px','overflow-y':'auto'});
-     union=writerCompanionRectsUnion([visible(panel),rail&&visible(rail)].filter(Boolean));place=union&&writerCompanionControlPlace(union,bounds,obstacles);
-    }
-    if(!place){suspend(panel,'space');if(rail)suspend(rail,'space');continue;}
-    for(const el of [panel,rail].filter(Boolean))applyMove(el,union,place);obstacles.push(place);
-   }
-   return;
-  }
-  const bars=floats.filter(el=>el.matches('.fk-selection-toolbar,.fk-live-image-toolbar'));
-  const pickerBars=bars.filter(bar=>Array.from(bar.querySelectorAll?.('.fk-st-callout-picker,.fk-st-ai-picker')||[]).some(el=>visible(el)));
-  if(pickerBars.length){
-   for(const el of floats)if(!related(el,pickerBars))suspend(el,'popup');
-   for(const bar of pickerBars){const bounds=boundsFor(bar);if(!bounds){suspend(bar,'space');continue;}
-    manage(bar,{'max-width':Math.floor(bounds.width)+'px','flex-wrap':'wrap'});
-    const pickers=Array.from(bar.querySelectorAll?.('.fk-st-callout-picker,.fk-st-ai-picker')||[]).filter(el=>visible(el));
-    for(const picker of pickers)manage(picker,{'max-width':Math.floor(bounds.width)+'px','max-height':Math.max(60,Math.floor(bounds.height-(visible(bar)?.height||44)-8))+'px','overflow-y':'auto',left:'0px',right:'auto'});
-    const union=writerCompanionRectsUnion([visible(bar),...pickers.map(el=>visible(el))].filter(Boolean)),place=union&&writerCompanionControlPlace(union,bounds,obstacles);
-    if(!place)suspend(bar,'space');else {applyMove(bar,union,place);obstacles.push(place);}
-   }
-   return;
-  }
-  const priority=el=>el.matches('.fk-selection-toolbar,.fk-live-image-toolbar')?0:el.matches('.fk-tts-player')?1:el.matches('.sk-note-rail')?2:el.matches('.sk-tasks-fab')?3:4;
-  for(const el of floats.sort((a,b)=>priority(a)-priority(b))){
-   if(el.matches('.sk-note-rail-tooltip')){suspend(el,'space');continue;}
-   if(el.matches('.fk-selection-toolbar,.fk-live-image-toolbar'))manage(el,{'max-width':Math.floor(boundsFor(el)?.width||area.width)+'px','flex-wrap':'wrap'});
-   fit(el,el.matches('.fk-tts-player,.fs-hint'));
-  }
- };
- const schedule=()=>{if(stopped||frame!==null)return;frame=win.requestAnimationFrame(()=>{frame=null;refresh();});};
- const listen=(target,type,handler,opts)=>{target?.addEventListener?.(type,handler,opts);cleanups.push(()=>target?.removeEventListener?.(type,handler,opts));};
- listen(win,'resize',schedule,{passive:true});listen(win,'orientationchange',schedule,{passive:true});listen(doc,'scroll',schedule,{passive:true,capture:true});
- listen(win.visualViewport,'resize',schedule,{passive:true});listen(win.visualViewport,'scroll',schedule,{passive:true});
- listen(doc,'pointerdown',event=>{
-  if(!event.target?.closest?.('.fk-tts-header,.fs-float-btn,.sk-note-rail,.sk-tasks-fab'))return;
-  dragging=true;
-  const player=event.target.closest('.fk-tts-header')&&!event.target.closest('.fk-tts-close')?event.target.closest('.fk-tts-player'):null,saved=player&&shifted.get(player);
-  if(saved)for(const key of ['left','top','right','bottom']){saved.props.delete(key);saved.applied.delete(key);}
- },{passive:true});
- listen(win,'pointerup',()=>{dragging=false;schedule();},{passive:true});listen(win,'pointercancel',()=>{dragging=false;schedule();},{passive:true});
- const observed=[toolkit,snail,nativePriority,reserved].join(',');
- // Popover API state and CSS animation completion need not mutate any attribute.
- const surfaceState=event=>{if(event.target?.matches?.(observed)||event.target?.closest?.(observed))schedule();};
- for(const type of ['beforetoggle','toggle','transitionend','animationend'])listen(doc,type,surfaceState,{capture:true,passive:true});
- const Observer=win.MutationObserver;
- if(Observer){const observer=new Observer(records=>{
-  if(records.some(record=>{
-   if(record.type==='attributes'){
-    const target=record.target,key=record.attributeName,own=ownedAttributes.get(target);
-    if(own?.has(key)&&own.get(key)===attribute(target,key))return false;
-    return target?.matches?.(observed)||target===doc.body;
-   }
-   return [...(record.addedNodes||[]),...(record.removedNodes||[])].some(node=>node.nodeType===1&&!node.classList?.contains('writer-companion-safe-area'));
-  }))schedule();
- });observer.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-expanded','popover']});cleanups.push(()=>observer.disconnect());}
- const stop=()=>{if(stopped)return;stopped=true;if(frame!==null)win.cancelAnimationFrame(frame);frame=null;for(const cleanup of cleanups)cleanup();redrawRestoredFans(restore());};
- plugin.register?.(stop);schedule();return {refresh,schedule,stop};
-}
-
-// v3 module: src/v13/companion-bridge.js
-/* Explicit adapters for audited companion plugins. Never install, sync or send on load. */
-const WRITER_COMPANION_VIEW='basic-connected-plugins';
-let writerCompanionCatalogSources=null,writerCompanionCatalogValue=null;
-function writerCompanionCatalog(){
- const groups=[typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS:[],
-  typeof WRITER_COMPANION_NOTES!=='undefined'?WRITER_COMPANION_NOTES:[],
-  typeof WRITER_COMPANION_GRAMMAR!=='undefined'?WRITER_COMPANION_GRAMMAR:[]];
- // The sync modal refreshes periodically; layout and service adapters are event-driven.
- // The audited catalog is static; rebuild only when a source array is replaced.
- if(writerCompanionCatalogSources&&writerCompanionCatalogSources.length===groups.length&&
-  writerCompanionCatalogSources.every((source,index)=>source===groups[index]))return writerCompanionCatalogValue;
- writerCompanionCatalogSources=groups;
- return writerCompanionCatalogValue=groups.flat().map(item=>({...item,repository:item.repository||item.repo||item.source?.repo,
-  revision:item.revision||item.source?.sha,version:item.version||item.source?.version,
-  settingsTabId:item.settingsTabId||item.id,actions:(item.actions||item.commands||[]).map(action=>({...action,
-   command:action.command||(action.id?.includes(':')?action.id:item.id+':'+action.id),requiresEditor:action.requiresEditor||action.editor||action.kind==='speech',requiresSelection:action.requiresSelection||action.id==='ahmed-toolkit:flowkit-tts-play-selection',effect:action.effect||action.kind||'panel'}))}));
-}
-function writerCompanionConfig(plugin){
- const old=plugin.settings.companionCompatibility;
- const cfg=plugin.settings.companionCompatibility=old&&typeof old==='object'&&!Array.isArray(old)?old:{};
- if(!cfg.enabledById||typeof cfg.enabledById!=='object'||Array.isArray(cfg.enabledById))cfg.enabledById={};
- for(const item of writerCompanionCatalog())if(typeof cfg.enabledById[item.id]!=='boolean')cfg.enabledById[item.id]=!['companion','copilot'].includes(item.id);
- if(!['basic','ahmed-toolkit'].includes(cfg.ttsProvider))cfg.ttsProvider='basic';
- if(!['right','left','tab'].includes(cfg.panelPlacement))cfg.panelPlacement='right';
- if(!['companion','basic','both'].includes(cfg.explorerIcons))cfg.explorerIcons='companion';
- if(typeof cfg.mobileLayout!=='boolean')cfg.mobileLayout=true;
- if(typeof cfg.allowToolkitOnline!=='boolean')cfg.allowToolkitOnline=false;
- return cfg;
-}
-function writerCompanionMobile(plugin){return plugin.app?.isMobile===true||(typeof Platform!=='undefined'&&Platform.isMobile===true);}
-function writerCompanionEnabled(plugin,id){
- const item=writerCompanionCatalog().find(item=>item.id===id);
- return !!item&&writerV12On(plugin,'integrations')&&writerCompanionConfig(plugin).enabledById[id]!==false&&
-  !!plugin.app.plugins?.plugins?.[id]&&!(item.mobile===false&&writerCompanionMobile(plugin));
-}
-function writerCompanionCommands(plugin){return plugin.app.commands?.commands||{};}
-function writerCompanionViewAvailable(plugin,type){
- const registry=plugin.app.viewRegistry||plugin.app.workspace.viewRegistry;
- const views=registry?.viewByType;
- return views instanceof Map?views.has(type):!!views?.[type];
-}
-function writerCompanionActionAvailable(plugin,item,action){
- if(!writerCompanionEnabled(plugin,item.id)||!writerCompanionCommands(plugin)[action.command])return false;
- if(action.desktopOnly&&writerCompanionMobile(plugin))return false;
- if(item.id==='languagetool'&&typeof writerLanguageToolEnabled==='function'&&!writerLanguageToolEnabled(plugin))return false;
- if(action.requiresSetting&&plugin.app.plugins.plugins[item.id]?.settings?.[action.requiresSetting]!==true)return false;
- if(action.module&&typeof writerModuleOn==='function'&&!writerModuleOn(plugin,action.module))return false;
- return true;
-}
-function writerCompanionEditorContext(plugin){
- const ws=plugin.app.workspace,active=ws.activeLeaf;
- const leaves=ws.getLeavesOfType?.('markdown')||[],recent=ws.getMostRecentLeaf?.(),last=plugin._writerCompanionEditorContext;
- const leaf=active?.view?.editor&&active.view.file?active:
-  recent?.view?.editor&&recent.view.file&&leaves.includes(recent)?recent:
-  last&&leaves.includes(last.leaf)&&last.leaf.view?.editor===last.editor&&last.leaf.view.file?.path===last.path?last.leaf:
-  leaves.find(leaf=>leaf.view?.file?.path===ws.getActiveFile?.()?.path&&leaf.view?.editor);
- return leaf?{leaf,editor:leaf.view.editor,path:leaf.view.file.path}:null;
-}
-async function writerCompanionRun(plugin,id,actionId,context){
- const item=writerCompanionCatalog().find(item=>item.id===id),action=item?.actions.find(action=>action.id===actionId);
- if(!action||!writerCompanionActionAvailable(plugin,item,action))return false;
- if(id==='companion'&&action.id==='suggest'&&plugin.settings?.inlineAI?.auto){
-  new Notice(writerUi('Desative a conclusão automática nativa do Basic antes de usar o Companion.','Disable Basic native inline autocomplete before using Companion.'));return false;
- }
- if(action.requiresEditor){
-  const saved=context||writerCompanionEditorContext(plugin),live=plugin.app.workspace.getLeavesOfType?.('markdown')||[];
-  if(!saved||!live.includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||saved.leaf.view.file?.path!==saved.path){
-   new Notice(writerUi('Abra a nota no editor e tente novamente.','Open the note in the editor and try again.'));return false;
-  }
-  if(action.requiresSelection&&!saved.editor.getSelection?.().trim()){
-   new Notice(writerUi('Selecione o texto na nota primeiro.','Select text in the note first.'));return false;
-  }
-  if(item.id==='ahmed-toolkit'&&action.kind==='speech'){
-   const raw=action.command.endsWith('play-selection')?saved.editor.getSelection?.():
-    action.command.endsWith('play-from-cursor')?saved.editor.getValue?.().slice(saved.editor.posToOffset(saved.editor.getCursor())):saved.editor.getValue?.();
-   return writerCompanionSpeechStart(plugin,raw||'',saved.leaf.view.file.basename);
-  }
-  try{await plugin.app.workspace.setActiveLeaf(saved.leaf,{focus:true});}catch(_){return false;}
-  if(!writerCompanionActionAvailable(plugin,item,action)||plugin.app.workspace.activeLeaf!==saved.leaf||
-   !(plugin.app.workspace.getLeavesOfType?.('markdown')||[]).includes(saved.leaf)||saved.leaf.view?.editor!==saved.editor||
-   saved.leaf.view.file?.path!==saved.path||action.requiresSelection&&!saved.editor.getSelection?.().trim())return false;
- }
- try{
-  // Obsidian returns dispatch success, not a promise for the companion's transport.
-  return plugin.app.commands.executeCommandById(action.command)!==false;
- }catch(_){new Notice(writerUi('O plugin externo não conseguiu abrir esta ação. Confira suas configurações.','The companion could not open this action. Check its settings.'));return false;}
-}
-function writerCompanionOpenSettings(plugin,id,section){
- if(!plugin.app.plugins?.plugins?.[id])return false;
- if(writerCompanionCatalog().find(item=>item.id===id)?.mobile===false&&writerCompanionMobile(plugin))return false;
- if(typeof writerCompanionNotesOpenSettings==='function'&&['snailkit','dropit'].includes(id))return writerCompanionNotesOpenSettings(plugin,id,section);
- try{plugin.app.setting.open();plugin.app.setting.openTabById(id);return true;}catch(_){return false;}
-}
-async function writerCompanionOpenPanel(plugin,id,viewType){
- const item=writerCompanionCatalog().find(item=>item.id===id);
- const allowed=[...(item?.viewTypes||[]),...(item?.views||[]).map(view=>typeof view==='string'?view:view.viewType||view.id),
-  ...(item?.panels||[]).map(view=>view.viewType)].filter(Boolean);
- if(!writerCompanionEnabled(plugin,id)||!allowed.includes(viewType))return false;
- const descriptor=item.views?.find(view=>(view.type||view.viewType||view.id)===viewType);
- if(descriptor?.requiresSetting&&plugin.app.plugins.plugins[id]?.settings?.[descriptor.requiresSetting]!==true)return false;
- const ws=plugin.app.workspace,existing=ws.getLeavesOfType(viewType)?.[0];
- if(existing){try{await existing.loadIfDeferred?.();if(!writerCompanionEnabled(plugin,id))return false;await ws.revealLeaf(existing);return writerCompanionEnabled(plugin,id);}catch(_){return false;}}
- // Do not manufacture views when a module did not register its factory.
- if(!writerCompanionViewAvailable(plugin,viewType))return false;
- const file=descriptor?.file?ws.getActiveFile?.():null;
- if(descriptor?.file&&(!file||!descriptor.extensions?.includes(file.extension))){new Notice(writerUi('Abra um arquivo HTML primeiro.','Open an HTML file first.'));return false;}
- const place=writerCompanionConfig(plugin).panelPlacement;
- const leaf=place==='tab'?ws.getLeaf('tab'):place==='left'?ws.getLeftLeaf(false):ws.getRightLeaf(false);
- if(!leaf)return false;
- try{await leaf.setViewState({type:viewType,active:true,...(file?{state:{file:file.path}}:{})});if(!writerCompanionEnabled(plugin,id))return false;await ws.revealLeaf(leaf);return writerCompanionEnabled(plugin,id);}catch(_){return false;}
-}
-function writerCompanionSpeechControl(plugin,action){
- const handle=plugin._writerCompanionSpeechHandle;
- if(!handle||typeof writerCompanionToolkitControl!=='function')return false;
- const result=writerCompanionToolkitControl(plugin,handle,action);
- if(action==='stop')plugin._writerCompanionSpeechHandle=null;
- return result;
-}
-function writerCompanionSpeechStart(plugin,text,title){
- if(writerCompanionConfig(plugin).ttsProvider!=='ahmed-toolkit')return false;
- writerCompanionSpeechControl(plugin,'stop');
- if(typeof writerCompanionToolkitSpeech!=='function')return false;
- let handle;
- try{handle=writerCompanionToolkitSpeech(plugin,text,title);}catch(error){new Notice(error.message);return false;}
- if(!handle){new Notice(writerUi('Ative a compatibilidade e a leitura do Ultimate Toolkit. Confira também a permissão de voz online.','Enable Ultimate Toolkit compatibility and speech. Also check the online speech permission.'));return false;}
- plugin._writerCompanionSpeechHandle=handle;return true;
-}
-async function writerCompanionToolkitSet(plugin,id,key,value){
- const spec=typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS.find(item=>item.id===id):null;
- const field=spec?.settings.find(field=>field.key===key),instance=plugin.app.plugins?.plugins?.[id];
- if(!field||!writerCompanionEnabled(plugin,id)||!instance?.settings||typeof instance[spec.saveMethod]!=='function')return false;
- if(field.type==='boolean'&&typeof value!=='boolean'||field.type==='select'&&!field.options.some(option=>option.value===value)||
-  field.type==='number'&&(!Number.isFinite(value)||value<field.min||value>field.max))return false;
- const settings=instance.settings,previous=settings[key];settings[key]=value;
- try{await instance[spec.saveMethod]();
-  if(field.afterSave==='updateRibbon'&&typeof instance.updateRibbon==='function')instance.updateRibbon();
-  return true;
- }catch(_){if(settings[key]===value)settings[key]=previous;new Notice(writerUi('Não foi possível salvar no plugin externo.','Could not save in the companion plugin.'));return false;}
-}
-function writerCompanionToolkitSettings(plugin,panel,id){
- const spec=typeof WRITER_COMPANION_TOOLKIT_SPECS!=='undefined'?WRITER_COMPANION_TOOLKIT_SPECS.find(item=>item.id===id):null;
- const instance=plugin.app.plugins?.plugins?.[id];
- if(!spec||!writerCompanionEnabled(plugin,id)||typeof instance?.[spec.saveMethod]!=='function')return;
- const details=panel.createEl('details',{cls:'writer-companion-options'});details.createEl('summary',{text:writerUi('Opções de ','Options for ')+spec.name});
- for(const field of spec.settings){
-  if(!Object.prototype.hasOwnProperty.call(instance.settings||{},field.key))continue;
-  const row=new Setting(details).setName(writerUi(field.pt,field.en));
-  const note=field.description?writerUi(field.description.pt,field.description.en):'';
-  row.setDesc(note+(field.requiresReload?' '+writerUi('Recarregue o plugin externo para aplicar todos os atalhos e painéis.','Reload the companion to apply all commands and panels.') :''));
-  const change=async value=>{await writerCompanionToolkitSet(plugin,id,field.key,value);plugin._writerCompanionManager?.refresh();};
-  if(field.type==='boolean')row.addToggle(t=>t.setValue(instance.settings[field.key]===true).onChange(change));
-  else if(field.type==='select')row.addDropdown(d=>{for(const option of field.options)d.addOption(option.value,writerUi(option.pt,option.en));d.setValue(instance.settings[field.key]).onChange(change);});
-  else if(field.type==='number')row.addSlider(s=>s.setLimits(field.min,field.max,field.step||1).setValue(Number(instance.settings[field.key])).setDynamicTooltip().onChange(change));
- }
-}
-function writerCompanionSpeechSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Provedor de leitura','Speech provider'))
-  .setDesc(writerUi('Basic mantém suas vozes. Ultimate Toolkit usa suas próprias vozes e seu próprio player; exige instalação e ativação separadas.','Basic keeps its voices. Ultimate Toolkit uses its own voices and player; install and enable it separately.'))
-  .addDropdown(d=>d.addOption('basic','Basic').addOption('ahmed-toolkit','Ultimate Toolkit').setValue(cfg.ttsProvider).onChange(async value=>{
-   if(!['basic','ahmed-toolkit'].includes(value))return;
-   writerCompanionSpeechControl(plugin,'stop');plugin.writerFinalFeatures?.stop();
-   plugin._writerV107SpeechId=(plugin._writerV107SpeechId||0)+1;
-   cfg.ttsProvider=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-  }));
- new Setting(panel).setName(writerUi('Permitir voz online do Toolkit','Allow Toolkit online speech'))
-  .setDesc(writerUi('Desativado por padrão. A versão auditada envia o texto ao Google Translate quando seu motor online está selecionado. Idiomas e vozes dependem do Toolkit.','Off by default. The audited version sends text to Google Translate when its online engine is selected. Languages and voices depend on Toolkit.'))
-  .addToggle(t=>t.setValue(cfg.allowToolkitOnline).onChange(async value=>{if(!value)writerCompanionSpeechControl(plugin,'stop');cfg.allowToolkitOnline=value;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Vozes e player do Toolkit','Toolkit voices and player')).addButton(b=>b.setButtonText(writerUi('Configurar','Configure')).setDisabled(!plugin.app.plugins?.plugins?.['ahmed-toolkit']).onClick(()=>writerCompanionOpenSettings(plugin,'ahmed-toolkit')));
-}
-function writerCompanionStatus(plugin,item){
- const instance=plugin.app.plugins?.plugins?.[item.id];
- if(item.mobile===false&&writerCompanionMobile(plugin))return writerUi('Disponível apenas no desktop','Desktop only');
- if(!instance)return writerUi('Instale e ative o plugin original','Install and enable the original plugin');
- if(!writerCompanionEnabled(plugin,item.id))return writerUi('Compatibilidade desligada no Basic','Compatibility disabled in Basic');
- const version=instance.manifest?.version||'?';
- return version+' · '+writerUi('Ativo','Active');
-}
-function writerCompanionButton(root,text,callback,disabled=false){
- const button=root.createEl('button',{text,attr:{type:'button'}});button.disabled=disabled;
- button.addEventListener('click',()=>{if(!button.disabled)Promise.resolve(callback()).catch(()=>{});});return button;
-}
-function writerCompanionRender(plugin,root,context){
- root.empty();root.addClass('writer-companion-center');
- if(!writerV12On(plugin,'integrations')){root.createEl('p',{text:writerUi('As integrações estão desligadas nas configurações do Basic.','Integrations are disabled in Basic settings.')});return;}
- for(const item of writerCompanionCatalog()){
-  const card=root.createDiv({cls:'writer-companion-card'});card.dataset.companion=item.id;
-  card.createEl('h3',{text:item.name});
-  card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
-  const description=item.description?writerUi(item.description.pt,item.description.en):writerUi(item.descriptionPt||'',item.descriptionEn||'');
-  if(description)card.createEl('p',{cls:'setting-item-description',text:description});
-  if(item.notes)card.createEl('p',{cls:'setting-item-description',text:writerUi(item.notes.pt,item.notes.en)});
-  const actions=card.createDiv({cls:'writer-companion-actions'});
-  if(plugin.app.plugins?.plugins?.[item.id])writerCompanionButton(actions,writerUi('Configurações originais','Native settings'),()=>writerCompanionOpenSettings(plugin,item.id),item.mobile===false&&writerCompanionMobile(plugin));
-  for(const action of item.actions){
-   if(!writerCompanionCommands(plugin)[action.command]||item.mobile===false&&writerCompanionMobile(plugin))continue;
-   if(action.desktopOnly&&writerCompanionMobile(plugin))continue;
-   const available=writerCompanionActionAvailable(plugin,item,action);
-   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available);
-   if(!available)button.title=writerUi('O plugin ou módulo não disponibilizou este comando.','The plugin or module has not made this command available.');
-  }
-  const panels=[...(item.panels||[]).map(view=>view.viewType),...(item.views||[]).map(view=>typeof view==='string'?view:view.type||view.viewType||view.id)].filter(Boolean);
-  for(const type of [...new Set(panels)]){
-   const view=item.views?.find(view=>(view.type||view.viewType||view.id)===type)||item.panels?.find(view=>view.viewType===type);
-   const available=writerCompanionViewAvailable(plugin,type)&&writerCompanionEnabled(plugin,item.id)&&(!view?.requiresSetting||plugin.app.plugins.plugins[item.id]?.settings?.[view.requiresSetting]===true);
-   if(writerCompanionViewAvailable(plugin,type))writerCompanionButton(actions,(view?writerUi(view.pt,view.en):writerUi('Abrir painel','Open panel')+' · '+item.name)+' · '+writerUi({left:'à esquerda',right:'à direita',tab:'em aba'}[writerCompanionConfig(plugin).panelPlacement],{left:'left',right:'right',tab:'tab'}[writerCompanionConfig(plugin).panelPlacement]),()=>writerCompanionOpenPanel(plugin,item.id,type),!available);
-  }
- }
- const footer=root.createDiv({cls:'writer-companion-actions'});
- writerCompanionButton(footer,writerUi('Atualizar recursos','Refresh capabilities'),()=>writerCompanionRender(plugin,root,context));
-}
-function writerCompanionSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- panel.createEl('h3',{text:writerUi('Compatibilidade entre plugins','Plugin compatibility')});
- new Setting(panel).setName(writerUi('Ativar integrações','Enable integrations')).setDesc(writerUi('Desligar remove as conexões do Basic. Cada plugin continua com seus próprios módulos.','Turning this off removes Basic connections. Each plugin retains its own modules.'))
-  .addToggle(t=>t.setValue(writerV12On(plugin,'integrations')).onChange(async value=>{writerV12Config(plugin).integrations=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
- new Setting(panel).setName(writerUi('Local dos painéis','Panel placement')).addDropdown(d=>{
-  for(const [key,pt,en] of [['right','Lateral direita','Right sidebar'],['left','Lateral esquerda','Left sidebar'],['tab','Nova aba','New tab']])d.addOption(key,writerUi(pt,en));
-  d.setValue(cfg.panelPlacement).onChange(async value=>{if(['right','left','tab'].includes(value)){cfg.panelPlacement=value;await plugin.saveSettings();}});
- });
- for(const [key,pt,en] of [['mobileLayout','Organizar botões no mobile','Arrange mobile buttons']])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]).onChange(async value=>{cfg[key]=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
- new Setting(panel).setName(writerUi('Ícones do explorador quando há duplicação','Explorer icons when both plugins add one')).addDropdown(d=>d.addOption('companion','Ultimate Toolkit').addOption('basic',writerUi('Basic personalizado','Custom Basic')).addOption('both',writerUi('Ambos','Both')).setValue(cfg.explorerIcons).onChange(async value=>{if(['companion','basic','both'].includes(value)){cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}}));
- for(const item of writerCompanionCatalog()){
-  new Setting(panel).setName(item.name).setDesc(writerCompanionStatus(plugin,item))
-   .addToggle(t=>t.setValue(cfg.enabledById[item.id]!==false).onChange(async value=>{cfg.enabledById[item.id]=value;if(!value&&item.id==='ahmed-toolkit')writerCompanionSpeechControl(plugin,'stop');await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}))
-   .addButton(b=>b.setButtonText(writerUi('Configurar','Configure')).setDisabled(!plugin.app.plugins?.plugins?.[item.id]||item.mobile===false&&writerCompanionMobile(plugin)).onClick(()=>writerCompanionOpenSettings(plugin,item.id)));
-  if(typeof writerCompanionToolkitSettings==='function')writerCompanionToolkitSettings(plugin,panel,item.id);
-  if(item.settingsSections&&writerCompanionEnabled(plugin,item.id)){
-   const actions=panel.createDiv({cls:'writer-companion-actions'});
-   for(const section of item.settingsSections)writerCompanionButton(actions,writerUi(section.pt,section.en),()=>writerCompanionOpenSettings(plugin,item.id,section.id));
-  }
- }
- writerCompanionSpeechSettings(plugin,panel);
-}
-function writerCompanionRegisterCopilotCommands(plugin){
- if(typeof plugin?.addCommand!=='function')return;
- const item=writerCompanionCatalog().find(entry=>entry.id==='copilot');
- const open=item?.actions.find(action=>action.id==='open-chat');
- const fresh=item?.actions.find(action=>action.id==='new-chat');
- const selection=item?.actions.find(action=>action.id==='add-selection');
- const run=action=>{
-  if(action)void writerCompanionRun(plugin,'copilot',action.id);
- };
- if(open)plugin.addCommand({id:'v17-copilot-open-quick-chat',name:writerUi('Copilot: abrir chat rápido','Copilot: open Quick Chat'),
-  checkCallback:checking=>{
-   if(!writerCompanionActionAvailable(plugin,item,open))return false;
-   if(!checking)run(open);return true;
-  }});
- if(fresh)plugin.addCommand({id:'v17-copilot-new-quick-chat',name:writerUi('Copilot: nova conversa rápida','Copilot: new Quick Chat'),
-  checkCallback:checking=>{
-   if(!writerCompanionActionAvailable(plugin,item,fresh))return false;
-   if(!checking)run(fresh);return true;
-  }});
- if(selection)plugin.addCommand({id:'v17-copilot-add-selection',name:writerUi('Copilot: adicionar seleção ao contexto','Copilot: add selection to context'),
-  editorCheckCallback:(checking,editor)=>{
-   if(!writerCompanionActionAvailable(plugin,item,selection)||!editor?.getSelection?.().trim())return false;
-   const context=writerCompanionEditorContext(plugin);
-   if(!context||context.editor!==editor)return false;
-   if(!checking)void writerCompanionRun(plugin,'copilot',selection.id,context);
-   return true;
-  }});
-}
-function writerCompanionDropLegacyLeaves(plugin){
- const ws=plugin.app.workspace;
- const leaves=new Set(ws.getLeavesOfType(WRITER_COMPANION_VIEW)||[]);
- ws.iterateAllLeaves?.(leaf=>{if(leaf.getViewState?.()?.type===WRITER_COMPANION_VIEW)leaves.add(leaf);});
- for(const leaf of leaves)leaf.detach?.();
-}
-function writerCompanionRegister(plugin){
- if(plugin._writerCompanionManager)return;
- writerCompanionConfig(plugin);
- writerCompanionRegisterCopilotCommands(plugin);
- if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(plugin);
- const snail=typeof writerCompanionSnailkitRegister==='function'?writerCompanionSnailkitRegister(plugin,()=>writerCompanionEnabled(plugin,'snailkit')):null;
- const layout=typeof writerCompanionLayoutRegister==='function'?writerCompanionLayoutRegister(plugin):null;
- let stopped=false,fingerprint='';
-
- const refresh=()=>{
-  if(stopped)return;
-  // These adapters already observe DOM, viewport and Snailkit service events.
-  // Keep full refreshes on explicit settings/lifecycle changes, not a polling timer.
-  snail?.refresh();layout?.refresh();
-  if(plugin._writerCompanionSpeechHandle&&(typeof writerCompanionToolkitAllowed!=='function'||!writerCompanionToolkitAllowed(plugin)||plugin.app.plugins.plugins['ahmed-toolkit']?.settings?.enableTTS!==true))writerCompanionSpeechControl(plugin,'stop');
- };
- const stop=()=>{if(stopped)return;stopped=true;snail?.stop();layout?.stop();writerCompanionSpeechControl(plugin,'stop');
- };
- plugin._writerCompanionManager={refresh,stop};plugin.register(stop);
- if(typeof plugin.app.workspace.on==='function'){
-  const ref=plugin.app.workspace.on('active-leaf-change',leaf=>{
-   if(!leaf?.view?.editor||leaf.view.file?.extension!=='md')return;
-   plugin._writerCompanionEditorContext={leaf,editor:leaf.view.editor,path:leaf.view.file.path};
-  });
-  if(typeof plugin.registerEvent==='function')plugin.registerEvent(ref);else plugin.register(()=>plugin.app.workspace.offref?.(ref));
- }
- plugin.app.workspace.onLayoutReady(()=>{if(!stopped){writerCompanionDropLegacyLeaves(plugin);refresh();}});
-}
-
-// v3 module: src/v13/native-support-settings.js
-/* Coexistence controls belong beside the native interface they affect. */
-function writerNativeFloatingSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Organizar controles flutuantes no mobile','Arrange floating controls on mobile'))
-  .setDesc(writerUi('Mantém controles compatíveis fora de barras, menus e painéis abertos. Controles secundários sem espaço ficam temporariamente ocultos e retornam quando houver espaço.',
-   'Keeps supported controls clear of bars, menus and open panels. Secondary controls without room are temporarily hidden and return when space is available.'))
-  .addToggle(control=>control.setValue(cfg.mobileLayout!==false).onChange(async value=>{
-   cfg.mobileLayout=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-  }));
-}
-function writerNativeExplorerSupportSettings(plugin,panel){
- const cfg=writerCompanionConfig(plugin);
- new Setting(panel).setName(writerUi('Prioridade dos ícones duplicados','Duplicate icon priority'))
-  .setDesc(writerUi('Quando Basic e Ultimate Toolkit decoram a mesma linha, escolha o ícone visível. As preferências dos dois plugins são preservadas.',
-   'When Basic and Ultimate Toolkit decorate the same row, choose the visible icon. Both plugins keep their preferences.'))
-  .addDropdown(control=>control.addOption('basic',writerUi('Ícone personalizado do Basic','Custom Basic icon'))
-   .addOption('companion','Ultimate Toolkit').addOption('both',writerUi('Mostrar ambos','Show both'))
-   .setValue(cfg.explorerIcons).onChange(async value=>{
-    if(!['basic','companion','both'].includes(value))return;
-    cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();
-   }));
 }
 
 // v3 module: src/v13/mobile-status.js
@@ -41268,20 +40186,15 @@ function writerVisualKitDesktop(plugin){
  const platform=require('obsidian').Platform;
  return platform?.isDesktopApp===true&&platform?.isMobile!==true;
 }
-function writerVisualKitExternal(plugin){
- // enabledPlugins also catches the original if it loads after Basic during startup.
- const plugins=plugin.app?.plugins;
- return !!plugins?.plugins?.['visual-kit']||plugins?.enabledPlugins?.has?.('visual-kit')===true;
-}
 function writerVisualKitRegister(plugin){
  if(plugin._writerVisualKit||plugin.settings.visualKitEnabled===false||
-  !writerVisualKitDesktop(plugin)||writerVisualKitExternal(plugin)||typeof writerVisualKitBuild!=='function')return;
+  !writerVisualKitDesktop(plugin)||typeof writerVisualKitBuild!=='function')return;
  try{
   const VisualKit=writerVisualKitBuild();
   const component=new VisualKit(plugin,writerUi,()=>plugin.settings.visualKitState,async state=>{
    plugin.settings.visualKitState=state;
    await plugin.saveSettings();
-  },()=>!writerVisualKitExternal(plugin));
+  },()=>true);
   plugin._writerVisualKit=component;
   plugin.addChild(component);
   plugin.register(()=>{if(plugin._writerVisualKit===component)plugin._writerVisualKit=null;});
@@ -41300,12 +40213,6 @@ function writerVisualKitSettings(plugin,panel){
   .addToggle(toggle=>toggle.setValue(plugin.settings.visualKitEnabled!==false).onChange(async enabled=>{
    plugin.settings.visualKitEnabled=enabled;await plugin.saveSettings();
   }));
- if(writerVisualKitExternal(plugin)){
-  section.createEl('p',{cls:'setting-item-description',text:writerUi(
-   'O Visual Kit original está ativo. Desative-o e recarregue o Basic para usar a versão integrada.',
-   'The original Visual Kit is enabled. Disable it and reload Basic to use the bundled editor.')});
-  return;
- }
  plugin._writerVisualKit?.renderBasicSettings(section);
 }
 
@@ -44226,7 +43133,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     const registerWorkspaceFeatures=()=>{
       if(this._writerStartupCancelled)return;
       const registrations=[
-        ['companion-bridge',()=>{if(typeof writerCompanionRegister==='function')writerCompanionRegister(this);}],
+        ['language-tool',()=>{if(typeof writerLanguageToolRegister==='function')writerLanguageToolRegister(this);}],
         ['home',()=>writerV8RegisterHome(this)],
         ['study',()=>writerV83RegisterStudy(this)],
         ['toolbar',()=>writerV9RegisterToolbar(this)],

@@ -122,29 +122,9 @@ Open **Tasks: open dashboard** and use the calendar icon beside a task. Pick a d
 
 The dashboard recognizes bulleted tasks (`- [ ]`, `* [ ]`, `+ [ ]`) and numbered tasks with either delimiter (`1. [ ]` or `1) [ ]`). Checking a task or editing its deadline preserves its list marker, indentation and note content.
 
-## Supported plugins
+## External grammar checking
 
-Basic's own tools work without these plugins. Its task dashboard now filters **Today**, **Overdue**, **Next seven days** and **Undated** tasks and can add a task to a chosen Markdown note with a preview. Native speech can read **from the cursor**, and folder focus is available from the file explorer with an inline **Show all** action. These features retain their normal on/off switches.
-
-When another plugin is installed and enabled, Basic provides the support below. Support does not install the plugin, copy its settings into Basic or replace its engine.
-
-| Plugin | Support provided by Basic |
-| --- | --- |
-| **Ultimate Toolkit** | Mobile floating-control coordination, explorer icon priority and an optional, explicitly selected speech provider using Toolkit's own player. Online Toolkit speech requires separate permission. |
-| **Snailkit** | Coordinated mobile rail, popups and task controls; a Basic writing tab through its public Tasks API; native task previews/actions when available. Basic tasks also work on their own. |
-| **LanguageTool** | Correct editor targeting, selected native preferences, native suggestion actions and narrow-screen tooltip styling. Basic's built-in grammar client remains independent. |
-| **dropit** | Explicit native receive/send commands and desktop processing actions. Pairing and transfer rules remain in dropit. |
-| **Syncthing Integration** | Its native conflict, diff and configuration dialogs. This companion is not a synchronization engine. |
-| **Syncthing Manager** | Its native panel, cached status and explicit scan/diagnostic actions. Server configuration and schedules remain native. |
-| **Obsidian Git** | Native source-control/history views and commands checked against the running backend. Mobile availability depends on Git's own initialized backend. |
-| **FIT** | Explicit sync/status commands when the installed release exposes them. No invented panel or automatic synchronization. |
-| **Surfing** | On desktop, the homepage can mount Surfing's native header and search. Other configured paths use the native Web Viewer or an external browser; mobile links use the system browser. |
-| **Companion** | Optional, off-by-default commands for its AI completion: toggle, suggest, accept and load a preset. Basic never reads its keys, presets or state; native inline completion stays independent. |
-
-There is no dedicated **Integrations** settings page. Keep each plugin's full configuration in that plugin. Basic's speech provider stays under **Read aloud**, duplicate icon priority under **File explorer**, and floating-control layout under **Files & tools**. Existing command IDs and saved preferences are retained. Legacy panel commands remain available for existing setups.
-
-See the [plugin support guide](docs/guides/companion-compatibility.md) for behavior, data use and platform limits. Compatibility layout temporarily hides secondary controls when there is no safe room and restores them when the obstruction closes; it does not change notes or external plugin settings.
-
+Basic includes its own grammar workflow and can also control the separately installed [LanguageTool for Obsidian](https://github.com/wrenger/obsidian-languagetool). The external plugin retains its own account, server, dictionary and automatic-checking preferences. Basic does not install it or copy its settings.
 
 ### Built-in Visual Kit (desktop)
 

@@ -70,7 +70,6 @@ Use **All sections** to open the category directory. Navigate search results wit
 | Section | What you configure |
 | --- | --- |
 | **Workspaces** | Collections by folder, tag and properties, with independent layouts. |
-| **Calendar & events** | Agenda, imports and calendar feeds. |
 | **Tasks & capture** | Find tasks, organize to-dos and capture ideas. |
 | **Tables & databases** | Views, properties, queries and local database creation. |
 | **Slash commands & insertion** | Block composition and slash command menus. |
@@ -133,7 +132,7 @@ With text selected, a manual grammar check examines that selection using its exa
 
 ### Homepage and workspaces
 
-The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, calendar, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view. **Home: refresh widgets** redraws every open Home view without changing settings; **Home: pin or unpin tab** fixes the existing Home tab so ordinary navigation does not replace it. The **Writing session** widget shows an active project session with time, words and the daily goal; pause, resume and end remain explicit actions that open the project first.
+The homepage combines fuzzy vault search, quick actions and configurable widgets such as books, recent notes, favorites, writing goals, quotes and local photos. Its title, icon, appearance and widget visibility are configurable. You can choose whether it opens for an empty new tab. **Home: open in new tab** always creates a Home tab; **Home: replace current tab** explicitly converts the current main tab instead of reusing an existing Home view. **Home: refresh widgets** redraws every open Home view without changing settings; **Home: pin or unpin tab** fixes the existing Home tab so ordinary navigation does not replace it. The **Writing session** widget shows an active project session with time, words and the daily goal; pause, resume and end remain explicit actions that open the project first.
 
 **Continue writing** resumes the last available Markdown note; **Home: reopen recent note** skips the current note. Favorites and recent notes follow folder moves.
 
@@ -191,7 +190,7 @@ The task dashboard filters All, Today, Overdue, Next seven days and No due date.
 
 The summary shows examined/total notes. **Incomplete search** explains notes outside the configured limit, read failures or files with more than 250 valid task lines; only the first 250 tasks per file are included. **Search options** opens **Tasks & capture** to review the existing limit. Limits are not increased automatically. If refresh fails, a warning identifies the retained earlier results.
 
-Separate quick-note capture and brainstorming actions create new Markdown notes in folders configured under **Tasks & capture**. Save without opening the created note, or press Ctrl+Enter or ⌘+Enter. In temporary drafts, the same shortcut saves a vault copy; saving unchanged text reuses the created note, and discarding requires confirmation. Calendar entries, local iCalendar import/export and optional feeds have their own controls. Feed refresh can contact configured URLs automatically when you enable it.
+Separate quick-note capture and brainstorming actions create new Markdown notes in folders configured under **Tasks & capture**. Save without opening the created note, or press Ctrl+Enter or ⌘+Enter. In temporary drafts, the same shortcut saves a vault copy; saving unchanged text reuses the created note, and discarding requires confirmation.
 
 Study tools use tagged Markdown cards such as `#flashcards` with `Question::Answer`, reversible `A:::B` cards and supported clozes. Scheduling offers the implemented SM-2 and FSRS-4.5 choices. TSV import/export supports interchange with Anki-compatible text files; it is not a live connection to an Anki collection. Study routines include user-triggered class/daily notes, reminders and timetable blocks.
 
@@ -236,7 +235,6 @@ Plugin support has no separate settings page. Configure speech in **Read aloud**
 | **Pandoc** | Desktop exports require a separate executable. It can access referenced local or remote document resources. PDF may require an additional engine. |
 | **Device speech and online speech** | Device speech uses the voices exposed by the browser/OS; availability and offline operation depend on the voice. Online Edge read-aloud sends text to an external, undocumented consumer endpoint that may change. |
 | **Music and typing sounds** | Desktop web radio uses YouTube embeds and may be blocked by the service. Local audio stays in the vault. Sound-pack downloads contact their remote source when requested. |
-| **Calendar feeds** | Enabled HTTPS subscriptions contact their configured URLs manually or through the optional automatic-refresh setting. Imports are local; Basic does not modify the upstream feed. |
 | **Surfing and web browsing** | With Surfing installed on desktop, the homepage can mount its native header. Other configured paths use the native Web Viewer or an external browser. Mobile links use the system browser. Remote pages and images make their normal network requests. |
 | **Synchronization integrations** | Basic discovers and manually dispatches available commands of separately installed plugins, including Git, Syncthing and FIT integrations. Their authentication, transfers and automatic schedules remain in those plugins. Selecting a provider in Basic does not suspend another plugin's jobs. |
 

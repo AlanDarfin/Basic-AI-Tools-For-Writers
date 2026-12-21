@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const {resolveSourcePath}=require('../scripts/js-manifest.js');
-const sources=['companion-toolkit.js','companion-notes.js','companion-sync.js','grammar-companion.js','companion-bridge.js'].map(name=>fs.readFileSync(resolveSourcePath('src/v13/'+name),'utf8')).join('\n');
+const sources=['companion-toolkit.js','companion-notes.js','grammar-companion.js','companion-bridge.js'].map(name=>fs.readFileSync(resolveSourcePath('src/v13/'+name),'utf8')).join('\n');
 const plain=value=>JSON.parse(JSON.stringify(value));
 function deferred(){let resolve;const promise=new Promise(ok=>{resolve=ok;});return {promise,resolve};}
 class Element{
@@ -31,12 +31,11 @@ function runtime(){
   writerUi:(pt,en)=>en,writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
   writerV12On:(plugin,id)=>plugin.settings.v12Toolkit?.enabled!==false&&plugin.settings.v12Toolkit?.[id]!==false,
   writerV12Config:plugin=>plugin.settings.v12Toolkit,
-  WRITER_V12_SYNC:['none','syncthing-integration','syncthing-manager','obsidian-git','fit'],
   setInterval:callback=>{timers.set(++timerId,callback);return timerId;},clearInterval:id=>timers.delete(id),
   __registerSnail:()=>({refresh:()=>lifecycle.push('snail-refresh'),stop:()=>lifecycle.push('snail-stop')}),
   writerCompanionLayoutRegister:()=>({refresh:()=>lifecycle.push('layout-refresh'),stop:()=>lifecycle.push('layout-stop')})};
  const context=vm.createContext(sandbox);
- const api=vm.runInContext(sources+'\nwriterCompanionSnailkitRegister=__registerSnail;writerLanguageToolRegister=()=>{};\n({writerCompanionCatalog,writerCompanionConfig,writerCompanionEnabled,writerCompanionActionAvailable,writerCompanionEditorContext,writerCompanionRun,writerCompanionOpen,writerCompanionOpenPanel,writerCompanionSpeechStart,writerCompanionSpeechControl,writerCompanionSpeechSettings,writerCompanionToolkitSet,writerCompanionRegister,writerCompanionRender})',context);
+ const api=vm.runInContext(sources+'\nwriterCompanionSnailkitRegister=__registerSnail;writerLanguageToolRegister=()=>{};\n({writerCompanionCatalog,writerCompanionConfig,writerCompanionEnabled,writerCompanionActionAvailable,writerCompanionEditorContext,writerCompanionRun,writerCompanionOpenPanel,writerCompanionSpeechStart,writerCompanionSpeechControl,writerCompanionSpeechSettings,writerCompanionToolkitSet,writerCompanionRegister,writerCompanionRender})',context);
  const leaves=new Map(),editor={selection:'Selected writing',text:'A complete chapter.',getSelection(){return this.selection;},getValue(){return this.text;},getCursor:()=>({line:0,ch:2}),posToOffset:()=>2};
  const note={view:{file:{path:'Manuscript/Chapter.md',basename:'Chapter',extension:'md'},editor}};leaves.set('markdown',[note]);
  const ws={activeLeaf:note,getLeavesOfType:type=>leaves.get(type)||[],getActiveFile:()=>note.view.file,
@@ -48,9 +47,8 @@ function runtime(){
  const manager={sentences:[],isPlaying:false,isPaused:false,playText(text,title){speech.push(['play',text,title]);this.sentences=[text];this.isPlaying=true;},pause(){speech.push(['pause']);this.isPaused=true;},resume(){speech.push(['resume']);this.isPaused=false;},stop(){speech.push(['stop']);this.isPlaying=false;}};
  const plugins={};for(const item of api.writerCompanionCatalog())plugins[item.id]={manifest:{version:'audited'},settings:{},sync:()=>{throw Error('Unexpected automatic sync');},sendText:()=>{throw Error('Unexpected automatic send');}};
  plugins['ahmed-toolkit'].settings={enableTTS:true,ttsEngine:'offline'};plugins['ahmed-toolkit'].ttsMgr=manager;
- plugins['obsidian-git'].gitReady=true;plugins['obsidian-git'].state={operation:0};
  const commands={};for(const item of api.writerCompanionCatalog())for(const action of item.actions)commands[action.command]={id:action.command,callback:()=>{throw Error('Do not probe native callbacks');}};
- const plugin={settings:{visibleModules:{},v12Toolkit:{enabled:true,integrations:true,syncProvider:'none'},companionCompatibility:{}},
+ const plugin={settings:{visibleModules:{},v12Toolkit:{enabled:true,integrations:true},companionCompatibility:{}},
   app:{workspace:ws,plugins:{plugins},commands:{commands,executeCommandById:id=>{dispatches.push(id);return true;}}},
   registerView:(type,factory)=>registered.push({type,factory}),register:callback=>cleanups.push(callback),registerInterval:()=>{},
   saveSettings:async()=>saves.push(plain(plugin.settings)),writerFinalFeatures:{stop:()=>speech.push(['basic-stop'])}};
@@ -79,18 +77,6 @@ test('live companion gates reject unloaded plugins, mobile desktop-only features
  assert.equal(h.dispatches.length,0);
 });
 
-test('manual sync requires explicit provider selection; inspection and dropit sends retain their own workflows',async()=>{
- const h=runtime();
- assert.equal(await h.api.writerCompanionRun(h.plugin,'fit','sync'),false);
- assert.equal(await h.api.writerCompanionRun(h.plugin,'obsidian-git','pull'),false);
- assert.equal(await h.api.writerCompanionRun(h.plugin,'obsidian-git','source-control'),true);
- assert.equal(await h.api.writerCompanionRun(h.plugin,'dropit','send-selection',h.api.writerCompanionEditorContext(h.plugin)),true);
- h.plugin.settings.v12Toolkit.syncProvider='fit';
- assert.equal(await h.api.writerCompanionRun(h.plugin,'fit','sync'),true);
- assert.deepEqual(h.dispatches,['obsidian-git:open-git-view','dropit:send-selection','fit:fit-sync']);
- assert.equal(h.saves.length,0);
-});
-
 test('a saved editor is restored after opening the companion center and native command checks execute only at dispatch',async()=>{
  const h=runtime(),saved=h.api.writerCompanionEditorContext(h.plugin);
  h.ws.activeLeaf={view:{}};
@@ -113,14 +99,6 @@ test('editor context is revalidated after asynchronous restoration before any co
   pending.resolve();
   assert.equal(await running,false,change+' changed while restoring');assert.equal(h.dispatches.length,0,change+' must never send content');
  }
-});
-
-test('switching sync providers during editor restoration cancels a pending network action',async()=>{
- const h=runtime(),pending=deferred();h.plugin.settings.v12Toolkit.syncProvider='syncthing-manager';
- h.ws.setActiveLeaf=async leaf=>{h.ws.activeLeaf=leaf;await pending.promise;};
- const running=h.api.writerCompanionRun(h.plugin,'syncthing-manager','versions',h.api.writerCompanionEditorContext(h.plugin));
- h.plugin.settings.v12Toolkit.syncProvider='fit';pending.resolve();
- assert.equal(await running,false);assert.equal(h.dispatches.length,0);
 });
 
 test('active Markdown editor tracking preserves explicit companion actions after the hub is removed',async()=>{
@@ -259,7 +237,7 @@ test('live speech module and provider changes release only the Basic-owned sessi
 
 test('manager lifecycle is idempotent, refreshes live capability gates and never starts transport during discovery',()=>{
  const h=runtime();h.api.writerCompanionRegister(h.plugin);h.api.writerCompanionRegister(h.plugin);
- assert.equal(h.registered.filter(item=>item.type==='basic-connected-plugins').length,0);assert.equal(h.timers.size,1);
+ assert.equal(h.registered.filter(item=>item.type==='basic-connected-plugins').length,0);assert.equal(h.timers.size,0);
  const manager=h.plugin._writerCompanionManager;
  assert.ok(h.lifecycle.includes('snail-refresh'));assert.ok(h.lifecycle.includes('layout-refresh'));assert.equal(h.dispatches.length,0);assert.equal(h.speech.length,0);
  const beforePoll=h.lifecycle.length;for(const callback of h.timers.values())callback();
@@ -270,22 +248,6 @@ test('manager lifecycle is idempotent, refreshes live capability gates and never
  const count=h.lifecycle.length;for(const callback of h.timers.values())callback();assert.equal(h.lifecycle.length,count);assert.equal(h.dispatches.length,0);
 });
 
-test('only a manual synchronization modal remains, with no sidebar allocation or transport on open',async()=>{
- const h=runtime();h.api.writerCompanionRegister(h.plugin);
- h.ws.getRightLeaf=()=>{throw Error('A sync command must not allocate a sidebar');};
- assert.equal(await h.api.writerCompanionOpen(h.plugin),false);
- assert.equal(await h.api.writerCompanionOpen(h.plugin,'sync'),true);
- const modal=h.plugin._writerCompanionSyncModal;
- assert.equal(modal.title,'Manual synchronization');
- const cards=modal.contentEl.children.map(child=>child.dataset.companion).filter(Boolean);
- assert.ok(cards.includes('obsidian-git'));
- assert.ok(!cards.includes('visual-kit')&&!cards.includes('dropit'));
- assert.equal(await h.api.writerCompanionOpen(h.plugin,'sync'),true);
- assert.equal(h.plugin._writerCompanionSyncModal,modal);
- assert.equal(h.dispatches.length,0);
- h.plugin.settings.v12Toolkit.integrations=false;h.plugin._writerCompanionManager.refresh();
- assert.equal(h.plugin._writerCompanionSyncModal,null);
-});
 test('layout migration detaches only the old Connected plugins pane, including deferred panes',()=>{
  const h=runtime(),detached=[];
  const own={detach:()=>detached.push('center')};

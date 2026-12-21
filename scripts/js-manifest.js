@@ -113,12 +113,7 @@ const entries=Object.freeze(validateEntries([
  ['src/v13/draft-recovery.js','persistence','src/persistence/draft-recovery.js'],
  ['src/v13/draft-recovery-ui.js','writing','src/writing/draft-recovery-ui.js'],
  ['src/v13/longform-dividers.js','projects','src/projects/longform-dividers.js'],
- ['src/v13/companion-toolkit.js','integrations','src/integrations/companion-toolkit.js'],
- ['src/v13/companion-notes.js','integrations','src/integrations/companion-notes.js'],
  ['src/v13/grammar-companion.js','integrations','src/integrations/grammar-companion.js'],
- ['src/v13/companion-layout.js','integrations','src/integrations/companion-layout.js'],
- ['src/v13/companion-bridge.js','integrations','src/integrations/companion-bridge.js'],
- ['src/v13/native-support-settings.js','settings','src/settings/native-support-settings.js'],
  ['src/v13/mobile-status.js','platform','src/platform/mobile-status.js'],
  ['src/v13/visual-kit.js','integrations','src/integrations/visual-kit.js'],
 ]).map(([id,domain,path=id])=>Object.freeze({id,domain,path})));

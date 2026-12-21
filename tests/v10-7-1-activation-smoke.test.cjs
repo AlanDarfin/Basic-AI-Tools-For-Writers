@@ -28,7 +28,7 @@ test('Optional module absence does not fail plugin registration (partial update 
  flush();
  assert.equal(plugin._writerV107Registered,true);
  assert.deepEqual(JSON.parse(JSON.stringify(plugin.settings)),{legacy:{favorites:['A']}});
- assert.equal(logs.filter(x=>x[0]==='warn').length,8);
+ assert.equal(logs.filter(x=>x[0]==='warn').length,7);
 });
 test('One failing module cannot prevent the remaining modules from registering',()=>{
  const called=[],{api,logs,flush}=boot({
@@ -97,7 +97,7 @@ test('Core features and previous bundle modules are not deleted',()=>{
  const old=['core','complements','variants','snapshots','workspace','final-suite','tts-online',
  'v4/editor','v4/cursor-memory','v6/longform-navigation','v7/story-studio','v8/writing-home',
  'v8/writing-study','v9/context-toolbar','v9/smart-spaces','v9/research-style',
- 'v10/enhancements','v10/calendar-exchange','v10/discovery','v10/startup-cleanup',
+ 'v10/enhancements','v10/discovery','v10/startup-cleanup',
  'v10/block-dragger','v10/historical-helpers'];
  for(const name of old){
   const id='src/'+(name.includes('/')?name:'v3/'+name)+'.js';

@@ -184,10 +184,10 @@ function writerCompanionButton(root,text,callback,disabled=false){
 function writerCompanionRender(plugin,root,context){
  root.empty();root.addClass('writer-companion-center');
  if(!writerV12On(plugin,'integrations')){root.createEl('p',{text:writerUi('As integrações estão desligadas nas configurações do Basic.','Integrations are disabled in Basic settings.')});return;}
- writerCompanionSyncSelector(plugin,root);
- for(const item of writerCompanionCatalog().filter(item=>item.role==='sync')){
+ for(const item of writerCompanionCatalog()){
   const card=root.createDiv({cls:'writer-companion-card'});card.dataset.companion=item.id;
-  card.createEl('h3',{text:item.name});card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
+  card.createEl('h3',{text:item.name});
+  card.createEl('p',{cls:'writer-companion-status',text:writerCompanionStatus(plugin,item),attr:{role:'status'}});
   const description=item.description?writerUi(item.description.pt,item.description.en):writerUi(item.descriptionPt||'',item.descriptionEn||'');
   if(description)card.createEl('p',{cls:'setting-item-description',text:description});
   if(item.notes)card.createEl('p',{cls:'setting-item-description',text:writerUi(item.notes.pt,item.notes.en)});
@@ -197,10 +197,8 @@ function writerCompanionRender(plugin,root,context){
    if(!writerCompanionCommands(plugin)[action.command]||item.mobile===false&&writerCompanionMobile(plugin))continue;
    if(action.desktopOnly&&writerCompanionMobile(plugin))continue;
    const available=writerCompanionActionAvailable(plugin,item,action);
-   const selected=item.role!=='sync'||!['sync','network'].includes(action.effect)||writerV12Config(plugin).syncProvider===item.id;
-   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available||!selected);
+   const button=writerCompanionButton(actions,writerUi(action.pt||action.id,action.en||action.id),()=>writerCompanionRun(plugin,item.id,action.id,context),!available);
    if(!available)button.title=writerUi('O plugin ou módulo não disponibilizou este comando.','The plugin or module has not made this command available.');
-   else if(!selected)button.title=writerUi('Selecione este sincronizador primeiro.','Select this sync provider first.');
   }
   const panels=[...(item.panels||[]).map(view=>view.viewType),...(item.views||[]).map(view=>typeof view==='string'?view:view.type||view.viewType||view.id)].filter(Boolean);
   for(const type of [...new Set(panels)]){
@@ -208,7 +206,6 @@ function writerCompanionRender(plugin,root,context){
    const available=writerCompanionViewAvailable(plugin,type)&&writerCompanionEnabled(plugin,item.id)&&(!view?.requiresSetting||plugin.app.plugins.plugins[item.id]?.settings?.[view.requiresSetting]===true);
    if(writerCompanionViewAvailable(plugin,type))writerCompanionButton(actions,(view?writerUi(view.pt,view.en):writerUi('Abrir painel','Open panel')+' · '+item.name)+' · '+writerUi({left:'à esquerda',right:'à direita',tab:'em aba'}[writerCompanionConfig(plugin).panelPlacement],{left:'left',right:'right',tab:'tab'}[writerCompanionConfig(plugin).panelPlacement]),()=>writerCompanionOpenPanel(plugin,item.id,type),!available);
   }
-
  }
  const footer=root.createDiv({cls:'writer-companion-actions'});
  writerCompanionButton(footer,writerUi('Atualizar recursos','Refresh capabilities'),()=>writerCompanionRender(plugin,root,context));
@@ -224,7 +221,6 @@ function writerCompanionSettings(plugin,panel){
  });
  for(const [key,pt,en] of [['mobileLayout','Organizar botões no mobile','Arrange mobile buttons']])new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]).onChange(async value=>{cfg[key]=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}));
  new Setting(panel).setName(writerUi('Ícones do explorador quando há duplicação','Explorer icons when both plugins add one')).addDropdown(d=>d.addOption('companion','Ultimate Toolkit').addOption('basic',writerUi('Basic personalizado','Custom Basic')).addOption('both',writerUi('Ambos','Both')).setValue(cfg.explorerIcons).onChange(async value=>{if(['companion','basic','both'].includes(value)){cfg.explorerIcons=value;await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}}));
- writerCompanionSyncSelector(plugin,panel);
  for(const item of writerCompanionCatalog()){
   new Setting(panel).setName(item.name).setDesc(writerCompanionStatus(plugin,item))
    .addToggle(t=>t.setValue(cfg.enabledById[item.id]!==false).onChange(async value=>{cfg.enabledById[item.id]=value;if(!value&&item.id==='ahmed-toolkit')writerCompanionSpeechControl(plugin,'stop');await plugin.saveSettings();plugin._writerCompanionManager?.refresh();}))
@@ -237,19 +233,6 @@ function writerCompanionSettings(plugin,panel){
  }
  writerCompanionSpeechSettings(plugin,panel);
  new Setting(panel).setName(writerUi('Conflitos locais','Local conflicts')).addButton(b=>b.setButtonText(writerUi('Inspecionar','Inspect')).onClick(()=>writerV12ConflictViewer(plugin)));
-}
-async function writerCompanionOpen(plugin,role){
- if(role!=='sync'||!writerV12On(plugin,'integrations'))return false;
- if(plugin._writerCompanionSyncModal)return true;
- const context=writerCompanionEditorContext(plugin),modal=new Modal(plugin.app);
- modal.titleEl.setText(writerUi('Sincronização manual','Manual synchronization'));
- modal.onOpen=()=>writerCompanionRender(plugin,modal.contentEl,context);
- modal.onClose=()=>{
-  modal.contentEl.empty();
-  if(plugin._writerCompanionSyncModal===modal)plugin._writerCompanionSyncModal=null;
- };
- modal.refresh=()=>writerCompanionRender(plugin,modal.contentEl,context);
- plugin._writerCompanionSyncModal=modal;modal.open();return true;
 }
 function writerCompanionRegisterCopilotCommands(plugin){
  if(typeof plugin?.addCommand!=='function')return;

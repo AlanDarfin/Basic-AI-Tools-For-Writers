@@ -12,8 +12,7 @@ function fixture(engine='system'){
  const speech={speak:item=>utterances.push(item),cancel(){},pause(){},resume(){},getVoices:()=>[]};
  const sandbox={console,Date,MarkdownView:class{},TFile,EditorView:{},writerUi:(_pt,en)=>en,lfMsg:(_pt,en)=>en,writerModuleOn:(plugin,id)=>plugin.settings.visibleModules?.[id]!==false,
   speechSynthesis:speech,SpeechSynthesisUtterance:class{constructor(text){this.text=text;}},WebSocket:class{},WRITER_EDGE_VOICES:{'en-US':'Test voice'},
-  document:{querySelectorAll:()=>[]},navigator:{language:'en-US'},Notice:class{},
-
+  document:{querySelectorAll:()=>[]},navigator:{language:'en-US'},Notice:class{}};
  const api=vm.runInNewContext(source+'\n({WriterFinalFeatures,writerFinalMerge,writerV107SpeechConfig,writerV107SpeechStart,writerV107SpeechRegister,writerV107SpeechReadNote})',sandbox);
  const workspace={getActiveFile:()=>active,getActiveViewOfType:()=>workspace.activeLeaf?.view||null,getLeavesOfType:type=>type==='markdown'?leaves:[],getMostRecentLeaf:()=>workspace.activeLeaf,on:()=>({}),containerEl:{ownerDocument:{defaultView:{speechSynthesis:speech,SpeechSynthesisUtterance:sandbox.SpeechSynthesisUtterance}}}};
  const plugin={settings:{visibleModules:{},finalSuite:{}},

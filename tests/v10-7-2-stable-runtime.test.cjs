@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const {sourceIds,resolveSourcePath}=require('../scripts/js-manifest.js');
 const main=fs.readFileSync('main.js','utf8');
 
-const quarantined=['v10/data-tables','v10/zotero-web','v10/study-fsrs','v10/calendar-feeds',
+const quarantined=['v10/data-tables','v10/zotero-web','v10/study-fsrs',
  'v10/story-graph','v10/editor-pro','v10/speech-accessibility','v10/media-drag-extension','v10/integrations-107'];
 const required=['core','complements','variants','snapshots','workspace','final-suite','tts-online',
  'v4/editor','v4/auto-grammar','v4/cursor-memory','v5/keyshots','v6/longform-navigation',

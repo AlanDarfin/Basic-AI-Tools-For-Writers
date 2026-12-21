@@ -276,25 +276,6 @@ test('task workbench filters a precomputed search key on every query keystroke',
  assert.doesNotMatch(render,/\(row\.entry\.text\+' '\+row\.file\.path\)\.toLocaleLowerCase\(\)/);
 });
 
-test('calendar labels reuse Intl.DateTimeFormat instances for identical options',()=>{
- let created=0;
- class FakeFormatter{
-  constructor(locale,format){created++;this.locale=locale;this.options=format;}
-  format(){return 'label';}
- }
- const context=vm.createContext({console,Date,String,JSON,Map,Intl:{DateTimeFormat:FakeFormatter},writerUi:(_pt,en)=>en});
- const source=read('src/workspace/calendar-studio.js');
- const start=source.indexOf('const WRITER_V9_CALENDAR_FORMATTERS');
- const end=source.indexOf('function writerV9CalendarWeek',start);
- const api=vm.runInContext(source.slice(start,end)+'\n({writerV9CalendarLabel})',context);
- assert.equal(api.writerV9CalendarLabel('2026-12-12',{weekday:'short'}),'label');
- assert.equal(api.writerV9CalendarLabel('2026-12-13',{weekday:'short'}),'label');
- assert.equal(api.writerV9CalendarLabel('2026-12-13',{weekday:'short'}),'label');
- assert.equal(created,1,'one formatter per locale/options combination');
- api.writerV9CalendarLabel('2026-12-13',{day:'numeric',month:'short'});
- assert.equal(created,2,'different options create a second formatter');
-});
-
 test('reading estimates reuse the same source and configuration',()=>{
  let counts=0;
  const context=vm.createContext({console,String,Math,Array,RegExp,

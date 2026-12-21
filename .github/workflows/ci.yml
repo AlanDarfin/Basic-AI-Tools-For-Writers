@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: plugin-checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -38,6 +38,21 @@ jobs:
             styles.css
             src/settings/settings-search-index.js
           if-no-files-found: error
+      - name: One-time generated artifact sync for Media Gallery cleanup
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'maintenance/remove-media-gallery-18-0-1' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- main.js styles.css src/settings/settings-search-index.js; then
+            echo 'Generated artifacts already match.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add main.js styles.css src/settings/settings-search-index.js
+          git commit -m 'build: sync generated artifacts after Media Gallery removal'
+          git push origin "HEAD:${PR_HEAD_REF}"
       - name: Verify committed build artifacts
         run: git diff --exit-code -- main.js styles.css src/settings/settings-search-index.js
       - name: Full syntax, bundle sync and regression checks

@@ -1,3 +1,13 @@
+## 19.0.0 — Interface nativa e consistência visual
+
+- Tokens compartilhados do Basic agora acompanham as variáveis nativas do Obsidian para cores, raios, espaçamento, foco e altura dos controles.
+- Botões, campos e seletores padrão usam uma altura comum derivada do tema; tamanhos especiais de ícones e alvos de toque móveis permanecem intencionais.
+- Removidos aliases CSS redundantes e sem uso.
+- Adicionada uma suíte de regressão para proteger a integração com temas e impedir a volta de alturas fixas e escaladas visuais no CSS distribuído.
+- Nenhuma funcionalidade de escrita, IA, LanguageTool ou tradução foi removida nesta versão.
+
+[Notas completas em português e inglês](docs/releases/19.0.0.md)
+
 ## 18.0.0 — Variantes de escrita e histórico previsível
 
 - Limpeza com foco em escrita: removidos o módulo independente de calendário, a camada genérica de compatibilidade com plugins, o subsistema de sincronização e o Media Gallery.

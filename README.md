@@ -12,7 +12,9 @@ Task scans exclude checkboxes inside note properties, comments and code fences, 
 
 **Drop caps and exports:** append `{dropcap}` (or `{capitular}`) to a paragraph to enlarge its first letter, optionally combined with `{j}`, `{l}`, `{c}` or `{r}` (e.g. `Once upon a time... {j} {dropcap}`). Default prose justification can be disabled under **Text and heading alignment**. Pandoc HTML and EPUB exports include matching Basic CSS; other export formats preserve content and structural markers but may need custom templates for the same appearance.
 
-**19.0.0:** native-first visual foundation, theme-driven colors and spacing, and consistent standard control heights. No writing or language-tool functionality removed. [Release notes](docs/releases/19.0.0.md).\n\n**18.0.0:** safer AI writing variants, Markdown-preserving alternatives, clearer revision history and restore previews. Retires the standalone calendar module, generic third-party compatibility layer, synchronization subsystem and Media Gallery; keeps dedicated LanguageTool and translation connections, Social Post Cards and Fictional Chats. [Release notes](docs/releases/18.0.0.md).
+**20.0.0:** removes Related Notes and Story Graph while preserving Trash, reading summary and Zotero tools; improves autocomplete index invalidation and homepage statistics. [Release notes](docs/releases/20.0.0.md).
+
+**19.0.0:** native-first visual foundation, theme-driven colors and spacing, and consistent standard control heights. [Release notes](docs/releases/19.0.0.md).
 
 **17.5.0:** expanded LanguageTool controls, per-note grammar preferences, integration selection, responsive suggestions and diagnostics. [Release notes](docs/releases/17.5.0.md).
 

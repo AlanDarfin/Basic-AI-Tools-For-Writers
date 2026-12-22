@@ -1618,13 +1618,18 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEditorExtension(this.writerVariants.editorExtension());
     this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
       if(file instanceof TFile||file instanceof TFolder)this.writerSnapshots.onRename(file,oldPath);
-      this.writerComplements.markDirty();
+      this.writerComplements.markDirty({links:true,filePath:oldPath});
     }));
     for(const event of ['create','delete','modify'])this.registerEvent(this.app.vault.on(event,file=>{
-      if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
-        this.writerComplements.markDirty();
-        if(event==='modify')this.writerSnapshots.onModify(file);
+      if(event==='modify'){
+        if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
+          this.writerComplements.markDirty({filePath:file.path});
+          this.writerSnapshots.onModify(file);
+        }
+        return;
       }
+      // New/deleted paths can change internal-link suggestions; ordinary edits cannot.
+      this.writerComplements.markDirty({links:true,filePath:file?.path||null});
     }));
     if(migrating)await this.saveSettings();
     if(this._writerStartupCancelled)return;

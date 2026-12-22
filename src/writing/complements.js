@@ -107,7 +107,7 @@ class WriterComplements extends EditorSuggest{
       const stamp=file.stat?.mtime,size=file.stat?.size;
       const text=await this.plugin.app.vault.cachedRead(file);
       const cap=Math.max(1000,Number(this.options.fileLimit)||120000);
-      const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\\n'+text.slice(-Math.ceil(cap/2)):text;
+      const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\n'+text.slice(-Math.ceil(cap/2)):text;
       if(text.length>cap)partial++;
       const terms=this.tokenize(writerMaskMarkdown(excerpt));
       if(Number.isFinite(stamp)){
@@ -150,7 +150,7 @@ class WriterComplements extends EditorSuggest{
       }else{
        const text=await this.plugin.app.vault.cachedRead(file);
        const cap=Math.max(1000,Number(this.options.fileLimit)||120000);
-       const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\\n'+text.slice(-Math.ceil(cap/2)):text;
+       const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\n'+text.slice(-Math.ceil(cap/2)):text;
        if(text.length>cap)partial++;
        terms=this.tokenize(writerMaskMarkdown(excerpt));
        if(Number.isFinite(stamp)){

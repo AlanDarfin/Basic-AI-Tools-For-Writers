@@ -133,9 +133,9 @@ function writerV16HomeTodayFiles(files,midnight,limit=24){
  return newest.map(item=>item.file);
 }
 function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[]){
- const since=Date.now()-7*86400000;
- return {notes:files.length,recent:files.filter(f=>(f.stat?.mtime||0)>=since).length,
-  projects:plugin.app.workspace.getLeavesOfType?.(PROJECT_VIEW)?.length||0};
+ const since=Date.now()-7*86400000;let recent=0;
+ for(const file of files)if((file.stat?.mtime||0)>=since)recent++;
+ return {notes:files.length,recent,projects:plugin.app.workspace.getLeavesOfType?.(PROJECT_VIEW)?.length||0};
 }
 // Preserve the existing seven daily windows; read each file timestamp once.
 function writerV16HomeActivityCounts(files,now){
@@ -145,7 +145,7 @@ function writerV16HomeActivityCounts(files,now){
  const bounds=days.map(day=>[day.getTime(),new Date(day.getFullYear(),day.getMonth(),day.getDate()+1).getTime()]);
  for(const file of files){
   const mtime=file.stat?.mtime||0;
-  for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1])counts[i]++;
+  for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1]){counts[i]++;break;}
  }
  return {days,counts};
 }

@@ -114,7 +114,7 @@ test('ordinary note edits invalidate vocabulary without rebuilding internal-link
  const source=fs.readFileSync('src/writing/complements.js','utf8');
  const context=vm.createContext({EditorSuggest:class{constructor(app){this.app=app;}},WRITER_V3_DEFAULTS:{complements:{}},
   writerUi:(pt,en)=>en,console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout});
- vm.runInContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ vm.runInContext(source+'\nthis.WriterComplements=WriterComplements;',context);
  const files=[{path:'Notes/Alpha.md',basename:'Alpha',extension:'md'}];let scans=0;
  const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
   frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:8}},

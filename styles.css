@@ -13488,7 +13488,9 @@ body .writer-v931-pomodoro,
 .writer-v912-sidebar .writer-v912-sidebar-tabs>button,
 .writer-v92-session .writer-v92-session-actions>button,
 .writer-v10-vault-pane :is(.writer-v10-vault-top>button,.writer-v10-actions button,.writer-v10-vault-icon),
-body .writer-v931-pomodoro :is(.writer-v931-pomodoro-modes>button,.writer-v931-pomodoro-control),
+body .writer-v931-pomodoro :is(.writer-v931-pomodoro-modes>button,.writer-v931-pomodoro-control){
+ min-height:var(--basic-panel-control-size);
+}
 .writer-v10-vault-pane .writer-v10-actions{gap:var(--basic-panel-control-gap);}
 
 /* Use the same rhythm in Settings and the independently opened tools. */

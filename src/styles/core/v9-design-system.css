@@ -4,11 +4,6 @@
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
     .writer-v9-space,.writer-v9-spaces-results,
     .dictionary-settings-panel){
- --writer-v9-radius:var(--basic-ui-radius-small,var(--radius-s));
- --writer-v9-outline:var(--basic-ui-accent,var(--interactive-accent));
- --writer-v9-border:var(--basic-ui-border,var(--background-modifier-border));
- --writer-v9-surface:var(--basic-ui-surface,var(--background-secondary));
- --writer-v9-foreground:var(--basic-ui-text,var(--text-normal));
  color:var(--basic-ui-text,var(--text-normal));
  font-family:var(--font-interface);
  box-sizing:border-box;
@@ -142,7 +137,7 @@
 .writer-v901-nav-icon svg{width:16px;height:16px;}
 .writer-v901-icon-picker{display:flex;flex-direction:column;gap:9px;min-width:0;}
 .writer-v901-icon-picker>input[type="search"]{
- width:100%;min-height:36px;padding:7px 10px;
+ width:100%;min-height:var(--basic-ui-control-height);padding:7px 10px;
  border:1px solid var(--basic-ui-border,var(--background-modifier-border));
  border-radius:var(--basic-ui-radius-small,var(--radius-s));background:var(--basic-ui-surface,var(--background-secondary));
 }

@@ -23,7 +23,7 @@
   width:auto;
   max-width:none;
   min-width:max-content;
-  min-height:36px;
+  min-height:var(--basic-ui-control-height);
   height:auto;
   padding:7px 11px;
   white-space:nowrap;
@@ -76,14 +76,14 @@
   gap:6px;
 }
 .writer-tool-root .dictionary-lexical-actions>button{
-  min-height:36px;
+  min-height:var(--basic-ui-control-height);
   height:auto;
   padding:6px 10px;
   white-space:nowrap;
   overflow-wrap:normal;
 }
 .writer-tools-v3 :is(.writer-tools-v3-actions,.writer-tools-footer)>button:not(.mod-cta){
-  min-height:36px;
+  min-height:var(--basic-ui-control-height);
   padding:6px 10px;
 }
 body.is-mobile .writer-project-root .writer-v7-rc-structure-tabs>button,

@@ -19,12 +19,12 @@
  --basic-ui-muted:var(--text-muted);
  --basic-ui-radius:var(--radius-m,8px);
  --basic-ui-radius-small:var(--radius-s,5px);
- --basic-ui-space-1:4px;
- --basic-ui-space-2:8px;
- --basic-ui-space-3:12px;
- --basic-ui-space-4:16px;
- --basic-ui-control-height:34px;
- --basic-ui-focus:2px solid var(--interactive-accent);
+ --basic-ui-space-1:var(--size-4-1,4px);
+ --basic-ui-space-2:var(--size-4-2,8px);
+ --basic-ui-space-3:var(--size-4-3,12px);
+ --basic-ui-space-4:var(--size-4-4,16px);
+ --basic-ui-control-height:var(--size-4-8,32px);
+ --basic-ui-focus:var(--size-2-1,2px) solid var(--interactive-accent);
  font-family:var(--font-interface);
  color:var(--basic-ui-text);
 }
@@ -80,7 +80,7 @@
  justify-content:center;
  gap:var(--basic-ui-space-2,8px);
  box-sizing:border-box;
- min-height:36px;
+ min-height:var(--basic-ui-control-height);
  padding:7px 11px;
  min-width:0;
  max-width:none;

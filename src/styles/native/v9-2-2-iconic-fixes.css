@@ -114,7 +114,7 @@
  justify-content:center;
  gap:6px;
  flex:1 0 auto;
- min-height:34px;
+ min-height:var(--basic-ui-control-height);
  padding:6px 10px;
  background:transparent;
  color:var(--basic-ui-muted,var(--text-muted));

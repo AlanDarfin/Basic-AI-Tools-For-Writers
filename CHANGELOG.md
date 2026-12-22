@@ -1,4 +1,4 @@
-## 20.0.0 — Menos módulos, indexação mais inteligente
+## 19.5.0 — Limpeza de módulos e indexação incremental
 
 - Removidos completamente o recurso Notas relacionadas (Discovery) e o Story Graph: módulos, registros, comandos, configurações, estilos e testes exclusivos.
 - Mantidos os recursos independentes que compartilhavam o antigo arquivo: lixeira, resumo de leitura e integração local com Zotero.
@@ -7,7 +7,7 @@
 - Configurações antigas de Discovery e Story Graph são descartadas durante a migração, sem alterar notas ou outros dados do cofre.
 - Testes atualizados para proteger as remoções e a nova política de invalidação.
 
-[Notas completas em português e inglês](docs/releases/20.0.0.md)
+[Notas completas em português e inglês](docs/releases/19.5.0.md)
 
 ## 19.0.0 — Interface nativa e consistência visual
 

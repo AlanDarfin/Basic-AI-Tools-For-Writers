@@ -88,7 +88,7 @@ class WriterComplements extends EditorSuggest{
   if(this.building)return this.building;
   const generation=++this.generation, invalidation=this.invalidation;
   this.building=(async()=>{
-   const all=this.plugin.app.vault.getMarkdownFiles();
+   const all=this.options.vault===false?[]:this.plugin.app.vault.getMarkdownFiles();
    // Every eligible Markdown note receives a share of the vocabulary budget.
    // The old implementation stopped after ~94 notes as soon as it hit 12000
    // distinct terms, leaving the rest of a large vault unindexed.

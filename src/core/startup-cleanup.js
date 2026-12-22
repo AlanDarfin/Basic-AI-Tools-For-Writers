@@ -98,7 +98,7 @@ function writerV106HomeRegisterStartup(plugin,open){
   modal.setTitle(writerUi('Fechar todas as abas principais?','Close all main tabs?'));
   modal.onOpen=()=>{
    modal.contentEl.createEl('p',{text:writerUi('As notas não serão apagadas. Painéis laterais e configurações serão preservados.','Notes will not be deleted. Sidebars and settings will be preserved.')});
-   const actions=modal.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+   const actions=modal.contentEl.createDiv({cls:'writer-v10-actions'});
    actions.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
    actions.createEl('button',{text:writerUi('Fechar abas','Close tabs'),cls:'mod-warning'}).addEventListener('click',()=>{
     modal.close();if(isActive())void writerV106HomeCleanup(plugin,open,true,isActive);

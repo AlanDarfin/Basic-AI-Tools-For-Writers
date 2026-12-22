@@ -5,10 +5,10 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('src/projects/longform-studio.js','utf8');
 const start=source.indexOf('async function writerV11SearchableFile');
-const end=source.indexOf('\\nfunction writerV11OpenSearch',start);
+const end=source.indexOf('\nfunction writerV11OpenSearch',start);
 const helper=source.slice(start,end);
 const context=vm.createContext({String,Number,Object,Map,Promise});
-const api=vm.runInNewContext(helper+'\\n({writerV11SearchableFile})',context);
+const api=vm.runInNewContext(helper+'\n({writerV11SearchableFile})',context);
 
 test('Longform search reuses searchable text until the file revision changes',async()=>{
  let reads=0,body='first chapter body';
@@ -22,7 +22,7 @@ test('Longform search reuses searchable text until the file revision changes',as
  const again=await api.writerV11SearchableFile(plugin,file,cache,10);
  assert.equal(reads,1);
  assert.strictEqual(again,first);
- assert.match(first,/Book\\/Chapter\\.md\\n/);
+ assert.match(first,/Book\/Chapter\.md\n/);
  assert.match(first,/author: Ana/);
  body='revised chapter body';file.stat={mtime:2,size:20};
  const revised=await api.writerV11SearchableFile(plugin,file,cache,10);

@@ -22,7 +22,7 @@
 .writer-v18-whats-new-text{display:flex;flex-direction:column;gap:3px;flex:1 1 260px;min-width:0}
 .writer-v18-whats-new-text strong{font-size:var(--font-ui-small);line-height:1.4;color:var(--text-normal)}
 .writer-v18-whats-new-text span{font-size:var(--font-ui-smaller);line-height:1.45;color:var(--text-muted);overflow-wrap:anywhere}
-.writer-v18-whats-new-item>button{flex:0 0 auto;min-height:34px}
+.writer-v18-whats-new-item>button{flex:0 0 auto;min-height:var(--basic-ui-control-height)}
 .writer-v1050-result-category{
  display:inline-block;flex:0 0 auto;margin-inline-end:5px;padding:1px 5px;
  border-radius:var(--radius-s);background:var(--background-modifier-hover);
@@ -75,7 +75,7 @@
  font-size:var(--font-ui-small);line-height:1.5;
 }
 .writer-v13-settings .writer-v137-settings-hidden>span{flex:1 1 240px;min-width:0}
-.writer-v13-settings .writer-v137-settings-hidden>button{flex:0 0 auto;min-height:36px}
+.writer-v13-settings .writer-v137-settings-hidden>button{flex:0 0 auto;min-height:var(--basic-ui-control-height)}
 .writer-v13-settings .writer-v137-settings-shortcuts{
  display:flex;flex-direction:column;gap:6px;margin:0 0 14px;
  padding-block:2px 10px;border-bottom:1px solid var(--background-modifier-border);
@@ -155,7 +155,7 @@
  gap:6px;padding:2px 0 10px;
 }
 .writer-v13-settings .writer-settings-directory-sections>button{
- justify-content:flex-start;min-height:36px;height:auto;min-width:0;
+ justify-content:flex-start;min-height:var(--basic-ui-control-height);height:auto;min-width:0;
  padding:6px 9px;text-align:start;white-space:normal;overflow-wrap:anywhere;
  line-height:1.35;background:var(--background-primary);box-shadow:none;
 }

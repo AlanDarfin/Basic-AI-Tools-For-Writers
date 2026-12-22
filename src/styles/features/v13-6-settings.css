@@ -33,7 +33,7 @@
  gap:8px;
 }
 .writer-v13-settings .dictionary-settings-panel button:not(.clickable-icon){
- min-height:34px;
+ min-height:var(--basic-ui-control-height);
  padding:6px 10px;
  white-space:normal;
  line-height:1.3;

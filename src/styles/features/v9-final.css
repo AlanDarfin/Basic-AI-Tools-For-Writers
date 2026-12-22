@@ -41,7 +41,7 @@ body.is-mobile .writer-v9-format-toolbar.is-compact .writer-v9-format-action{min
 .writer-v9-space{min-width:0;max-width:100%;}
 .writer-v9-space-controls{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px;}
 .writer-v9-space-controls input{min-width:145px;flex:1 1 210px;}
-.writer-v9-space-controls select,.writer-v9-space-controls button{flex:0 1 auto;min-height:34px;}
+.writer-v9-space-controls select,.writer-v9-space-controls button{flex:0 1 auto;min-height:var(--basic-ui-control-height);}
 .writer-v9-space-results{
  display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
  max-height:min(65vh,600px);overflow-y:auto;gap:7px;

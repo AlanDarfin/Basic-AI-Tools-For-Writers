@@ -29684,9 +29684,11 @@ async function writerV11SearchableFile(plugin,file,cache,limit=240){
  const metadata=plugin.app.metadataCache.getFileCache?.(file)?.frontmatter||{};
  const searchable=file.path+'\n'+Object.entries(metadata).slice(0,50).map(([key,value])=>key+': '+String(value)).join('\n')+'\n'+String(text||'');
  if(Number.isFinite(stamp)){
-  const max=Math.max(1,Math.min(1000,Number(limit)||240));
-  if(cache.size>=max&&!cache.has(file.path))cache.delete(cache.keys().next().value);
-  cache.set(file.path,{mtime:stamp,size,searchable});
+  const max=Math.max(1,Math.min(240,Number(limit)||240));
+  if(searchable.length<=180000){
+   if(cache.size>=max&&!cache.has(file.path))cache.delete(cache.keys().next().value);
+   cache.set(file.path,{mtime:stamp,size,searchable});
+  }else cache.delete(file.path);
  }else cache.delete(file.path);
  return searchable;
 }

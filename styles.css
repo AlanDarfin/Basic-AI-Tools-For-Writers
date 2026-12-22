@@ -4707,11 +4707,6 @@ body.is-mobile .writer-v8-home-heading{flex-direction:column;gap:5px;}
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
     .writer-v9-space,.writer-v9-spaces-results,
     .dictionary-settings-panel){
- --writer-v9-radius:var(--basic-ui-radius-small,var(--radius-s));
- --writer-v9-outline:var(--basic-ui-accent,var(--interactive-accent));
- --writer-v9-border:var(--basic-ui-border,var(--background-modifier-border));
- --writer-v9-surface:var(--basic-ui-surface,var(--background-secondary));
- --writer-v9-foreground:var(--basic-ui-text,var(--text-normal));
  color:var(--basic-ui-text,var(--text-normal));
  font-family:var(--font-interface);
  box-sizing:border-box;
@@ -10195,12 +10190,12 @@ body.is-mobile .writer-home-bookmark-filters>:is(input,select){min-height:44px}
  --basic-ui-muted:var(--text-muted);
  --basic-ui-radius:var(--radius-m,8px);
  --basic-ui-radius-small:var(--radius-s,5px);
- --basic-ui-space-1:4px;
- --basic-ui-space-2:8px;
- --basic-ui-space-3:12px;
- --basic-ui-space-4:16px;
- --basic-ui-control-height:34px;
- --basic-ui-focus:2px solid var(--interactive-accent);
+ --basic-ui-space-1:var(--size-4-1,4px);
+ --basic-ui-space-2:var(--size-4-2,8px);
+ --basic-ui-space-3:var(--size-4-3,12px);
+ --basic-ui-space-4:var(--size-4-4,16px);
+ --basic-ui-control-height:var(--size-4-8,32px);
+ --basic-ui-focus:var(--size-2-1,2px) solid var(--interactive-accent);
  font-family:var(--font-interface);
  color:var(--basic-ui-text);
 }

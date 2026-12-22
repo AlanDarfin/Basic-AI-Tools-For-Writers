@@ -77,7 +77,6 @@ const routes=[
  ['study','v8/writing-study','writerV83StudySettings'],
  ['study','v10/suite-education-1011','writerV1011StudySettings'],
  ['study','v10/study-fsrs','writerV107StudySettings'],
- ['graph','v10/story-graph','writerV107GraphSettings'],
  ['editorAdvanced','v10/editor-pro','writerV107EditorSettings'],
  ['media','v10/media-drag-extension','writerV107MediaSettings'],
  ['speech','v12/selection-reader','writerV12ReaderSettings'],

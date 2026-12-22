@@ -1202,7 +1202,6 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='databases'){writerV1201SettingsSuite(this.plugin,panel,'suiteDatabase');writerV107DbSettings(this.plugin,panel);
     }else if(id==='numbering'){writerV1201SettingsSuite(this.plugin,panel,'suiteNumbering');
     }else if(id==='study'){writerV1201SettingsSuite(this.plugin,panel,'suiteEducation');writerV107StudySettings(this.plugin,panel);
-    }else if(id==='graph'){writerV107GraphSettings(this.plugin,panel);
     }else if(id==='editorAdvanced'){writerV107EditorSettings(this.plugin,panel);this.plugin.writerV4Extras?.renderSettings(panel);
     }else if(id==='speech'){writerV1201SettingsReader(this.plugin,panel);
     }else if(id==='compatibility'){writerV107CompatibilitySettings(this.plugin,panel);

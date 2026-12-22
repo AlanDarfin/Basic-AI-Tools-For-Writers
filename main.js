@@ -25960,7 +25960,7 @@ function writerV10Confirm(plugin,title,description,action){
  const modal=new Modal(plugin.app);modal.setTitle(title);
  modal.onOpen=()=>{
   modal.contentEl.createEl('p',{text:description});
-  const buttons=modal.contentEl.createDiv({cls:'writer-v10-vault-actions'});
+  const buttons=modal.contentEl.createDiv({cls:'writer-v10-actions'});
   buttons.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
   const ok=buttons.createEl('button',{text:writerUi('Excluir definitivamente','Delete permanently'),cls:'mod-warning'});
   ok.addEventListener('click',async()=>{ok.disabled=true;try{await action();modal.close();}catch(error){new Notice(String(error.message||error));ok.disabled=false;}});
@@ -25991,7 +25991,7 @@ function writerV10TrashRows(plugin,host,limit=40){
    const isFolder=path.isFolder,entry=path.path;
    const row=host.createDiv({cls:'writer-v10-vault-row'});
    row.createEl('span',{text:entry.slice(7)+(isFolder?'/':''),cls:'writer-v10-trash-path'});
-   const actions=row.createDiv({cls:'writer-v10-vault-actions'});
+   const actions=row.createDiv({cls:'writer-v10-actions'});
    const restore=actions.createEl('button',{attr:{title:writerUi('Restaurar','Restore'),'aria-label':writerUi('Restaurar','Restore')}});writerV10VaultSetIcon(restore,'undo-2');
    restore.addEventListener('click',async()=>{
     restore.disabled=true;
@@ -26020,7 +26020,7 @@ class WriterV10TrashView extends ItemView{
   top.createEl('h3',{text:writerUi('Lixeira do Obsidian','Obsidian trash')});
   const refresh=top.createEl('button',{attr:{'aria-label':writerUi('Atualizar','Refresh')}});writerV10VaultSetIcon(refresh,'refresh-cw');refresh.addEventListener('click',()=>this.refresh());
   this.contentEl.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('A restauração usa o caminho preservado na lixeira; o Obsidian pode descartar as pastas originais.','Restore uses the path preserved in trash; Obsidian may discard original parent folders.')});
-  const actions=this.contentEl.createDiv({cls:'writer-v10-vault-actions'});
+  const actions=this.contentEl.createDiv({cls:'writer-v10-actions'});
   actions.createEl('button',{text:writerUi('Esvaziar lixeira…','Empty trash…')}).addEventListener('click',()=>writerV10Confirm(this.plugin,writerUi('Esvaziar lixeira?','Empty trash?'),writerUi('Esta ação não pode ser desfeita.','This action cannot be undone.'),async()=>{
    const count=await writerV10TrashEmpty(this.plugin);new Notice(count+' '+writerUi('arquivos apagados.','files deleted.'));this.refresh();
   }));
@@ -26289,7 +26289,7 @@ function writerV106HomeRegisterStartup(plugin,open){
   modal.setTitle(writerUi('Fechar todas as abas principais?','Close all main tabs?'));
   modal.onOpen=()=>{
    modal.contentEl.createEl('p',{text:writerUi('As notas não serão apagadas. Painéis laterais e configurações serão preservados.','Notes will not be deleted. Sidebars and settings will be preserved.')});
-   const actions=modal.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+   const actions=modal.contentEl.createDiv({cls:'writer-v10-actions'});
    actions.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
    actions.createEl('button',{text:writerUi('Fechar abas','Close tabs'),cls:'mod-warning'}).addEventListener('click',()=>{
     modal.close();if(isActive())void writerV106HomeCleanup(plugin,open,true,isActive);
@@ -27008,7 +27008,7 @@ function writerV107DbRender(plugin,source,element,ctx){
   }
  };
  const refresh=()=>{rows=writerV107DbRows(plugin,spec);draw();};
- const actions=top.createDiv({cls:'writer-v10-discovery-actions'});
+ const actions=top.createDiv({cls:'writer-v10-actions'});
  actions.createEl('button',{text:writerUi('Atualizar','Refresh')}).addEventListener('click',refresh);
  actions.createEl('button',{text:'CSV'}).addEventListener('click',async()=>{
   try{const path='Database-'+Date.now()+'.csv';await plugin.app.vault.create(path,writerV107DbCsv(rows,cols));new Notice(path);}
@@ -27674,7 +27674,7 @@ function writerV107SpeechPanel(plugin){
   });
   new Setting(root).setName(writerUi('Idioma','Language')).addText(t=>t.setValue(cfg.lang).onChange(async v=>{cfg.lang=v.slice(0,18);await plugin.saveSettings();}));
   new Setting(root).setName(writerUi('Velocidade','Rate')).addSlider(s=>s.setLimits(.5,2,.05).setValue(cfg.rate).setDynamicTooltip().onChange(async v=>{cfg.rate=v;await plugin.saveSettings();}));
-  const commands=root.createDiv({cls:'writer-v10-discovery-actions'});
+  const commands=root.createDiv({cls:'writer-v10-actions'});
   commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.pause());
   commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.resume());
   commands.createEl('button',{text:writerUi('Parar','Stop')}).addEventListener('click',()=>{if(!plugin._writerV107SpeechDisposed)writerV107SpeechStop(plugin);});

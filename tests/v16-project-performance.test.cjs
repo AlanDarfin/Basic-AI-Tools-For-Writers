@@ -44,7 +44,7 @@ test('Homepage Books and Zotero use the same per-render file snapshot',()=>{
  const read=path=>fs.readFileSync(path,'utf8');
  const home=read('src/workspace/writing-home.js');
  const bookshelf=read('src/projects/bookshelf.js');
- const discovery=read('src/workspace/discovery.js');
+ const discovery=read('src/workspace/vault-utilities.js');
  const slice=(src,start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)));
  const files=[{path:'A.md',basename:'A',extension:'md'}];let scans=0;
  const vault={getMarkdownFiles:()=>{scans++;return files;}};
@@ -68,7 +68,7 @@ test('Homepage Books and Zotero use the same per-render file snapshot',()=>{
  assert.match(home,/writerV10RenderZoteroWidget\(this,p,markdownFiles\(\)\)/);
 });
 test('Zotero imported-reference collection stops at 500 matches and refreshes on each call',()=>{
- const source=fs.readFileSync('src/workspace/discovery.js','utf8');
+ const source=fs.readFileSync('src/workspace/vault-utilities.js','utf8');
  let inspected=0;
  const files=Array.from({length:1500},(_,i)=>({path:i+'.md',basename:String(i)}));
  const c=vm.createContext({writerV92ZoteroIsSource:(p,f)=>{inspected++;return Number(f.basename)%2===0;},

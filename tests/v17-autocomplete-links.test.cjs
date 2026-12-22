@@ -131,3 +131,34 @@ test('ordinary note edits invalidate vocabulary without rebuilding internal-link
  await index.getSuggestions({query:'alpha'});
  assert.equal(scans,1,'ordinary edits do not trigger another vault-wide link scan');
 });
+
+test('editing one note incrementally rebuilds only that file vocabulary',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({
+  EditorSuggest:class{constructor(app){this.app=app;}},
+  WRITER_V3_DEFAULTS:{complements:{}},writerMaskMarkdown:value=>String(value),writerUi:(pt,en)=>en,
+  console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout,clearTimeout
+ });
+ vm.runInNewContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ const files=[
+  {path:'A.md',basename:'A',extension:'md',stat:{mtime:1,size:12}},
+  {path:'B.md',basename:'B',extension:'md',stat:{mtime:1,size:13}}
+ ];
+ const text=new Map([['A.md','alpha oldword'],['B.md','beta otherword']]),reads=[];
+ let scans=0;
+ const plugin={settings:{complements:{enabled:true,vault:true,dictionaries:false,currentFile:false,internalLinks:false,
+  excludedFolders:'',caseSensitive:false,indexLimit:12000,fileLimit:120000}},
+  app:{vault:{getMarkdownFiles:()=>{scans++;return files;},getAbstractFileByPath:path=>files.find(file=>file.path===path),
+   cachedRead:async file=>{reads.push(file.path);return text.get(file.path);}}}};
+ const index=new context.WriterComplements(plugin);
+ await index.rebuild();
+ assert.equal(scans,1);assert.deepEqual(reads,['A.md','B.md']);
+ assert.ok(index.vaultTerms.has('oldword'));
+ text.set('A.md','alpha newword');files[0].stat={mtime:2,size:13};
+ index.markDirty({filePath:'A.md'});
+ await index.rebuild();
+ assert.equal(scans,1,'a note edit must not enumerate the vault again');
+ assert.deepEqual(reads,['A.md','B.md','A.md'],'only the changed note is read again');
+ assert.ok(index.vaultTerms.has('newword'));
+ assert.equal(index.vaultTerms.has('oldword'),false);
+});

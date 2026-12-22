@@ -182,7 +182,7 @@ function writerV107DbRender(plugin,source,element,ctx){
   }
  };
  const refresh=()=>{rows=writerV107DbRows(plugin,spec);draw();};
- const actions=top.createDiv({cls:'writer-v10-discovery-actions'});
+ const actions=top.createDiv({cls:'writer-v10-actions'});
  actions.createEl('button',{text:writerUi('Atualizar','Refresh')}).addEventListener('click',refresh);
  actions.createEl('button',{text:'CSV'}).addEventListener('click',async()=>{
   try{const path='Database-'+Date.now()+'.csv';await plugin.app.vault.create(path,writerV107DbCsv(rows,cols));new Notice(path);}

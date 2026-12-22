@@ -1,3 +1,14 @@
+## 20.0.0 — Menos módulos, indexação mais inteligente
+
+- Removidos completamente o recurso Notas relacionadas (Discovery) e o Story Graph: módulos, registros, comandos, configurações, estilos e testes exclusivos.
+- Mantidos os recursos independentes que compartilhavam o antigo arquivo: lixeira, resumo de leitura e integração local com Zotero.
+- Ao editar uma nota, o autocomplete invalida somente o vocabulário daquela nota; o índice de nomes para links internos permanece em cache. Criação, exclusão e renomeação continuam invalidando o índice de caminhos.
+- Estatísticas da homepage evitam uma alocação temporária desnecessária e a contagem de atividade encerra a busca após encontrar o dia correspondente.
+- Configurações antigas de Discovery e Story Graph são descartadas durante a migração, sem alterar notas ou outros dados do cofre.
+- Testes atualizados para proteger as remoções e a nova política de invalidação.
+
+[Notas completas em português e inglês](docs/releases/20.0.0.md)
+
 ## 19.0.0 — Interface nativa e consistência visual
 
 - Tokens compartilhados do Basic agora acompanham as variáveis nativas do Obsidian para cores, raios, espaçamento, foco e altura dos controles.

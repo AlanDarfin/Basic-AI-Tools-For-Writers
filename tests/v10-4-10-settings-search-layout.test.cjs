@@ -96,7 +96,7 @@ test('empty query hides results and keeps settings untouched',()=>{
 test('results have self-contained layouts, independent of legacy button and panel selectors',()=>{
  const start=css.indexOf('/* 10.4.10: self-contained settings search results.');
  assert.ok(start>=0);
- const end=css.indexOf('/* Local note discovery, safe trash management',start);
+ const end=css.indexOf('/* Local vault utilities and safe trash management',start);
  assert.ok(end>start);
  const styles=css.slice(start,end);
  assert.match(styles,/\.writer-v1050-settings-search \.writer-v1050-result-group/);

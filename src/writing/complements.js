@@ -1,7 +1,7 @@
 'use strict';
 /* Offline autocomplete inspired by Various Complements. */
 class WriterComplements extends EditorSuggest{
- constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;}
+ constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;this.pendingFilePaths=new Set();}
  get options(){return this.plugin.settings.complements||WRITER_V3_DEFAULTS.complements;}
  excludedFolderRules(){
   const folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -27,8 +27,18 @@ class WriterComplements extends EditorSuggest{
   }
   return m;
  }
- markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
- reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
+ markDirty({links=false,filePath=null}={}){
+  this.invalidation++;this.dirty=true;
+  if(filePath)this.fileTermCache.delete(filePath);
+  // A normal edit can be reindexed from its one changed file. Path changes
+  // invalidate both indexes because they can change internal-link targets.
+  if(links){
+   this.pendingFilePaths.clear();
+   this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;
+   this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();
+  }else if(filePath)this.pendingFilePaths.add(filePath);
+ }
+ reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.pendingFilePaths.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
  setVaultVocabulary(cache){
   const vocabulary=new Map(),prefixes=new Map();
   for(const [path,terms] of cache)for(const [key,item] of terms){
@@ -77,16 +87,52 @@ class WriterComplements extends EditorSuggest{
  }
  async rebuild(){
   if(this.building)return this.building;
-  const generation=++this.generation, invalidation=this.invalidation;
+  const generation=++this.generation,invalidation=this.invalidation;
   this.building=(async()=>{
-   const all=this.plugin.app.vault.getMarkdownFiles();
+   const limit=Math.max(1000,Number(this.options.indexLimit)||12000);
+   // A note edit does not require enumerating the vault again. Update only the
+   // changed file, then rebuild the bounded in-memory vocabulary from cached terms.
+   if(this.ready&&this.options.vault!==false&&this.pendingFilePaths.size){
+    const pending=[...this.pendingFilePaths];this.pendingFilePaths.clear();
+    const eligible=Math.max(1,this.indexStats.eligible||this.cache.size);
+    const perFileQuota=Math.max(8,Math.ceil(limit/eligible));
+    let failed=0,partial=0;
+    for(const path of pending){
+     if(generation!==this.generation)return;
+     const file=this.plugin.app.vault.getAbstractFileByPath?.(path);
+     if(!file||file.extension!=='md'||this.isExcluded(file)){
+      this.cache.delete(path);this.fileTermCache.delete(path);continue;
+     }
+     try{
+      const stamp=file.stat?.mtime,size=file.stat?.size;
+      const text=await this.plugin.app.vault.cachedRead(file);
+      const cap=Math.max(1000,Number(this.options.fileLimit)||120000);
+      const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\n'+text.slice(-Math.ceil(cap/2)):text;
+      if(text.length>cap)partial++;
+      const terms=this.tokenize(writerMaskMarkdown(excerpt));
+      if(Number.isFinite(stamp)){
+       if(this.fileTermCache.size>=128&&!this.fileTermCache.has(file.path))this.fileTermCache.delete(this.fileTermCache.keys().next().value);
+       this.fileTermCache.set(file.path,{mtime:stamp,size,terms});
+      }
+      this.cache.set(file.path,new Map([...terms].slice(0,perFileQuota)));
+     }catch(error){
+      failed++;console.warn('[Basic AI] autocomplete index:',file.path,error.message);
+     }
+    }
+    if(generation!==this.generation)return;
+    this.setVaultVocabulary(this.cache);
+    this.indexStats={...this.indexStats,failed:(this.indexStats.failed||0)+failed,partial:(this.indexStats.partial||0)+partial,indexed:this.cache.size};
+    this.ready=true;this.dirty=this.invalidation!==invalidation;
+    return;
+   }
+   this.pendingFilePaths.clear();
+   const all=this.options.vault===false?[]:this.plugin.app.vault.getMarkdownFiles();
    // Every eligible Markdown note receives a share of the vocabulary budget.
    // The old implementation stopped after ~94 notes as soon as it hit 12000
    // distinct terms, leaving the rest of a large vault unindexed.
    const exclusions=this.excludedFolderRules();
    const files=all.filter(file=>!this.isExcluded(file,exclusions));
-   const next=new Map(),limit=Math.max(1000,Number(this.options.indexLimit)||12000);
-   const perFileQuota=Math.max(8,Math.ceil(limit/Math.max(1,files.length)));
+   const next=new Map(),perFileQuota=Math.max(8,Math.ceil(limit/Math.max(1,files.length)));
    let failed=0,partial=0;
    if(this.options.vault!==false){
     for(let i=0;i<files.length;i++){
@@ -112,9 +158,10 @@ class WriterComplements extends EditorSuggest{
         this.fileTermCache.set(file.path,{mtime:stamp,size,terms});
        }
       }
-      const subset=new Map([...terms].slice(0,perFileQuota));
-      next.set(file.path,subset);
-     }catch(e){failed++;console.warn('[Basic AI] autocomplete index:',file.path,e.message);}
+      next.set(file.path,new Map([...terms].slice(0,perFileQuota)));
+     }catch(error){
+      failed++;console.warn('[Basic AI] autocomplete index:',file.path,error.message);
+     }
      // Yield to the WebView event loop so large vaults do not monopolize input and paint.
      if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
     }

@@ -354,7 +354,7 @@ function integrationStartupHarness({throwReady=false}={}){
   console:{warn:noop,error:noop,info:noop},
   setTimeout:fn=>{timers.set(++seq,fn);return seq;},clearTimeout:id=>timers.delete(id),
   writerV107DbRegister:()=>registrations++,writerV107ZoteroRegister:noop,writerV107StudyRegister:noop,
-  writerV107CalendarRegister:noop,writerV107GraphRegister:noop,writerV107EditorRegister:noop,
+  writerV107CalendarRegister:noop,writerV107EditorRegister:noop,
   writerV107SpeechRegister:noop,writerV107MediaRegister:noop
  });
  const flush=()=>{while(timers.size){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};

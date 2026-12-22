@@ -612,16 +612,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "titleEn": "Writing assistant"
  },
  {
-  "id": "graph",
-  "titlePt": "Layout inicial",
-  "titleEn": "Initial layout"
- },
- {
-  "id": "graph",
-  "titlePt": "Notas máximas no mapa",
-  "titleEn": "Maximum graph nodes"
- },
- {
   "id": "homepage",
   "titlePt": "Personalizar widgets da homepage",
   "titleEn": "Customize homepage widgets",

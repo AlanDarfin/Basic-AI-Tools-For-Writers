@@ -1121,7 +1121,7 @@ class DictionarySettings extends PluginSettingTab{
    smartInsert:'wand-sparkles',typing:'type',clickClack:'keyboard',cursor:'mouse-pointer-2',snapshots:'history',
    projectTasks:'list-check',bookNavigation:'book-open-check',virtualContent:'panels-top-left',abbreviations:'text-cursor-input',
    anotherName:'tag',viewMode:'eye',templates:'files',unicode:'omega',toc:'list-tree',
-   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',graph:'network',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
+   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
    tts:'volume-2',v6Reading:'clock',v6Linter:'spell-check',review:'check-check',
    reviewAI:'scan-eye',providers:'key-round',models:'cpu',prompts:'scroll-text',v9Pretty:'list-tree',v9Flow:'slash'
   };
@@ -1202,7 +1202,6 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='databases'){writerV1201SettingsSuite(this.plugin,panel,'suiteDatabase');writerV107DbSettings(this.plugin,panel);
     }else if(id==='numbering'){writerV1201SettingsSuite(this.plugin,panel,'suiteNumbering');
     }else if(id==='study'){writerV1201SettingsSuite(this.plugin,panel,'suiteEducation');writerV107StudySettings(this.plugin,panel);
-    }else if(id==='graph'){writerV107GraphSettings(this.plugin,panel);
     }else if(id==='editorAdvanced'){writerV107EditorSettings(this.plugin,panel);this.plugin.writerV4Extras?.renderSettings(panel);
     }else if(id==='speech'){writerV1201SettingsReader(this.plugin,panel);
     }else if(id==='compatibility'){writerV107CompatibilitySettings(this.plugin,panel);
@@ -1512,7 +1511,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         }
       }
     }
-    this.settings=Object.assign({},DEFAULTS,saved);this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
+    this.settings=Object.assign({},DEFAULTS,saved);delete this.settings.v10Discovery;delete this.settings.v107Graph;this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
@@ -1618,13 +1617,18 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEditorExtension(this.writerVariants.editorExtension());
     this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
       if(file instanceof TFile||file instanceof TFolder)this.writerSnapshots.onRename(file,oldPath);
-      this.writerComplements.markDirty();
+      this.writerComplements.markDirty({links:true,filePath:oldPath});
     }));
     for(const event of ['create','delete','modify'])this.registerEvent(this.app.vault.on(event,file=>{
-      if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
-        this.writerComplements.markDirty();
-        if(event==='modify')this.writerSnapshots.onModify(file);
+      if(event==='modify'){
+        if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
+          this.writerComplements.markDirty({filePath:file.path});
+          this.writerSnapshots.onModify(file);
+        }
+        return;
       }
+      // New/deleted paths can change internal-link suggestions; ordinary edits cannot.
+      this.writerComplements.markDirty({links:true,filePath:file?.path||null});
     }));
     if(migrating)await this.saveSettings();
     if(this._writerStartupCancelled)return;

@@ -2213,7 +2213,7 @@ async function writerSafeReplace(plugin,file,from,to,expected,replacement,{reaso
 // v3 module: src/v3/complements.js
 /* Offline autocomplete inspired by Various Complements. */
 class WriterComplements extends EditorSuggest{
- constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;}
+ constructor(plugin){super(plugin.app);this.plugin=plugin;this.cache=new Map();this.ready=false;this.building=null;this.dictionaries=new Map();this.dirty=true;this.invalidation=0;this.generation=0;this.maskCache=new WeakMap();this.byPrefix=new Map();this.vaultTerms=new Map();this.saveTimer=null;this.saving=null;this.fileTermCache=new Map();this.linkList=null;this.linkListAt=0;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix=new Map();this.linkGeneration=0;this.linkBuilding=null;this.linkBuildingKey=null;this.pendingFilePaths=new Set();}
  get options(){return this.plugin.settings.complements||WRITER_V3_DEFAULTS.complements;}
  excludedFolderRules(){
   const folders=String(this.options.excludedFolders||'').split(/[,;\n]/).map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -2239,8 +2239,18 @@ class WriterComplements extends EditorSuggest{
   }
   return m;
  }
- markDirty(){this.invalidation++;this.dirty=true;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
- reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
+ markDirty({links=false,filePath=null}={}){
+  this.invalidation++;this.dirty=true;
+  if(filePath)this.fileTermCache.delete(filePath);
+  // A normal edit can be reindexed from its one changed file. Path changes
+  // invalidate both indexes because they can change internal-link targets.
+  if(links){
+   this.pendingFilePaths.clear();
+   this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;
+   this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();
+  }else if(filePath)this.pendingFilePaths.add(filePath);
+ }
+ reset(){this.generation++;this.linkGeneration++;this.linkBuilding=null;this.linkBuildingKey=null;this.dirty=true;this.ready=false;this.cache.clear();this.vaultTerms.clear();this.byPrefix.clear();this.dictionaries.clear();this.fileTermCache.clear();this.pendingFilePaths.clear();this.maskCache=new WeakMap();this.linkList=null;this.linkListKey=null;this.linkListExclusionKey=null;this.linkByPrefix.clear();}
  setVaultVocabulary(cache){
   const vocabulary=new Map(),prefixes=new Map();
   for(const [path,terms] of cache)for(const [key,item] of terms){
@@ -2289,16 +2299,52 @@ class WriterComplements extends EditorSuggest{
  }
  async rebuild(){
   if(this.building)return this.building;
-  const generation=++this.generation, invalidation=this.invalidation;
+  const generation=++this.generation,invalidation=this.invalidation;
   this.building=(async()=>{
-   const all=this.plugin.app.vault.getMarkdownFiles();
+   const limit=Math.max(1000,Number(this.options.indexLimit)||12000);
+   // A note edit does not require enumerating the vault again. Update only the
+   // changed file, then rebuild the bounded in-memory vocabulary from cached terms.
+   if(this.ready&&this.options.vault!==false&&this.pendingFilePaths.size){
+    const pending=[...this.pendingFilePaths];this.pendingFilePaths.clear();
+    const eligible=Math.max(1,this.indexStats.eligible||this.cache.size);
+    const perFileQuota=Math.max(8,Math.ceil(limit/eligible));
+    let failed=0,partial=0;
+    for(const path of pending){
+     if(generation!==this.generation)return;
+     const file=this.plugin.app.vault.getAbstractFileByPath?.(path);
+     if(!file||file.extension!=='md'||this.isExcluded(file)){
+      this.cache.delete(path);this.fileTermCache.delete(path);continue;
+     }
+     try{
+      const stamp=file.stat?.mtime,size=file.stat?.size;
+      const text=await this.plugin.app.vault.cachedRead(file);
+      const cap=Math.max(1000,Number(this.options.fileLimit)||120000);
+      const excerpt=text.length>cap?text.slice(0,Math.floor(cap/2))+'\n'+text.slice(-Math.ceil(cap/2)):text;
+      if(text.length>cap)partial++;
+      const terms=this.tokenize(writerMaskMarkdown(excerpt));
+      if(Number.isFinite(stamp)){
+       if(this.fileTermCache.size>=128&&!this.fileTermCache.has(file.path))this.fileTermCache.delete(this.fileTermCache.keys().next().value);
+       this.fileTermCache.set(file.path,{mtime:stamp,size,terms});
+      }
+      this.cache.set(file.path,new Map([...terms].slice(0,perFileQuota)));
+     }catch(error){
+      failed++;console.warn('[Basic AI] autocomplete index:',file.path,error.message);
+     }
+    }
+    if(generation!==this.generation)return;
+    this.setVaultVocabulary(this.cache);
+    this.indexStats={...this.indexStats,failed:(this.indexStats.failed||0)+failed,partial:(this.indexStats.partial||0)+partial,indexed:this.cache.size};
+    this.ready=true;this.dirty=this.invalidation!==invalidation;
+    return;
+   }
+   this.pendingFilePaths.clear();
+   const all=this.options.vault===false?[]:this.plugin.app.vault.getMarkdownFiles();
    // Every eligible Markdown note receives a share of the vocabulary budget.
    // The old implementation stopped after ~94 notes as soon as it hit 12000
    // distinct terms, leaving the rest of a large vault unindexed.
    const exclusions=this.excludedFolderRules();
    const files=all.filter(file=>!this.isExcluded(file,exclusions));
-   const next=new Map(),limit=Math.max(1000,Number(this.options.indexLimit)||12000);
-   const perFileQuota=Math.max(8,Math.ceil(limit/Math.max(1,files.length)));
+   const next=new Map(),perFileQuota=Math.max(8,Math.ceil(limit/Math.max(1,files.length)));
    let failed=0,partial=0;
    if(this.options.vault!==false){
     for(let i=0;i<files.length;i++){
@@ -2324,9 +2370,10 @@ class WriterComplements extends EditorSuggest{
         this.fileTermCache.set(file.path,{mtime:stamp,size,terms});
        }
       }
-      const subset=new Map([...terms].slice(0,perFileQuota));
-      next.set(file.path,subset);
-     }catch(e){failed++;console.warn('[Basic AI] autocomplete index:',file.path,e.message);}
+      next.set(file.path,new Map([...terms].slice(0,perFileQuota)));
+     }catch(error){
+      failed++;console.warn('[Basic AI] autocomplete index:',file.path,error.message);
+     }
      // Yield to the WebView event loop so large vaults do not monopolize input and paint.
      if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
     }
@@ -14141,9 +14188,9 @@ function writerV16HomeTodayFiles(files,midnight,limit=24){
  return newest.map(item=>item.file);
 }
 function writerV8HomeStats(plugin,files=plugin.app.vault.getMarkdownFiles?.()||[]){
- const since=Date.now()-7*86400000;
- return {notes:files.length,recent:files.filter(f=>(f.stat?.mtime||0)>=since).length,
-  projects:plugin.app.workspace.getLeavesOfType?.(PROJECT_VIEW)?.length||0};
+ const since=Date.now()-7*86400000;let recent=0;
+ for(const file of files)if((file.stat?.mtime||0)>=since)recent++;
+ return {notes:files.length,recent,projects:plugin.app.workspace.getLeavesOfType?.(PROJECT_VIEW)?.length||0};
 }
 // Preserve the existing seven daily windows; read each file timestamp once.
 function writerV16HomeActivityCounts(files,now){
@@ -14153,7 +14200,7 @@ function writerV16HomeActivityCounts(files,now){
  const bounds=days.map(day=>[day.getTime(),new Date(day.getFullYear(),day.getMonth(),day.getDate()+1).getTime()]);
  for(const file of files){
   const mtime=file.stat?.mtime||0;
-  for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1])counts[i]++;
+  for(let i=0;i<bounds.length;i++)if(mtime>=bounds[i][0]&&mtime<bounds[i][1]){counts[i]++;break;}
  }
  return {days,counts};
 }
@@ -25266,7 +25313,7 @@ function writerV101RegisterEnhancements(plugin){
  safeRegister('reading-progress',()=>writerV101ReadingProgressRegister(plugin));
  if(typeof writerV106DragRegister==='function')safeRegister('block-dragger',()=>writerV106DragRegister(plugin));
  if(typeof writerV106HistoricRegister==='function')safeRegister('historical-tools',()=>writerV106HistoricRegister(plugin));
- if(typeof writerV10DiscoveryRegister==='function')safeRegister('related-notes-and-trash',()=>writerV10DiscoveryRegister(plugin));
+ if(typeof writerV10VaultUtilitiesRegister==='function')safeRegister('vault-utilities',()=>writerV10VaultUtilitiesRegister(plugin));
  if(typeof writerV107RegisterAfterStartup==='function')safeRegister('v10.7-optional',()=>writerV107RegisterAfterStartup(plugin));
  if(typeof writerV1010Register==='function')safeRegister('sidebar-and-width',()=>writerV1010Register(plugin));
  if(typeof writerV1011StudyRegister==='function')safeRegister('academic-suite',()=>writerV1011StudyRegister(plugin));
@@ -25342,7 +25389,6 @@ function writerV101EnhancementsSettings(plugin,panel,{includeAdvanced=true}={}){
  new Setting(panel).setName(writerUi('Limite de notas por operação','Maximum notes per operation'))
   .addSlider(s=>s.setLimits(1,100,1).setDynamicTooltip().setValue(cfg.batchMax)
    .onChange(async v=>{cfg.batchMax=v;await plugin.saveSettings();}));
- if(typeof writerV10DiscoverySettings==='function')writerV10DiscoverySettings(plugin,panel);
  if(typeof writerV106DragSettings==='function')writerV106DragSettings(plugin,panel);
   if(includeAdvanced&&typeof writerV107Settings==='function')writerV107Settings(plugin,panel);
  if(typeof writerV1010Settings==='function')writerV1010Settings(plugin,panel);
@@ -25900,139 +25946,13 @@ function writerV102AlignSettings(plugin,panel){
   }));
 }
 
-// v3 module: src/v10/discovery.js
-/* Local-first note discovery and safe Obsidian .trash explorer.
- * Inspired by Related Notes and Trash Explorer; independent MIT-compatible implementation. */
-const WRITER_V10_RELATED_VIEW='writer-related-notes';
+// v3 module: src/v10/vault-utilities.js
+/* Local vault utilities: Obsidian trash management, reading summary and Zotero citations. */
 const WRITER_V10_TRASH_VIEW='writer-trash-explorer';
-function writerV10DiscoveryMerge(settings){
- const old=settings.v10Discovery&&typeof settings.v10Discovery==='object'?settings.v10Discovery:{};
- const cfg=settings.v10Discovery={enabled:true,related:true,trash:true,maxCandidates:350,maxResults:8,relatedMinScore:0.12,...old};
- cfg.maxCandidates=Math.max(30,Math.min(1200,Math.floor(Number(cfg.maxCandidates)||350)));
- cfg.maxResults=Math.max(3,Math.min(20,Math.floor(Number(cfg.maxResults)||8)));
- cfg.relatedMinScore=Math.max(0.02,Math.min(0.85,Number(cfg.relatedMinScore)||0.12));
- return cfg;
-}
-const WRITER_V10_STOP=new Set('a o os as de da do das dos em no na nos nas para por com sem que um uma uns umas ao aos se e ou é ser ter the and for with from that this are was were into then than have has you your not but our their its der die das und ist ein eine les des aux dans pour est avec sur los las del con que una uno'.split(' '));
-function writerV10RelatedTokens(text){
- const source=String(text||'').replace(/^---\r?\n[\s\S]*?\r?\n---\s*\n/,' ').replace(/```[\s\S]*?```/g,' ').slice(0,45000).toLocaleLowerCase();
- const out=new Set();
- for(const match of source.matchAll(/[\p{L}\p{N}]{2,}/gu)){
-  const word=match[0];
-  if(word.length>2&&!WRITER_V10_STOP.has(word))out.add(word.slice(0,45));
-  if(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]/u.test(word)){
-   for(let i=0;i<Math.min(word.length-1,80);i++)out.add(word.slice(i,i+2));
-  }
-  if(out.size>=1400)break;
- }
- return out;
-}
-function writerV10RelatedSignature(tokens){
- const bloom=new Uint32Array(64);
- for(const token of tokens){
-  let h=2166136261;
-  for(let i=0;i<token.length;i++)h=Math.imul(h^token.charCodeAt(i),16777619)>>>0;
-  for(const bit of [h&2047,(Math.imul(h^(h>>>16),2246822519)>>>0)&2047])bloom[bit>>>5]|=1<<(bit&31);
- }
- return bloom;
-}
-function writerV10RelatedScore(a,b){
- if(!a?.tokens?.size||!b?.tokens?.size)return 0;
- let common=0,possible=0;
- for(let i=0;i<64;i++){let v=a.bloom[i]&b.bloom[i];while(v){v&=v-1;possible++;}}
- if(possible<2)return 0;
- const [small,big]=a.tokens.size<b.tokens.size?[a.tokens,b.tokens]:[b.tokens,a.tokens];
- for(const token of small)if(big.has(token))common++;
- const base=common/Math.sqrt(a.tokens.size*b.tokens.size);
- const overlap=common/Math.max(1,Math.min(a.tokens.size,b.tokens.size));
- const tagsA=new Set(a.tags),tagsB=new Set(b.tags);
- const tagOverlap=[...tagsA].filter(t=>tagsB.has(t)).length;
- return Math.min(1,base*.8+overlap*.16+Math.min(0.18,tagOverlap*.06));
-}
-async function writerV10RelatedIndex(plugin,file){
- const cache=plugin._writerV10RelatedCache||(plugin._writerV10RelatedCache=new Map());
- const old=cache.get(file.path);
- if(old?.mtime===file.stat?.mtime&&old.size===file.stat?.size)return old;
- if((file.stat?.size||0)>750000)return null;
- const raw=await plugin.app.vault.cachedRead(file);
- const tokens=writerV10RelatedTokens(raw),metadata=plugin.app.metadataCache?.getFileCache?.(file);
- for(const word of writerV10RelatedTokens(file.basename||''))tokens.add(word);
- const tags=[...(metadata?.tags||[]).map(x=>x.tag),...(Array.isArray(metadata?.frontmatter?.tags)?metadata.frontmatter.tags:[metadata?.frontmatter?.tags])].filter(Boolean).map(x=>String(x).toLocaleLowerCase().replace(/^#/,''));
- const entry={mtime:file.stat?.mtime,size:file.stat?.size,tokens,tags,bloom:writerV10RelatedSignature(tokens)};
- if(cache.size>1800)cache.delete(cache.keys().next().value);
- cache.set(file.path,entry);
- return entry;
-}
-async function writerV10FindRelated(plugin,active){
- const cfg=plugin.settings.v10Discovery;
- if(!cfg?.enabled||!cfg.related||!(active instanceof TFile)||active.extension!=='md')return [];
- const current=await writerV10RelatedIndex(plugin,active);
- if(!current)return [];
- const candidates=(plugin.app.vault.getMarkdownFiles?.()||[])
-  .filter(file=>file.path!==active.path&&(file.stat?.size||0)<750000)
-  .sort((a,b)=>(b.stat?.mtime||0)-(a.stat?.mtime||0))
-  .slice(0,cfg.maxCandidates);
- const ranked=[];
- for(let i=0;i<candidates.length;i++){
-  const file=candidates[i];
-  try{
-   const entry=await writerV10RelatedIndex(plugin,file),score=writerV10RelatedScore(current,entry);
-   if(score>=cfg.relatedMinScore)ranked.push({file,score});
-  }catch(error){console.warn('[Basic AI] Related note:',file.path,error);}
-  if(i%28===27)await new Promise(resolve=>setTimeout(resolve,0));
- }
- return ranked.sort((a,b)=>b.score-a.score).slice(0,cfg.maxResults);
-}
-/* Explicit Obsidian icon dependency: main.js does not expose setIcon globally. */
-function writerV10DiscoverySetIcon(element,name){
+function writerV10VaultSetIcon(element,name){
  const setIconFromObsidian=require('obsidian').setIcon;
  if(typeof setIconFromObsidian==='function')setIconFromObsidian(element,name);
  else element.textContent='•';
-}
-function writerV10RelatedResults(plugin,host,file){
- host.empty();
- if(!(file instanceof TFile)){host.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('Abra uma nota Markdown para ver conexões.','Open a Markdown note to discover connections.')});return;}
- const current=file.path;
- host.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('Analisando notas localmente…','Finding local connections…')});
- void writerV10FindRelated(plugin,file).then(results=>{
-  if(!host.isConnected||current!==file.path)return;
-  host.empty();
-  if(!results.length){host.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('Nenhuma correspondência forte encontrada.','No strong matches found.')});return;}
-  host.addClass('writer-v10-related-list');
-  for(const {file:other,score} of results){
-   const row=host.createDiv({cls:'writer-v10-discovery-row writer-v10-related-card'});
-   const open=row.createEl('button',{cls:'writer-v10-discovery-open',attr:{type:'button',title:other.path}});
-   open.createEl('strong',{cls:'writer-v10-related-title',text:other.basename});
-   open.createEl('span',{cls:'writer-v10-related-path',text:other.path});
-   open.addEventListener('click',()=>void plugin.app.workspace.getLeaf('tab').openFile(other));
-   const actions=row.createDiv({cls:'writer-v10-related-actions'});
-   actions.createSpan({cls:'writer-v10-related-score',text:Math.round(score*100)+'%',attr:{title:writerUi('Similaridade','Similarity score')}});
-   const link=actions.createEl('button',{cls:'writer-v10-discovery-icon',attr:{type:'button',title:writerUi('Inserir link na nota ativa','Insert link in active note'),'aria-label':writerUi('Inserir link','Insert link')}});
-   writerV10DiscoverySetIcon(link,'link-2');
-   link.addEventListener('click',()=>{
-    const view=plugin.app.workspace.getActiveViewOfType?.(require('obsidian').MarkdownView);
-    const source=view?.file;
-    if(!source||!view.editor){new Notice(writerUi('Abra uma nota em edição antes de inserir o link.','Open an editable note before inserting a link.'));return;}
-    const markdown=plugin.app.fileManager.generateMarkdownLink(other,source.path);
-    view.editor.replaceSelection(markdown);
-   });
-  }
- }).catch(error=>{if(host.isConnected)host.setText(writerUi('Não foi possível analisar as notas.','Could not analyze notes.'));console.warn('[Basic AI] Related notes:',error);});
-}
-class WriterV10RelatedView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;}
- getViewType(){return WRITER_V10_RELATED_VIEW;}
- getDisplayText(){return writerUi('Notas relacionadas','Related notes');}
- getIcon(){return 'link-2';}
- async onOpen(){this.refresh();}
- refresh(){
-  this.contentEl.empty();this.contentEl.addClass('writer-v10-discovery-pane');
-  const top=this.contentEl.createDiv({cls:'writer-v10-discovery-top'});
-  top.createEl('h3',{text:writerUi('Notas relacionadas','Related notes')});
-  const reload=top.createEl('button',{attr:{type:'button','aria-label':writerUi('Reanalisar','Reanalyze')}});writerV10DiscoverySetIcon(reload,'refresh-cw');reload.addEventListener('click',()=>this.refresh());
-  const host=this.contentEl.createDiv();
-  writerV10RelatedResults(this.plugin,host,this.plugin.app.workspace.getActiveFile?.());
- }
 }
 async function writerV10TrashList(plugin,max=400){
  const adapter=plugin.app.vault.adapter;
@@ -26078,7 +25998,7 @@ function writerV10Confirm(plugin,title,description,action){
  const modal=new Modal(plugin.app);modal.setTitle(title);
  modal.onOpen=()=>{
   modal.contentEl.createEl('p',{text:description});
-  const buttons=modal.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+  const buttons=modal.contentEl.createDiv({cls:'writer-v10-actions'});
   buttons.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
   const ok=buttons.createEl('button',{text:writerUi('Excluir definitivamente','Delete permanently'),cls:'mod-warning'});
   ok.addEventListener('click',async()=>{ok.disabled=true;try{await action();modal.close();}catch(error){new Notice(String(error.message||error));ok.disabled=false;}});
@@ -26107,16 +26027,16 @@ function writerV10TrashRows(plugin,host,limit=40){
   if(!files.length&&!folders.length)return;
   for(const path of [...folders.map(path=>({path,isFolder:true})),...files.map(path=>({path,isFolder:false}))].slice(0,limit).map(x=>x)){ 
    const isFolder=path.isFolder,entry=path.path;
-   const row=host.createDiv({cls:'writer-v10-discovery-row'});
+   const row=host.createDiv({cls:'writer-v10-vault-row'});
    row.createEl('span',{text:entry.slice(7)+(isFolder?'/':''),cls:'writer-v10-trash-path'});
-   const actions=row.createDiv({cls:'writer-v10-discovery-actions'});
-   const restore=actions.createEl('button',{attr:{title:writerUi('Restaurar','Restore'),'aria-label':writerUi('Restaurar','Restore')}});writerV10DiscoverySetIcon(restore,'undo-2');
+   const actions=row.createDiv({cls:'writer-v10-actions'});
+   const restore=actions.createEl('button',{attr:{title:writerUi('Restaurar','Restore'),'aria-label':writerUi('Restaurar','Restore')}});writerV10VaultSetIcon(restore,'undo-2');
    restore.addEventListener('click',async()=>{
     restore.disabled=true;
     try{const dest=await writerV10TrashRestore(plugin,entry);new Notice(writerUi('Restaurado: ','Restored: ')+dest);writerV10TrashRows(plugin,host,limit);}
     catch(error){new Notice(String(error.message||error));restore.disabled=false;}
    });
-   const erase=actions.createEl('button',{attr:{title:writerUi('Excluir definitivamente','Delete permanently'),'aria-label':writerUi('Excluir definitivamente','Delete permanently')}});writerV10DiscoverySetIcon(erase,'trash-2');
+   const erase=actions.createEl('button',{attr:{title:writerUi('Excluir definitivamente','Delete permanently'),'aria-label':writerUi('Excluir definitivamente','Delete permanently')}});writerV10VaultSetIcon(erase,'trash-2');
    erase.addEventListener('click',()=>writerV10Confirm(plugin,writerUi('Excluir arquivo?','Delete file?'),entry,async()=>{
     if(isFolder)await writerV10TrashDeleteFolder(plugin,entry);
     else await writerV10TrashPermanentlyDelete(plugin,entry);
@@ -26133,19 +26053,19 @@ class WriterV10TrashView extends ItemView{
  getIcon(){return 'trash-2';}
  async onOpen(){this.refresh();}
  refresh(){
-  this.contentEl.empty();this.contentEl.addClass('writer-v10-discovery-pane');
-  const top=this.contentEl.createDiv({cls:'writer-v10-discovery-top'});
+  this.contentEl.empty();this.contentEl.addClass('writer-v10-vault-pane');
+  const top=this.contentEl.createDiv({cls:'writer-v10-vault-top'});
   top.createEl('h3',{text:writerUi('Lixeira do Obsidian','Obsidian trash')});
-  const refresh=top.createEl('button',{attr:{'aria-label':writerUi('Atualizar','Refresh')}});writerV10DiscoverySetIcon(refresh,'refresh-cw');refresh.addEventListener('click',()=>this.refresh());
+  const refresh=top.createEl('button',{attr:{'aria-label':writerUi('Atualizar','Refresh')}});writerV10VaultSetIcon(refresh,'refresh-cw');refresh.addEventListener('click',()=>this.refresh());
   this.contentEl.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('A restauração usa o caminho preservado na lixeira; o Obsidian pode descartar as pastas originais.','Restore uses the path preserved in trash; Obsidian may discard original parent folders.')});
-  const actions=this.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+  const actions=this.contentEl.createDiv({cls:'writer-v10-actions'});
   actions.createEl('button',{text:writerUi('Esvaziar lixeira…','Empty trash…')}).addEventListener('click',()=>writerV10Confirm(this.plugin,writerUi('Esvaziar lixeira?','Empty trash?'),writerUi('Esta ação não pode ser desfeita.','This action cannot be undone.'),async()=>{
    const count=await writerV10TrashEmpty(this.plugin);new Notice(count+' '+writerUi('arquivos apagados.','files deleted.'));this.refresh();
   }));
   writerV10TrashRows(this.plugin,this.contentEl.createDiv(),400);
  }
 }
-function writerV10DiscoveryCurrentFile(plugin){
+function writerV10VaultCurrentFile(plugin){
  const active=plugin.app.workspace.getActiveFile?.();
  if(active instanceof TFile&&active.extension==='md')return active;
  const recent=plugin.settings?.v8Finish?.homeRecent||[];
@@ -26157,7 +26077,7 @@ function writerV10RenderTrashWidget(view,parent){
  host.addClass('writer-v10-trash-widget');
  const tools=host.createDiv({cls:'writer-v10-trash-widget-tools'});
  const refresh=tools.createEl('button',{attr:{type:'button','aria-label':writerUi('Atualizar lixeira','Refresh trash')}});
- writerV10DiscoverySetIcon(refresh,'refresh-cw');
+ writerV10VaultSetIcon(refresh,'refresh-cw');
  const empty=tools.createEl('button',{text:writerUi('Esvaziar…','Empty…'),attr:{type:'button'}});
  empty.addEventListener('click',()=>writerV10Confirm(plugin,writerUi('Esvaziar lixeira?','Empty trash?'),
   writerUi('Os arquivos serão excluídos permanentemente.','Files will be permanently deleted.'),async()=>{
@@ -26173,7 +26093,7 @@ function writerV10RenderTrashWidget(view,parent){
 }
 function writerV10RenderReadingWidget(view,parent){
  const host=view.card(parent,'reading','Leitura da nota','Note reading');
- const file=writerV10DiscoveryCurrentFile(view.plugin);
+ const file=writerV10VaultCurrentFile(view.plugin);
  if(!(file instanceof TFile)){host.createEl('p',{text:writerUi('Abra uma nota para visualizar o resumo.','Open a note for reading statistics.')});return;}
  const detail=host.createDiv({cls:'writer-v10-reading-stats'});
  void view.app.vault.cachedRead(file).then(content=>{
@@ -26192,7 +26112,7 @@ function writerV10RenderZoteroWidget(view,parent,markdownFiles=view.app.vault.ge
  const cite=host.createEl('button',{text:writerUi('Inserir citação…','Insert citation…')});
  cite.addEventListener('click',()=>writerV10ZoteroPicker(view.plugin));
  for(const file of files.slice(0,4)){
-  const button=host.createEl('button',{cls:'writer-v10-discovery-open',text:file.basename});
+  const button=host.createEl('button',{cls:'writer-v10-vault-open',text:file.basename});
   button.addEventListener('click',()=>void view.app.workspace.getLeaf('tab').openFile(file));
  }
  host.createEl('small',{cls:'writer-v8-home-muted',text:writerUi('Fontes: notas importadas e arquivo BibTeX opcional do cofre.','Sources: imported notes and an optional vault BibTeX file.')});
@@ -26219,7 +26139,7 @@ function writerV10ZoteroPicker(plugin){
    const filtered=references.filter(ref=>[ref.key,ref.title,ref.author,ref.doi].some(value=>value.toLocaleLowerCase().includes(query))).slice(0,40);
    if(!filtered.length){results.createEl('p',{text:writerUi('Nenhuma referência encontrada.','No reference found.')});return;}
    for(const ref of filtered){
-    const button=results.createEl('button',{cls:'writer-v10-discovery-open',attr:{type:'button'}});
+    const button=results.createEl('button',{cls:'writer-v10-vault-open',attr:{type:'button'}});
     button.createSpan({text:ref.title});button.createEl('small',{text:[ref.author,ref.year,ref.key?'@'+ref.key:'',ref.doi].filter(Boolean).join(' · ')});
     button.addEventListener('click',()=>{
      const view=plugin.app.workspace.getActiveViewOfType?.(require('obsidian').MarkdownView);
@@ -26296,37 +26216,15 @@ async function writerV10ZoteroBibliography(plugin,source,el,ctx){
   if(ref.key)row.createEl('small',{text:' @'+ref.key});
  }
 }
-function writerV10DiscoveryRegister(plugin){
- writerV10DiscoveryMerge(plugin.settings);
- if(!plugin.settings.v10Discovery.enabled)return;
- plugin.registerView?.(WRITER_V10_RELATED_VIEW,leaf=>new WriterV10RelatedView(leaf,plugin));
- // The former trash view exists solely to close panels restored from older workspaces.
+function writerV10VaultUtilitiesRegister(plugin){
  plugin.registerView?.(WRITER_V10_TRASH_VIEW,leaf=>new WriterV10TrashView(leaf,plugin));
+ // Close legacy trash panes restored by older workspaces; the Home widget is the supported entry point.
  plugin.app.workspace.onLayoutReady?.(()=>{
   for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V10_TRASH_VIEW)||[]){
    try{leaf.detach();}catch(error){console.warn('[Basic AI] close legacy trash pane:',error);}
   }
  });
- const open=async(type)=>{const leaf=plugin.app.workspace.getLeavesOfType?.(type)?.[0]||plugin.app.workspace.getRightLeaf?.(false)||plugin.app.workspace.getLeaf?.('tab');if(leaf){await leaf.setViewState({type,active:true});plugin.app.workspace.revealLeaf?.(leaf);}};
- plugin.writerV10OpenRelated=()=>open(WRITER_V10_RELATED_VIEW);
  plugin.addCommand({id:'v10-zotero-insert-citation',name:writerUi('Zotero: inserir citação local','Zotero: insert local citation'),callback:()=>writerV10ZoteroPicker(plugin)});
- plugin.addCommand({id:'v10-related-notes',name:writerUi('Notas: encontrar relacionadas','Notes: find related'),callback:()=>void plugin.writerV10OpenRelated()});
- const refresh=()=>{for(const leaf of plugin.app.workspace.getLeavesOfType?.(WRITER_V10_RELATED_VIEW)||[])leaf.view?.refresh?.();};
- plugin.registerEvent(plugin.app.workspace.on('file-open',refresh));
- plugin.registerEvent(plugin.app.vault.on('rename',(file,oldPath)=>{plugin._writerV10RelatedCache?.delete(oldPath);refresh();}));
- plugin.registerEvent(plugin.app.vault.on('modify',file=>{plugin._writerV10RelatedCache?.delete(file.path);}));
- plugin.registerEvent(plugin.app.vault.on('delete',file=>{plugin._writerV10RelatedCache?.delete(file.path);}));
- plugin.register?.(()=>plugin._writerV10RelatedCache?.clear());
-}
-function writerV10DiscoverySettings(plugin,panel){
- const cfg=plugin.settings.v10Discovery;
- panel.createEl('h3',{text:writerUi('Notas relacionadas e lixeira','Related notes & trash')});
- for(const [key,pt,en] of [['enabled','Ativar descoberta e lixeira','Enable discovery and trash'],['related','Buscar notas relacionadas localmente','Find related notes locally'],['trash','Ativar widget da lixeira','Enable trash homepage widget']])
-  new Setting(panel).setName(writerUi(pt,en)).addToggle(t=>t.setValue(cfg[key]!==false).onChange(async value=>{cfg[key]=value;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Máximo de notas analisadas','Maximum notes to scan'))
-  .setDesc(writerUi('Notas recentes primeiro; índices mantidos apenas na memória.','Recent notes first; indexes stay in memory.'))
-  .addSlider(s=>s.setLimits(30,1200,30).setValue(cfg.maxCandidates).setDynamicTooltip().onChange(async v=>{cfg.maxCandidates=v;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Resultados relacionados','Related results')).addSlider(s=>s.setLimits(3,20,1).setValue(cfg.maxResults).setDynamicTooltip().onChange(async v=>{cfg.maxResults=v;await plugin.saveSettings();}));
 }
 
 // v3 module: src/v10/startup-cleanup.js
@@ -26429,7 +26327,7 @@ function writerV106HomeRegisterStartup(plugin,open){
   modal.setTitle(writerUi('Fechar todas as abas principais?','Close all main tabs?'));
   modal.onOpen=()=>{
    modal.contentEl.createEl('p',{text:writerUi('As notas não serão apagadas. Painéis laterais e configurações serão preservados.','Notes will not be deleted. Sidebars and settings will be preserved.')});
-   const actions=modal.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+   const actions=modal.contentEl.createDiv({cls:'writer-v10-actions'});
    actions.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
    actions.createEl('button',{text:writerUi('Fechar abas','Close tabs'),cls:'mod-warning'}).addEventListener('click',()=>{
     modal.close();if(isActive())void writerV106HomeCleanup(plugin,open,true,isActive);
@@ -27148,7 +27046,7 @@ function writerV107DbRender(plugin,source,element,ctx){
   }
  };
  const refresh=()=>{rows=writerV107DbRows(plugin,spec);draw();};
- const actions=top.createDiv({cls:'writer-v10-discovery-actions'});
+ const actions=top.createDiv({cls:'writer-v10-actions'});
  actions.createEl('button',{text:writerUi('Atualizar','Refresh')}).addEventListener('click',refresh);
  actions.createEl('button',{text:'CSV'}).addEventListener('click',async()=>{
   try{const path='Database-'+Date.now()+'.csv';await plugin.app.vault.create(path,writerV107DbCsv(rows,cols));new Notice(path);}
@@ -27485,193 +27383,6 @@ function writerV107StudySettings(plugin,panel){
  panel.createEl('p',{cls:'setting-item-description',text:writerUi('Exporta texto TSV compatível com importação Anki. Não lê arquivos .apkg nem inclui sincronização AnkiWeb.','Exports Anki-compatible TSV text. Does not read .apkg or sync with AnkiWeb.')});
 }
 
-// v3 module: src/v10/story-graph.js
-/* StoryLine: interactive, local-first relationship canvas using vault metadata. */
-const WRITER_V107_GRAPH_VIEW='writer-story-graph';
-function writerV107GraphConfig(settings){
- const old=settings.v107Graph&&typeof settings.v107Graph==='object'&&!Array.isArray(settings.v107Graph)?settings.v107Graph:{};
- return settings.v107Graph=Object.assign(old,{enabled:true,maxNodes:90,layout:'radial',positions:{},...old,maxNodes:Math.max(20,Math.min(180,Number(old.maxNodes)||90))});
-}
-function writerV107GraphLinks(value){
- const values=Array.isArray(value)?value:String(value||'').split(/[,;\n]/);
- return values.map(x=>String(x||'').trim().replace(/^\[\[|\]\]$/g,'').split('|')[0]).filter(Boolean).slice(0,100);
-}
-function writerV107GraphBuild(plugin){
- const cfg=writerV107GraphConfig(plugin.settings),files=plugin.app.vault.getMarkdownFiles();
- const tags=['personagem','character','local','place','item','group','grupo','scene','cena','evento','event'];
- const nodes=[];
- for(const file of files){
-  const cache=plugin.app.metadataCache.getFileCache(file)||{},fm=cache.frontmatter||{};
-  const noteTags=(cache.tags||[]).map(t=>t.tag.slice(1).toLowerCase());
-  const fTags=Array.isArray(fm.tags)?fm.tags:[fm.tags||''];
-  const all=[...noteTags,...fTags.map(t=>String(t).replace(/^#/,'').toLowerCase())];
-  const kind=tags.find(t=>all.some(v=>v===t||v.startsWith(t+'/')))||
-   (fm.characters||fm.relationships||fm.setup_scenes?'scene':'');
-  if(!kind)continue;
-  nodes.push({file,kind,title:file.basename,source:file.path,meta:fm});
-  if(nodes.length>=cfg.maxNodes)break;
- }
- const byPath=new Map(nodes.map((n,i)=>[n.file.path,i])),edges=[],seen=new Set();
- for(let i=0;i<nodes.length;i++){
-  const node=nodes[i],fields=['relationships','characters','plotlines','setup_scenes','payoff_scenes','members','leader','location'];
-  for(const field of fields){
-   for(const value of writerV107GraphLinks(node.meta[field])){
-    const file=plugin.app.metadataCache.getFirstLinkpathDest(value,node.file.path);
-    const dest=file?byPath.get(file.path):undefined;
-    if(dest===undefined||dest===i)continue;
-    const key=[i,dest,field].join('|');
-    if(seen.has(key))continue;seen.add(key);edges.push({from:i,to:dest,kind:field});
-    if(edges.length>=500)break;
-   }
-  }
- }
- return {nodes,edges};
-}
-function writerV107GraphPositions(model,cfg){
- const count=model.nodes.length,w=1100,h=760,positions=[];
- for(let i=0;i<count;i++){
-  const saved=cfg.positions[model.nodes[i].source];
-  if(saved&&Number.isFinite(saved.x)&&Number.isFinite(saved.y)){
-   positions.push({x:Math.max(35,Math.min(w-35,saved.x)),y:Math.max(35,Math.min(h-35,saved.y))});continue;
-  }
-  if(cfg.layout==='grid'){
-   const columns=Math.ceil(Math.sqrt(count*1.4));
-   positions.push({x:80+(i%columns)*Math.min(150,970/columns),y:70+Math.floor(i/columns)*125});
-  }else{
-   const angle=2*Math.PI*i/Math.max(1,count);
-   const radius=170+Math.floor(i/20)*85;
-   positions.push({x:w/2+Math.cos(angle)*radius,y:h/2+Math.sin(angle)*radius});
-  }
- }
- return positions;
-}
-function writerV107GraphRender(plugin,container){
- const cfg=plugin.settings.v107Graph,model=writerV107GraphBuild(plugin);
- container.empty();container.addClass('writer-v107-graph');
- const top=container.createDiv({cls:'writer-v107-graph-toolbar'});
- top.createEl('strong',{text:writerUi('Mapa de relações','Relationship map')});
- const status=top.createEl('small',{text:model.nodes.length+' '+writerUi('notas · ','notes · ')+model.edges.length+' '+writerUi('relações','links')});
- const search=top.createEl('input',{attr:{type:'search',placeholder:writerUi('Localizar nota…','Find note…')}});
- const zoom=top.createEl('select');
- for(const n of [50,75,100,125,150]){const option=zoom.createEl('option',{text:n+'%'});option.value=String(n);}
- zoom.value='100';
- const reset=top.createEl('button',{text:writerUi('Reorganizar','Reset layout')});
- reset.addEventListener('click',async()=>{cfg.positions={};await plugin.saveSettings();writerV107GraphRender(plugin,container);});
- const relate=top.createEl('button',{text:writerUi('Criar relação','Add relation')});
- relate.addEventListener('click',()=>writerV107GraphRelationModal(plugin,()=>writerV107GraphRender(plugin,container)));
- const scroll=container.createDiv({cls:'writer-v107-graph-scroll'});
- const svg=scroll.ownerDocument.createElementNS('http://www.w3.org/2000/svg','svg');
- svg.setAttribute('viewBox','0 0 1100 760');svg.setAttribute('width','1100');svg.setAttribute('height','760');
- svg.setAttribute('role','img');svg.setAttribute('aria-label',writerUi('Mapa de notas relacionadas','Related-note graph'));
- scroll.appendChild(svg);
- if(!model.nodes.length){container.createEl('p',{text:writerUi('Marque notas com tags #personagem, #local, #cena ou adicione relações para criar um mapa.','Tag notes #character, #place or #scene to populate the map.')});return;}
- const ns='http://www.w3.org/2000/svg',node=(tag,attrs,parent=svg)=>{
-  const el=svg.ownerDocument.createElementNS(ns,tag);
-  for(const [k,v] of Object.entries(attrs||{}))el.setAttribute(k,String(v));parent.appendChild(el);return el;
- };
- const positions=writerV107GraphPositions(model,cfg);
- const incidentLines=positions.map(()=>[]);
- for(const {from,to} of model.edges){
-  const start=positions[from],end=positions[to];
-  const line=node('line',{class:'writer-v107-graph-edge','stroke-width':1.5,x1:start.x,y1:start.y,x2:end.x,y2:end.y});
-  incidentLines[from].push({line,xAttr:'x1',yAttr:'y1'});
-  incidentLines[to].push({line,xAttr:'x2',yAttr:'y2'});
- }
- const dots=[];
- for(let i=0;i<model.nodes.length;i++){
-  const item=model.nodes[i],position=positions[i];
-  const g=node('g',{class:'writer-v107-graph-node',tabindex:0,role:'button','aria-label':item.title});
-  node('circle',{r:24,class:'writer-v107-graph-circle'},g);
-  const label=node('text',{'text-anchor':'middle',dy:40,class:'writer-v107-graph-label'},g);
-  label.textContent=item.title.length>25?item.title.slice(0,22)+'…':item.title;
-  const title=node('title',{},g);title.textContent=item.title+' · '+item.kind;
-  const move=()=>g.setAttribute('transform','translate('+position.x+' '+position.y+')');move();
-  let start=null,moved=false;
-  g.addEventListener('pointerdown',event=>{
-   if(event.button!==0)return;start={x:event.clientX,y:event.clientY,initial:{...position}};
-   moved=false;g.setPointerCapture?.(event.pointerId);event.preventDefault();
-  });
-  g.addEventListener('pointermove',event=>{
-   if(!start)return;
-   const scale=Number(zoom.value)/100;
-   const dx=(event.clientX-start.x)/scale,dy=(event.clientY-start.y)/scale;
-   if(Math.hypot(dx,dy)>3)moved=true;
-   const x=Math.max(28,Math.min(1072,start.initial.x+dx));
-   const y=Math.max(28,Math.min(732,start.initial.y+dy));
-   if(x===position.x&&y===position.y)return;
-   position.x=x;position.y=y;move();
-   for(const {line,xAttr,yAttr} of incidentLines[i]){
-    line.setAttribute(xAttr,String(x));
-    line.setAttribute(yAttr,String(y));
-   }
-  });
-  g.addEventListener('pointerup',event=>{
-   if(!start)return;start=null;
-   if(moved){cfg.positions[item.source]={...position};void Promise.resolve(plugin.saveSettings()).catch(e=>console.warn('[Basic] settings save failed:',e));}
-   else void plugin.app.workspace.getLeaf('tab').openFile(item.file);
-  });
-  g.addEventListener('keydown',event=>{if(event.key==='Enter')void plugin.app.workspace.getLeaf('tab').openFile(item.file);});
-  dots.push(g);
- }
- const fit=()=>{svg.style.width=(1100*Number(zoom.value)/100)+'px';svg.style.height=(760*Number(zoom.value)/100)+'px';};
- zoom.addEventListener('change',fit);fit();
- search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase();
-  dots.forEach((d,i)=>d.classList.toggle('is-dim',!!q&&!model.nodes[i].title.toLocaleLowerCase().includes(q)));
- });
-}
-function writerV107GraphRelationModal(plugin,refresh){
- const files=writerV107GraphBuild(plugin).nodes.map(n=>n.file);
- if(files.length<2){new Notice(writerUi('Precisa de pelo menos duas notas do compêndio.','At least two compendium notes required.'));return;}
- const modal=new Modal(plugin.app);modal.setTitle(writerUi('Criar relação','Create relationship'));
- modal.onOpen=()=>{
-  const root=modal.contentEl;let a=files[0],b=files[1];
-  const pick=(label,index,onChange)=>{
-   new Setting(root).setName(label).addDropdown(drop=>{
-    files.forEach((f,i)=>drop.addOption(String(i),f.basename));
-    drop.setValue(String(index)).onChange(v=>onChange(files[Number(v)]));
-   });
-  };
-  pick(writerUi('Origem','Source'),0,v=>{a=v;});
-  pick(writerUi('Destino','Target'),1,v=>{b=v;});
-  new Setting(root).addButton(btn=>btn.setButtonText(writerUi('Salvar relação','Save relation')).setCta().onClick(async()=>{
-   if(a.path===b.path)return new Notice(writerUi('Escolha notas diferentes.','Choose different notes.'));
-   btn.setDisabled(true);
-   try{
-    await plugin.writerSnapshots?.create?.(a,'Before relationship edit');
-    await plugin.app.fileManager.processFrontMatter(a,fm=>{
-     const links=writerV107GraphLinks(fm.relationships);
-     const target='[['+b.basename+']]';
-     if(!links.includes(b.basename))links.push(target);
-     fm.relationships=links;
-    });
-    modal.close();refresh();
-   }catch(e){new Notice(String(e.message||e));btn.setDisabled(false);}
-  }));
- };
- modal.open();
-}
-class WriterV107GraphView extends ItemView{
- constructor(leaf,plugin){super(leaf);this.plugin=plugin;}
- getViewType(){return WRITER_V107_GRAPH_VIEW;}
- getDisplayText(){return writerUi('Mapa de relações','Relationship map');}
- getIcon(){return 'network';}
- async onOpen(){writerV107GraphRender(this.plugin,this.contentEl);}
-}
-function writerV107GraphRegister(plugin){
- writerV107GraphConfig(plugin.settings);
- plugin.registerView(WRITER_V107_GRAPH_VIEW,leaf=>new WriterV107GraphView(leaf,plugin));
- plugin.addCommand({id:'v107-story-graph',name:writerUi('Relações: abrir mapa','Relationships: open map'),callback:async()=>{
-  const leaf=plugin.app.workspace.getLeavesOfType(WRITER_V107_GRAPH_VIEW)[0]||plugin.app.workspace.getLeaf('tab');
-  await leaf.setViewState({type:WRITER_V107_GRAPH_VIEW,active:true});await plugin.app.workspace.revealLeaf(leaf);
- }});
-}
-function writerV107GraphSettings(plugin,panel){
- const cfg=plugin.settings.v107Graph;
- panel.createEl('h3',{text:writerUi('Mapa de relações','Relationship map')});
- new Setting(panel).setName(writerUi('Notas máximas no mapa','Maximum graph nodes')).addSlider(s=>s.setLimits(20,180,10).setValue(cfg.maxNodes).setDynamicTooltip().onChange(async v=>{cfg.maxNodes=v;await plugin.saveSettings();}));
- new Setting(panel).setName(writerUi('Layout inicial','Initial layout')).addDropdown(d=>d.addOption('radial',writerUi('Radial','Radial')).addOption('grid',writerUi('Grade','Grid')).setValue(cfg.layout).onChange(async v=>{cfg.layout=v;await plugin.saveSettings();}));
-}
-
 // v3 module: src/v10/editor-pro.js
 /* Enhancement Suite: bounded multi-file search/replace and local editor diagnostics. */
 function writerV107EditorConfig(settings){
@@ -28001,7 +27712,7 @@ function writerV107SpeechPanel(plugin){
   });
   new Setting(root).setName(writerUi('Idioma','Language')).addText(t=>t.setValue(cfg.lang).onChange(async v=>{cfg.lang=v.slice(0,18);await plugin.saveSettings();}));
   new Setting(root).setName(writerUi('Velocidade','Rate')).addSlider(s=>s.setLimits(.5,2,.05).setValue(cfg.rate).setDynamicTooltip().onChange(async v=>{cfg.rate=v;await plugin.saveSettings();}));
-  const commands=root.createDiv({cls:'writer-v10-discovery-actions'});
+  const commands=root.createDiv({cls:'writer-v10-actions'});
   commands.createEl('button',{text:writerUi('Pausar','Pause')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.pause());
   commands.createEl('button',{text:writerUi('Continuar','Resume')}).addEventListener('click',()=>plugin._writerV107SpeechActive&&speech?.resume());
   commands.createEl('button',{text:writerUi('Parar','Stop')}).addEventListener('click',()=>{if(!plugin._writerV107SpeechDisposed)writerV107SpeechStop(plugin);});
@@ -28185,7 +27896,6 @@ function writerV107Register(plugin){
   ['databases',typeof writerV107DbRegister==='function'?writerV107DbRegister:null],
   ['zotero',typeof writerV107ZoteroRegister==='function'?writerV107ZoteroRegister:null],
   ['study',typeof writerV107StudyRegister==='function'?writerV107StudyRegister:null],
-  ['story-graph',typeof writerV107GraphRegister==='function'?writerV107GraphRegister:null],
   ['editor',typeof writerV107EditorRegister==='function'?writerV107EditorRegister:null],
   ['speech',typeof writerV107SpeechRegister==='function'?writerV107SpeechRegister:null],
   ['media',typeof writerV107MediaRegister==='function'?writerV107MediaRegister:null]
@@ -28285,7 +27995,6 @@ function writerV107Settings(plugin,panel){
   ['databases',typeof writerV107DbSettings==='function'?writerV107DbSettings:null],
   ['zotero',typeof writerV107ZoteroSettings==='function'?writerV107ZoteroSettings:null],
   ['study',typeof writerV107StudySettings==='function'?writerV107StudySettings:null],
-  ['story-graph',typeof writerV107GraphSettings==='function'?writerV107GraphSettings:null],
   ['editor',typeof writerV107EditorSettings==='function'?writerV107EditorSettings:null],
   ['speech',typeof writerV107SpeechSettings==='function'?writerV107SpeechSettings:null],
   ['media',typeof writerV107MediaSettings==='function'?writerV107MediaSettings:null]
@@ -29968,6 +29677,21 @@ function writerV11SearchExcerpt(text,at,len){
  const from=Math.max(0,at-70),to=Math.min(text.length,at+len+130);
  return (from?'…':'')+text.slice(from,to).replace(/\s+/g,' ').trim()+(to<text.length?'…':'');
 }
+async function writerV11SearchableFile(plugin,file,cache,limit=240){
+ const stamp=file.stat?.mtime,size=file.stat?.size,stored=cache.get(file.path);
+ if(Number.isFinite(stamp)&&stored?.mtime===stamp&&stored.size===size)return stored.searchable;
+ const text=await plugin.app.vault.cachedRead(file);
+ const metadata=plugin.app.metadataCache.getFileCache?.(file)?.frontmatter||{};
+ const searchable=file.path+'\n'+Object.entries(metadata).slice(0,50).map(([key,value])=>key+': '+String(value)).join('\n')+'\n'+String(text||'');
+ if(Number.isFinite(stamp)){
+  const max=Math.max(1,Math.min(240,Number(limit)||240));
+  if(searchable.length<=180000){
+   if(cache.size>=max&&!cache.has(file.path))cache.delete(cache.keys().next().value);
+   cache.set(file.path,{mtime:stamp,size,searchable});
+  }else cache.delete(file.path);
+ }else cache.delete(file.path);
+ return searchable;
+}
 function writerV11OpenSearch(plugin,scoped){
  const modal=new Modal(plugin.app);modal.modalEl?.addClass('writer-v11-studio-modal');
  modal.setTitle(writerUi('Pesquisa universal · Basic','Universal search · Basic'));
@@ -29983,7 +29707,7 @@ function writerV11OpenSearch(plugin,scoped){
   if(!scoped?.length)scope.value='space';
   const info=root.createEl('p',{cls:'setting-item-description'});
   const results=root.createDiv({cls:'writer-v11-search-results'});
-  let idle=null;
+  let idle=null;const searchCache=new Map();
   const search=async()=>{
    const mine=++generation,term=q.value.trim().toLocaleLowerCase();
    results.empty();if(term.length<2){info.setText(writerUi('Digite pelo menos 2 caracteres.','Type at least 2 characters.'));return;}
@@ -33754,7 +33478,6 @@ const WRITER_SETTINGS_CATALOG=[
  {id:'bookNavigation',group:'longform',pt:'Navegação de capítulos',en:'Chapter navigation',descriptionPt:'Links e blocos de navegação pela ordem dos capítulos.',descriptionEn:'Links and navigation blocks following chapter order.',modules:['bookNavigation'],keywords:'booknav'},
  {id:'virtualContent',group:'longform',pt:'Conteúdo dinâmico',en:'Dynamic content',descriptionPt:'Monte trechos a partir de pastas, etiquetas e propriedades.',descriptionEn:'Compose passages from folders, tags and properties.',modules:['virtualContent'],keywords:'virtual content conteúdo virtual'},
  {id:'v7Worldbuilding',group:'longform',pt:'Personagens e universo',en:'Characters & worldbuilding',descriptionPt:'Compêndio, personagens e organização do universo da história.',descriptionEn:'Compendium, characters and story world organization.'},
- {id:'graph',group:'longform',pt:'Mapa de relações',en:'Relationship graph',descriptionPt:'Visualize relações entre personagens, locais e notas.',descriptionEn:'Visualize relationships between characters, places and notes.',keywords:'storyline story graph'},
  {id:'review',group:'review',pt:'Revisão gramatical',en:'Grammar checking',descriptionPt:'Idiomas, dicionário pessoal e verificação com LanguageTool.',descriptionEn:'Languages, personal dictionary and LanguageTool checking.',modules:['review']},
  {id:'reviewAI',group:'review',pt:'Revisão com IA',en:'AI review',descriptionPt:'Revisores de estilo, leitor beta e perfil editorial.',descriptionEn:'Style reviewers, beta reader and editorial profile.',modules:['review']},
  {id:'writingProfiles',group:'review',pt:'Comparação e revisão seletiva',en:'Comparison & selective review',descriptionPt:'Compare versões e aceite alterações selecionadas.',descriptionEn:'Compare versions and accept selected changes.',modules:['diff']},
@@ -34551,16 +34274,6 @@ const WRITER_SETTINGS_SEARCH_INDEX=[
   "id": "general",
   "titlePt": "Assistente de escrita",
   "titleEn": "Writing assistant"
- },
- {
-  "id": "graph",
-  "titlePt": "Layout inicial",
-  "titleEn": "Initial layout"
- },
- {
-  "id": "graph",
-  "titlePt": "Notas máximas no mapa",
-  "titleEn": "Maximum graph nodes"
  },
  {
   "id": "homepage",
@@ -42680,7 +42393,7 @@ class DictionarySettings extends PluginSettingTab{
    smartInsert:'wand-sparkles',typing:'type',clickClack:'keyboard',cursor:'mouse-pointer-2',snapshots:'history',
    projectTasks:'list-check',bookNavigation:'book-open-check',virtualContent:'panels-top-left',abbreviations:'text-cursor-input',
    anotherName:'tag',viewMode:'eye',templates:'files',unicode:'omega',toc:'list-tree',
-   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',graph:'network',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
+   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
    tts:'volume-2',v6Reading:'clock',v6Linter:'spell-check',review:'check-check',
    reviewAI:'scan-eye',providers:'key-round',models:'cpu',prompts:'scroll-text',v9Pretty:'list-tree',v9Flow:'slash'
   };
@@ -42761,7 +42474,6 @@ class DictionarySettings extends PluginSettingTab{
     }else if(id==='databases'){writerV1201SettingsSuite(this.plugin,panel,'suiteDatabase');writerV107DbSettings(this.plugin,panel);
     }else if(id==='numbering'){writerV1201SettingsSuite(this.plugin,panel,'suiteNumbering');
     }else if(id==='study'){writerV1201SettingsSuite(this.plugin,panel,'suiteEducation');writerV107StudySettings(this.plugin,panel);
-    }else if(id==='graph'){writerV107GraphSettings(this.plugin,panel);
     }else if(id==='editorAdvanced'){writerV107EditorSettings(this.plugin,panel);this.plugin.writerV4Extras?.renderSettings(panel);
     }else if(id==='speech'){writerV1201SettingsReader(this.plugin,panel);
     }else if(id==='compatibility'){writerV107CompatibilitySettings(this.plugin,panel);
@@ -43071,7 +42783,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         }
       }
     }
-    this.settings=Object.assign({},DEFAULTS,saved);this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
+    this.settings=Object.assign({},DEFAULTS,saved);delete this.settings.v10Discovery;delete this.settings.v107Graph;this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;
@@ -43177,13 +42889,18 @@ module.exports=class AlansOfflineDictionary extends Plugin{
     this.registerEditorExtension(this.writerVariants.editorExtension());
     this.registerEvent(this.app.vault.on('rename',(file,oldPath)=>{
       if(file instanceof TFile||file instanceof TFolder)this.writerSnapshots.onRename(file,oldPath);
-      this.writerComplements.markDirty();
+      this.writerComplements.markDirty({links:true,filePath:oldPath});
     }));
     for(const event of ['create','delete','modify'])this.registerEvent(this.app.vault.on(event,file=>{
-      if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
-        this.writerComplements.markDirty();
-        if(event==='modify')this.writerSnapshots.onModify(file);
+      if(event==='modify'){
+        if(file instanceof TFile&&file.extension==='md'&&!file.path.startsWith(this.writerSnapshots.root()+'/')){
+          this.writerComplements.markDirty({filePath:file.path});
+          this.writerSnapshots.onModify(file);
+        }
+        return;
       }
+      // New/deleted paths can change internal-link suggestions; ordinary edits cannot.
+      this.writerComplements.markDirty({links:true,filePath:file?.path||null});
     }));
     if(migrating)await this.saveSettings();
     if(this._writerStartupCancelled)return;

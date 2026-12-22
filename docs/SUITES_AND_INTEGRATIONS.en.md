@@ -144,7 +144,7 @@ The file explorer adds icons, colors, folder views, previews and manual ordering
 
 ### Books, chapters and recovery
 
-Books can be chapter projects or individual Markdown notes. Projects retain chapter order, nested scenes, tasks, goals and planning information. Characters and worldbuilding entries stay in Markdown, with links, fields, images and relationships. A relationship graph and narrative timelines provide additional views of that material.
+Books can be chapter projects or individual Markdown notes. Projects retain chapter order, nested scenes, tasks, goals and planning information. Characters and worldbuilding entries stay in Markdown, with links, fields, images and relationships. Narrative timelines provide an additional view of that material.
 
 Chapter navigation can display links in project order. Dynamic content rules can display templates or navigation in note headers, footers and supported reading areas or panes, based on folders, tags and properties, without inserting that content into the source file.
 

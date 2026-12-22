@@ -57,21 +57,8 @@ test('Longform book favorite style matches explorer icon and renders filled sele
  assert.match(css,/\.writer-v108-book-card\.is-favorite > \.writer-v108-book-favorite svg\{/);
  assert.match(css,/fill:currentColor/);
 });
-test('Related Notes is a panel with bounded self-sizing rows and no Home widget',()=>{
- const src=read('src/workspace/discovery.js'),css=read('src/styles/features/v10-2-workflow.css');
- assert.match(src,/class WriterV10RelatedView extends ItemView/);
- assert.match(src,/writer-v10-related-card/);
- assert.match(src,/writer-v10-related-title/);
- assert.match(src,/writer-v10-related-path/);
- assert.match(src,/writer-v10-related-score/);
- assert.doesNotMatch(src,/function writerV10RenderRelatedWidget/);
- assert.match(css,/\.writer-v10-discovery-pane \.writer-v10-related-card\{/);
- assert.match(css,/grid-template-columns:minmax\(0,1fr\) auto/);
- assert.match(css,/height:auto/);
- assert.match(css,/text-overflow:ellipsis/);
-});
 test('Trash actions live only in Home; restored old trash view is closed',()=>{
- const src=read('src/workspace/discovery.js'),home=read('src/workspace/writing-home.js');
+ const src=read('src/workspace/vault-utilities.js'),home=read('src/workspace/writing-home.js');
  assert.match(src,/function writerV10RenderTrashWidget/);
  assert.match(src,/writerV10TrashRows\(plugin,content,limit\)/);
  assert.match(src,/writerV10TrashRestore\(plugin,entry\)/);
@@ -94,7 +81,7 @@ test('No ribbon shortcut popup or redundant Spaces/Books ribbon icons',()=>{
 test('All formerly quarantined 10.7 integrations are restored after the core load',()=>{
  const enhancements=read('src/core/enhancements.js');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const name of ['data-tables','zotero-web','study-fsrs','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
+ for(const name of ['data-tables','zotero-web','study-fsrs','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
   assert.ok(sourceIds.includes('src/v10/'+name+'.js'),name+' missing from active bundle');
  }
  assert.match(enhancements,/writerV107RegisterAfterStartup\(plugin\)/);

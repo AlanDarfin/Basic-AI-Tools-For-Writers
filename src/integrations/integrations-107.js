@@ -11,7 +11,6 @@ function writerV107Register(plugin){
   ['databases',typeof writerV107DbRegister==='function'?writerV107DbRegister:null],
   ['zotero',typeof writerV107ZoteroRegister==='function'?writerV107ZoteroRegister:null],
   ['study',typeof writerV107StudyRegister==='function'?writerV107StudyRegister:null],
-  ['story-graph',typeof writerV107GraphRegister==='function'?writerV107GraphRegister:null],
   ['editor',typeof writerV107EditorRegister==='function'?writerV107EditorRegister:null],
   ['speech',typeof writerV107SpeechRegister==='function'?writerV107SpeechRegister:null],
   ['media',typeof writerV107MediaRegister==='function'?writerV107MediaRegister:null]
@@ -111,7 +110,6 @@ function writerV107Settings(plugin,panel){
   ['databases',typeof writerV107DbSettings==='function'?writerV107DbSettings:null],
   ['zotero',typeof writerV107ZoteroSettings==='function'?writerV107ZoteroSettings:null],
   ['study',typeof writerV107StudySettings==='function'?writerV107StudySettings:null],
-  ['story-graph',typeof writerV107GraphSettings==='function'?writerV107GraphSettings:null],
   ['editor',typeof writerV107EditorSettings==='function'?writerV107EditorSettings:null],
   ['speech',typeof writerV107SpeechSettings==='function'?writerV107SpeechSettings:null],
   ['media',typeof writerV107MediaSettings==='function'?writerV107MediaSettings:null]

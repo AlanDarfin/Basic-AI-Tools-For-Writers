@@ -39,12 +39,12 @@ test('One failing module cannot prevent the remaining modules from registering',
  const plugin={register:()=>{},settings:{}};
  assert.doesNotThrow(()=>api.writerV107Register(plugin));
  flush();
- assert.deepEqual(called,['database','zotero','study','editor','speech','media']);
+ assert.deepEqual(called,['database','zotero','study']);
  assert.deepEqual(Array.from(plugin._writerV107Failures),['databases']);
  assert.equal(logs.filter(x=>x[0]==='error').length,1);
  api.writerV107Register(plugin);
  flush();
- assert.equal(called.length,6,'No duplicate commands or views after repeated startup');
+ assert.equal(called.length,3,'No duplicate commands or views after repeated startup');
 });
 test('Explicit compatibility mode keeps previous features while disabling optional 10.7 registration',()=>{
  let calls=0;

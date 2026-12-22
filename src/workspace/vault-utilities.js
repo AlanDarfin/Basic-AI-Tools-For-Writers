@@ -117,7 +117,7 @@ class WriterV10TrashView extends ItemView{
   writerV10TrashRows(this.plugin,this.contentEl.createDiv(),400);
  }
 }
-function writerV10DiscoveryCurrentFile(plugin){
+function writerV10VaultCurrentFile(plugin){
  const active=plugin.app.workspace.getActiveFile?.();
  if(active instanceof TFile&&active.extension==='md')return active;
  const recent=plugin.settings?.v8Finish?.homeRecent||[];
@@ -145,7 +145,7 @@ function writerV10RenderTrashWidget(view,parent){
 }
 function writerV10RenderReadingWidget(view,parent){
  const host=view.card(parent,'reading','Leitura da nota','Note reading');
- const file=writerV10DiscoveryCurrentFile(view.plugin);
+ const file=writerV10VaultCurrentFile(view.plugin);
  if(!(file instanceof TFile)){host.createEl('p',{text:writerUi('Abra uma nota para visualizar o resumo.','Open a note for reading statistics.')});return;}
  const detail=host.createDiv({cls:'writer-v10-reading-stats'});
  void view.app.vault.cachedRead(file).then(content=>{

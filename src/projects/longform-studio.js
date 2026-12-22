@@ -283,6 +283,21 @@ function writerV11SearchExcerpt(text,at,len){
  const from=Math.max(0,at-70),to=Math.min(text.length,at+len+130);
  return (from?'…':'')+text.slice(from,to).replace(/\s+/g,' ').trim()+(to<text.length?'…':'');
 }
+async function writerV11SearchableFile(plugin,file,cache,limit=240){
+ const stamp=file.stat?.mtime,size=file.stat?.size,stored=cache.get(file.path);
+ if(Number.isFinite(stamp)&&stored?.mtime===stamp&&stored.size===size)return stored.searchable;
+ const text=await plugin.app.vault.cachedRead(file);
+ const metadata=plugin.app.metadataCache.getFileCache?.(file)?.frontmatter||{};
+ const searchable=file.path+'\n'+Object.entries(metadata).slice(0,50).map(([key,value])=>key+': '+String(value)).join('\n')+'\n'+String(text||'');
+ if(Number.isFinite(stamp)){
+  const max=Math.max(1,Math.min(240,Number(limit)||240));
+  if(searchable.length<=180000){
+   if(cache.size>=max&&!cache.has(file.path))cache.delete(cache.keys().next().value);
+   cache.set(file.path,{mtime:stamp,size,searchable});
+  }else cache.delete(file.path);
+ }else cache.delete(file.path);
+ return searchable;
+}
 function writerV11OpenSearch(plugin,scoped){
  const modal=new Modal(plugin.app);modal.modalEl?.addClass('writer-v11-studio-modal');
  modal.setTitle(writerUi('Pesquisa universal · Basic','Universal search · Basic'));
@@ -298,7 +313,7 @@ function writerV11OpenSearch(plugin,scoped){
   if(!scoped?.length)scope.value='space';
   const info=root.createEl('p',{cls:'setting-item-description'});
   const results=root.createDiv({cls:'writer-v11-search-results'});
-  let idle=null;
+  let idle=null;const searchCache=new Map();
   const search=async()=>{
    const mine=++generation,term=q.value.trim().toLocaleLowerCase();
    results.empty();if(term.length<2){info.setText(writerUi('Digite pelo menos 2 caracteres.','Type at least 2 characters.'));return;}

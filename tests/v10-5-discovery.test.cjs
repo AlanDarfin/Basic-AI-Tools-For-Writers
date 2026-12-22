@@ -3,28 +3,9 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 class TFile{}
-const source=fs.readFileSync('src/workspace/discovery.js','utf8');
-const helpers=vm.runInNewContext(source+'\n({writerV10DiscoveryMerge,writerV10RelatedTokens,writerV10RelatedSignature,writerV10RelatedScore,writerV10TrashRestore,writerV10TrashList,writerV10TrashFolders,writerV10TrashDeleteFolder,writerV10TrashPermanentlyDelete,writerV10ZoteroRef})',
+const source=fs.readFileSync('src/workspace/vault-utilities.js','utf8');
+const helpers=vm.runInNewContext(source+'\n({writerV10TrashRestore,writerV10TrashList,writerV10TrashFolders,writerV10TrashDeleteFolder,writerV10TrashPermanentlyDelete,writerV10ZoteroRef})',
  {console,Map,Set,Uint32Array,Math,Promise,setTimeout,ItemView:class{},TFile,writerUi:(pt,en)=>en});
-test('Discovery defaults remain bounded and opt in to local matching',()=>{
- const settings={};
- const cfg=helpers.writerV10DiscoveryMerge(settings);
- assert.equal(cfg.related,true);assert.equal(cfg.trash,true);
- assert.ok(cfg.maxCandidates<=1200);
- const old={v10Discovery:{enabled:false,maxCandidates:99999,maxResults:100}};
- const v=helpers.writerV10DiscoveryMerge(old);
- assert.equal(v.enabled,false);assert.equal(v.maxCandidates,1200);assert.equal(v.maxResults,20);
-});
-test('Multilingual tokens and similarity use a bounded local signature',()=>{
- const a=helpers.writerV10RelatedTokens('Arquivo: escrita narrativa personagens criação literatura 中文写作');
- const b=helpers.writerV10RelatedTokens('Personagens e escrita narrativa com literatura 中文学习');
- const c=helpers.writerV10RelatedTokens('Bananas cozinha maçãs e compras do mercado');
- const entry=t=>({tokens:t,bloom:helpers.writerV10RelatedSignature(t),tags:[]});
- const same=helpers.writerV10RelatedScore(entry(a),entry(b));
- const other=helpers.writerV10RelatedScore(entry(a),entry(c));
- assert.ok(a.size>3);assert.ok([...a].some(t=>t.includes('中文')));
- assert.ok(same>other);
-});
 test('Trash enumerates only Obsidian internal files and respects nested folders',async()=>{
  const adapter={exists:async()=>true,list:async path=>path==='.trash'?{files:['.trash/one.md'],folders:['.trash/Old']}:{files:['.trash/Old/two.md'],folders:[]}};
  const paths=await helpers.writerV10TrashList({app:{vault:{adapter}}});
@@ -140,8 +121,9 @@ test('Homepage, bundle, and styles include all discovery integrations',()=>{
  const enhancement=fs.readFileSync('src/core/enhancements.js','utf8');
  for(const key of ['books','trash','reading','zotero'])assert.match(home,new RegExp('\\b'+key+':p=>'));
  assert.doesNotMatch(home,/related:p=>/);
- assert.doesNotMatch(fs.readFileSync('src/workspace/discovery.js','utf8'),/id:'v10-trash-explorer'/);
- assert.ok(sourceIds.includes('src/v10/discovery.js'));
- assert.match(enhancement,/writerV10DiscoveryRegister/);
+ assert.doesNotMatch(fs.readFileSync('src/workspace/vault-utilities.js','utf8'),/id:'v10-trash-explorer'/);
+ assert.ok(sourceIds.includes('src/v10/vault-utilities.js'));
+ assert.ok(!sourceIds.includes('src/v10/discovery.js'));
+ assert.match(enhancement,/writerV10VaultUtilitiesRegister/);
  assert.match(enhancement,/markdown-source-view \.cm-scroller/);
 });

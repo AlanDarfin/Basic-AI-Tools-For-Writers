@@ -56,7 +56,7 @@ function loadModule(path,globals={}){
  };
  return vm.runInNewContext(source+'\n({'+(
   path.includes('block-dragger')?'writerV106DragRegister,writerV106DragMerge':
-  path.includes('discovery')?'writerV10DiscoverySetIcon':
+  path.includes('vault-utilities')?'writerV10VaultSetIcon':
   'writerV101RegisterEnhancements'
  )+'})',context);
 }
@@ -109,16 +109,14 @@ test('app.isMobile fallback also protects buttons with a hidden grip',()=>{
  env.cleanup.forEach(fn=>fn());
 });
 
-test('Related-notes/trash icon buttons also resolve setIcon explicitly',()=>{
+test('Retained vault utility icons resolve setIcon explicitly',()=>{
  const env=makeRuntime();
- const api=loadModule('src/workspace/discovery.js',{obsidian:env.obsidian});
- for(const name of ['link-2','refresh-cw','undo-2','trash-2','refresh-cw']){
-  api.writerV10DiscoverySetIcon(makeElement('button'),name);
- }
- assert.deepEqual(env.icons,['link-2','refresh-cw','undo-2','trash-2','refresh-cw']);
- const source=fs.readFileSync('src/workspace/discovery.js','utf8');
- assert.equal((source.match(/\bwriterV10DiscoverySetIcon\(/g)||[]).length,7);
- assert.equal((source.match(/(?<![\w.])setIcon\(/g)||[]).length,0);
+ const api=loadModule('src/workspace/vault-utilities.js',{obsidian:env.obsidian});
+ for(const name of ['refresh-cw','undo-2','trash-2','refresh-cw'])api.writerV10VaultSetIcon(makeElement('button'),name);
+ assert.deepEqual(env.icons,['refresh-cw','undo-2','trash-2','refresh-cw']);
+ const source=fs.readFileSync('src/workspace/vault-utilities.js','utf8');
+ assert.match(source,/require\('obsidian'\)\.setIcon/);
+ assert.equal((source.match(/(?<![\\w.])setIcon\(/g)||[]).length,0);
 });
 
 test('Supplemental UI module crash does not abort core feature registration',()=>{
@@ -130,7 +128,7 @@ test('Supplemental UI module crash does not abort core feature registration',()=
   writerV101ReadingProgressRegister:failing,
   writerV106DragRegister:failing,
   writerV106HistoricRegister:failing,
-  writerV10DiscoveryRegister:failing,
+  writerV10VaultUtilitiesRegister:failing,
   writerV107RegisterAfterStartup:failing
  });
  const plugin={settings:{v101Suite:{enabled:true}},addCommand(command){registered.push(command.id);}};
@@ -143,10 +141,10 @@ test('Supplemental UI module crash does not abort core feature registration',()=
 
 test('All active 10.6/10.7 UI icon calls are API-backed',()=>{
  const drag=fs.readFileSync('src/editor/block-dragger.js','utf8');
- const discovery=fs.readFileSync('src/workspace/discovery.js','utf8');
+ const utilities=fs.readFileSync('src/workspace/vault-utilities.js','utf8');
  assert.match(drag,/setIcon:obsidianSetIcon/);
  assert.match(drag,/obsidianSetIcon\(handle/);
- assert.match(discovery,/require\('obsidian'\)\.setIcon/);
+ assert.match(utilities,/require\('obsidian'\)\.setIcon/);
  assert.equal((drag.match(/(?<![\w.])setIcon\(/g)||[]).length,0);
- assert.equal((discovery.match(/(?<![\w.])setIcon\(/g)||[]).length,0);
+ assert.equal((utilities.match(/(?<![\w.])setIcon\(/g)||[]).length,0);
 });

@@ -11,7 +11,6 @@ const expose=(name,items,extra={})=>vm.runInNewContext(
 const db=expose('data-tables',['writerV107DbSpec','writerV107DbFormula','writerV107DbMatch','writerV107DbRows','writerV107DbCsv']);
 const zotero=expose('zotero-web',['writerV107ZoteroUrl','writerV107ZoteroNormalize','writerV107ZoteroMarkdown','writerV107ZoteroCsl','writerV107ZoteroConfig']);
 const study=expose('study-fsrs',['writerV107StudyConfig','writerV107StudyRetrievability','writerV107StudySchedule','writerV107StudyExportRows','writerV107StudyImportRows']);
-const graph=expose('story-graph',['writerV107GraphLinks','writerV107GraphPositions','writerV107GraphBuild','writerV107GraphConfig','writerV107GraphRender']);
 const editor=expose('editor-pro',['writerV107ReplacePreview','writerV107ReplacePlain','writerV107EditorYamlState']);
 const speech=expose('speech-accessibility',['writerV107SpeechChunks','writerV107SpeechConfig']);
 const media=expose('media-drag-extension',['writerV107CrossNoteBlock','writerV107MediaConfig'],{writerV106DragBlockAt:()=>({start:0,end:2})});
@@ -93,60 +92,6 @@ test('Anki TSV export and import preserves fields and rejects malformed lines',(
  assert.equal(study.writerV107StudyImportRows(raw)[0].back,'Answer');
  assert.equal(study.writerV107StudyImportRows('invalid\nQuestion\tAnswer').length,1);
 });
-test('StoryLine map reads relations and builds graph edges without network',()=>{
- const a=Object.assign(new TFile(),{path:'Chars/A.md',basename:'A'});
- const b=Object.assign(new TFile(),{path:'Chars/B.md',basename:'B'});
- const app={vault:{getMarkdownFiles:()=>[a,b]},metadataCache:{
-  getFileCache:f=>({frontmatter:{tags:['personagem'],relationships:f===a?['[[B]]']:[]},tags:[]}),
-  getFirstLinkpathDest:name=>name==='B'?b:null}};
- const model=graph.writerV107GraphBuild({app,settings:{}});
- assert.equal(model.nodes.length,2);assert.equal(model.edges.length,1);
- assert.deepEqual(Array.from(graph.writerV107GraphLinks(['[[B|Name]]'])),['B']);
- assert.equal(graph.writerV107GraphPositions(model,{layout:'radial',positions:{}}).length,2);
-});
-test('StoryLine dragging updates only its own line endpoints and saves its zoom-adjusted position',()=>{
- class Element{
-  constructor(tag,ownerDocument){
-   this.tag=tag;this.ownerDocument=ownerDocument;this.attrs={};this.writes=[];this.children=[];this.events={};this.style={};
-  }
-  empty(){this.children=[];}
-  addClass(){}
-  appendChild(child){this.children.push(child);return child;}
-  createDiv(options){return this.createEl('div',options);}
-  createEl(tag){return this.appendChild(new Element(tag,this.ownerDocument));}
-  setAttribute(name,value){this.attrs[name]=value;this.writes.push([name,value]);}
-  addEventListener(event,fn){this.events[event]=fn;}
- }
- const doc={createElementNS:(_ns,tag)=>new Element(tag,doc)};
- const host=new Element('div',doc),opened=[];
- const files=['A','B','C','D'].map(basename=>({path:basename+'.md',basename}));
- const relations={A:['B'],C:['A','D']};
- const positions={'A.md':{x:100,y:120},'B.md':{x:200,y:220},'C.md':{x:300,y:320},'D.md':{x:400,y:420}};
- let saves=0;
- const plugin={settings:{v107Graph:{positions}},saveSettings:async()=>{saves++;},app:{vault:{getMarkdownFiles:()=>files},metadataCache:{
-  getFileCache:file=>({frontmatter:{tags:['character'],relationships:relations[file.basename]}}),
-  getFirstLinkpathDest:name=>files.find(file=>file.basename===name)
- },workspace:{getLeaf:()=>({openFile:file=>{opened.push(file);}})}}};
- graph.writerV107GraphRender(plugin,host);
- const zoom=host.children[0].children.find(el=>el.tag==='select');
- const svg=host.children[1].children[0];
- const lines=svg.children.filter(el=>el.tag==='line'),dots=svg.children.filter(el=>el.tag==='g');
- const coordinates=line=>['x1','y1','x2','y2'].map(key=>line.attrs[key]);
- assert.deepEqual(lines.map(coordinates),[['100','120','200','220'],['300','320','100','120'],['300','320','400','420']]);
- for(const el of [...lines,...dots])el.writes.length=0;
- zoom.value='150';zoom.events.change();
- const down={button:0,clientX:10,clientY:20,pointerId:1,preventDefault(){}};
- dots[0].events.pointerdown(down);
- const point={clientX:40,clientY:35};
- dots[0].events.pointermove(point);dots[0].events.pointermove(point);
- assert.deepEqual(lines.map(line=>line.writes),[[['x1','120'],['y1','130']],[['x2','120'],['y2','130']],[]]);
- assert.deepEqual(dots[0].writes,[['transform','translate(120 130)']]);
- dots[0].events.pointerup();
- assert.equal(saves,1);assert.deepEqual({...positions['A.md']},{x:120,y:130});assert.deepEqual(opened,[]);
- dots[1].events.pointerdown(down);dots[1].events.pointerup();
- dots[2].events.keydown({key:'Enter'});
- assert.deepEqual(opened,[files[1],files[2]]);assert.equal(saves,1);
-});
 test('Enhancement batch replace is literal and non-destructive in preview',()=>{
  const file={path:'A.md'},src='Word word word';
  const preview=editor.writerV107ReplacePreview([{file,text:src}],'word','new',false);
@@ -203,7 +148,7 @@ test('Cross-note move extracts either a selection or full block safely',()=>{
 test('All 10.7 sources are restored in active source list and package',()=>{
  const read=p=>fs.readFileSync(p,'utf8'),enhancements=read('src/core/enhancements.js');
  const {sourceIds}=require('../scripts/js-manifest.js');
- for(const name of ['data-tables','zotero-web','study-fsrs','story-graph','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
+ for(const name of ['data-tables','zotero-web','study-fsrs','editor-pro','speech-accessibility','media-drag-extension','integrations-107']){
   assert.ok(sourceIds.includes('src/v10/'+name+'.js'));
   assert.ok(fs.existsSync(resolveSourcePath('src/v10/'+name+'.js')));
  }

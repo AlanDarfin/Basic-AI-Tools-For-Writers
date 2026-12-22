@@ -237,7 +237,7 @@ function writerV101RegisterEnhancements(plugin){
  safeRegister('reading-progress',()=>writerV101ReadingProgressRegister(plugin));
  if(typeof writerV106DragRegister==='function')safeRegister('block-dragger',()=>writerV106DragRegister(plugin));
  if(typeof writerV106HistoricRegister==='function')safeRegister('historical-tools',()=>writerV106HistoricRegister(plugin));
- if(typeof writerV10DiscoveryRegister==='function')safeRegister('related-notes-and-trash',()=>writerV10DiscoveryRegister(plugin));
+ if(typeof writerV10VaultUtilitiesRegister==='function')safeRegister('vault-utilities',()=>writerV10VaultUtilitiesRegister(plugin));
  if(typeof writerV107RegisterAfterStartup==='function')safeRegister('v10.7-optional',()=>writerV107RegisterAfterStartup(plugin));
  if(typeof writerV1010Register==='function')safeRegister('sidebar-and-width',()=>writerV1010Register(plugin));
  if(typeof writerV1011StudyRegister==='function')safeRegister('academic-suite',()=>writerV1011StudyRegister(plugin));
@@ -313,7 +313,6 @@ function writerV101EnhancementsSettings(plugin,panel,{includeAdvanced=true}={}){
  new Setting(panel).setName(writerUi('Limite de notas por operação','Maximum notes per operation'))
   .addSlider(s=>s.setLimits(1,100,1).setDynamicTooltip().setValue(cfg.batchMax)
    .onChange(async v=>{cfg.batchMax=v;await plugin.saveSettings();}));
- if(typeof writerV10DiscoverySettings==='function')writerV10DiscoverySettings(plugin,panel);
  if(typeof writerV106DragSettings==='function')writerV106DragSettings(plugin,panel);
   if(includeAdvanced&&typeof writerV107Settings==='function')writerV107Settings(plugin,panel);
  if(typeof writerV1010Settings==='function')writerV1010Settings(plugin,panel);

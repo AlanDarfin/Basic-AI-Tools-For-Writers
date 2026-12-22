@@ -12,7 +12,7 @@ A busca de tarefas exclui checkboxes dentro de propriedades, comentários e bloc
 
 **Capitular e exportação:** adicione `{dropcap}` ou `{capitular}` ao fim de um parágrafo para ampliar a primeira letra. Combine com `{j}`, `{l}`, `{c}` ou `{r}` (ex.: `Era uma vez... {j} {dropcap}`). A opção de justificação automática fica em **Alinhamento de texto e títulos**. Exportações Pandoc para HTML e EPUB recebem CSS para capitulares e marcações do Basic; outros formatos preservam a estrutura, mas podem precisar de modelos próprios para repetir a aparência.
 
-**20.0.0:** remove Notas relacionadas e Story Graph, preservando a lixeira, o resumo de leitura e as ferramentas Zotero; melhora a invalidação dos índices do autocomplete e as estatísticas da homepage. [Notas da versão](releases/20.0.0.md).
+**20.0.0:** remove Notas relacionadas e Story Graph, preservando a lixeira, o resumo de leitura e as ferramentas Zotero; reindexa somente as notas alteradas no autocomplete e melhora as estatísticas da homepage. [Notas da versão](releases/20.0.0.md).
 
 **19.0.0:** base visual nativa, cores e espaçamentos guiados pelo tema e alturas consistentes para os controles padrão. [Notas da versão](releases/19.0.0.md).
 

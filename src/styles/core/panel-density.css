@@ -5,7 +5,7 @@ body.is-mobile{--basic-panel-input-target:44px;}
 }
 :is(.writer-tool-root,.writer-tools-v3,.writer-project-root,.writer-v8-home,
  .writer-v83-study,.writer-v9-space-sidebar,.writer-v912-sidebar,
- .writer-v92-session,.writer-v931-pomodoro,.writer-v10-discovery-pane,.writer-v107-graph,
+ .writer-v92-session,.writer-v931-pomodoro,.writer-v10-vault-pane,
  .writer-v13-settings,.writer-v95-timeline,.writer-v11-studio-modal,.writer-v102-spaces-manager,
  .writer-v10-bookshelf,.writer-v134-recovery,.writer-v135-compile,
  .writer-v137-quick-start,.vk-html-note,.qrc-editor.modal){
@@ -17,7 +17,7 @@ body.is-mobile{--basic-panel-input-target:44px;}
 
 .workspace-leaf-content .view-content:is(.writer-v8-home,.writer-v83-study,
  .writer-v9-space-sidebar,.writer-v912-sidebar,.writer-v92-session,.writer-v931-pomodoro,
- .writer-v10-discovery-pane,.writer-v107-graph,.vk-html-note){
+ .writer-v10-vault-pane,.vk-html-note){
  box-sizing:border-box;
  padding:var(--basic-panel-inset);
  padding-block-end:max(var(--safe-area-inset-bottom,0px),calc(2 * var(--basic-panel-inset)));
@@ -136,8 +136,7 @@ body .writer-v931-pomodoro,
  padding-block-end:var(--basic-panel-control-gap);
 }
 .writer-v912-sidebar-card,
-.writer-v83-study .writer-v83-study-card,
-.writer-v10-discovery-pane .writer-v10-related-card{
+.writer-v83-study .writer-v83-study-card{
  padding:var(--basic-panel-inset);
 }
 .writer-v83-study .writer-v83-study-choices{
@@ -166,18 +165,11 @@ body .writer-v931-pomodoro,
 .writer-v83-study :is(.writer-v83-study-head>button,.writer-v83-study-decks>select,.writer-v83-study-choices>button),
 .writer-v912-sidebar .writer-v912-sidebar-tabs>button,
 .writer-v92-session .writer-v92-session-actions>button,
-.writer-v10-discovery-pane :is(.writer-v10-discovery-top>button,.writer-v10-discovery-actions button,.writer-v10-discovery-icon),
-body .writer-v931-pomodoro :is(.writer-v931-pomodoro-modes>button,.writer-v931-pomodoro-control),
-.writer-v107-graph-toolbar :is(button,input,select){
+.writer-v10-vault-pane :is(.writer-v10-vault-top>button,.writer-v10-actions button,.writer-v10-vault-icon),
+body .writer-v931-pomodoro :is(.writer-v931-pomodoro-modes>button,.writer-v931-pomodoro-control){
  min-height:var(--basic-panel-control-size);
 }
-.writer-v107-graph .writer-v107-graph-toolbar,
-.writer-v10-discovery-pane :is(.writer-v10-related-list,.writer-v10-discovery-actions){
- gap:var(--basic-panel-control-gap);
-}
-.writer-v107-graph .writer-v107-graph-toolbar{
- margin-block-end:var(--basic-panel-control-gap);
-}
+.writer-v10-vault-pane .writer-v10-actions{gap:var(--basic-panel-control-gap);}
 
 /* Use the same rhythm in Settings and the independently opened tools. */
 .modal.mod-settings .vertical-tab-content.writer-v13-settings,

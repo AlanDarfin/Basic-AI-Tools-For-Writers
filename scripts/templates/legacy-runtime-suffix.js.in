@@ -1511,7 +1511,7 @@ module.exports=class AlansOfflineDictionary extends Plugin{
         }
       }
     }
-    this.settings=Object.assign({},DEFAULTS,saved);this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
+    this.settings=Object.assign({},DEFAULTS,saved);delete this.settings.v10Discovery;delete this.settings.v107Graph;this.settings.reviewLanguageVariety={...DEFAULTS.reviewLanguageVariety,...(saved.reviewLanguageVariety||{})};if(!AI_PROVIDERS.some(p=>p[0]===this.settings.provider))this.settings.provider='openai';writerTranslationNormalize(this.settings);this.settings.aiKeys={...DEFAULTS.aiKeys,...(saved.aiKeys||{})};this.settings.aiModels={...DEFAULTS.aiModels,...(saved.aiModels||{})};this.settings.prompts={...(saved.prompts||{})};
     const migrating=Number(saved.schemaVersion||0)<4;
     if(Number(saved.schemaVersion||0)>=3&&Number(saved.schemaVersion||0)<4){
       const base=this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id;

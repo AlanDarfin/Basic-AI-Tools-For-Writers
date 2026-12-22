@@ -98,7 +98,7 @@ test('invalidated asynchronous link-index generations cannot overwrite the repla
  await index.getSuggestions({query:'alpha'});
  const stale=index.linkBuilding;
  assert.ok(stale,'initial index build should be running');
- index.markDirty();
+ index.markDirty({links:true});
  index.dirty=false; // isolate link-index invalidation from the separate vault vocabulary rebuild.
  await index.getSuggestions({query:'alpha'});
  const current=index.linkBuilding;
@@ -107,4 +107,27 @@ test('invalidated asynchronous link-index generations cannot overwrite the repla
  assert.equal(enumerations,2);
  assert.equal(index.linkList.length,250,'only the replacement generation should publish a complete index');
  assert.equal(index.linkListKey,'0');
+});
+
+
+test('ordinary note edits invalidate vocabulary without rebuilding internal-link names',async()=>{
+ const source=fs.readFileSync('src/writing/complements.js','utf8');
+ const context=vm.createContext({EditorSuggest:class{constructor(app){this.app=app;}},WRITER_V3_DEFAULTS:{complements:{}},
+  writerUi:(pt,en)=>en,console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout});
+ vm.runInContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ const files=[{path:'Notes/Alpha.md',basename:'Alpha',extension:'md'}];let scans=0;
+ const plugin={settings:{complements:{enabled:true,currentFile:false,vault:false,dictionaries:false,internalLinks:true,
+  frontmatter:false,excludedFolders:'',caseSensitive:false,matchMiddle:false,maxResults:8}},
+  app:{vault:{getMarkdownFiles:()=>{scans++;return files;}}}};
+ const index=new context.WriterComplements(plugin);index.ready=true;index.dirty=false;
+ await index.getSuggestions({query:'alpha'});await index.linkBuilding;
+ assert.equal(scans,1);
+ const cached=index.linkList;
+ index.fileTermCache.set(files[0].path,{mtime:1,size:1,terms:new Map()});
+ index.markDirty({filePath:files[0].path});
+ assert.equal(index.fileTermCache.has(files[0].path),false);
+ assert.strictEqual(index.linkList,cached,'editing note text preserves the basename index');
+ assert.equal(index.linkBuilding,null);
+ await index.getSuggestions({query:'alpha'});
+ assert.equal(scans,1,'ordinary edits do not trigger another vault-wide link scan');
 });

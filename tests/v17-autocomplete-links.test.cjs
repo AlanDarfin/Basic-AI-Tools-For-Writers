@@ -139,7 +139,7 @@ test('editing one note incrementally rebuilds only that file vocabulary',async()
   WRITER_V3_DEFAULTS:{complements:{}},writerMaskMarkdown:value=>String(value),writerUi:(pt,en)=>en,
   console,Map,Set,WeakMap,Date,String,Number,Array,Math,Promise,setTimeout,clearTimeout
  });
- vm.runInNewContext(source+'\\nthis.WriterComplements=WriterComplements;',context);
+ vm.runInNewContext(source+'\nthis.WriterComplements=WriterComplements;',context);
  const files=[
   {path:'A.md',basename:'A',extension:'md',stat:{mtime:1,size:12}},
   {path:'B.md',basename:'B',extension:'md',stat:{mtime:1,size:13}}

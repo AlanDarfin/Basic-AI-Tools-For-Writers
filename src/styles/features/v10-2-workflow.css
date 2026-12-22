@@ -974,6 +974,13 @@ body.is-mobile .writer-v9-format-toolbar.writer-v1048-format-toolbar.is-top{
 .writer-v107-db-board-card:hover{background:var(--basic-ui-hover,var(--background-modifier-hover));}
 
 
+/* Trash belongs in Home only: bounded list, explicit restore/erase actions. */
+.writer-v10-trash-widget .writer-v10-trash-widget-tools{
+ display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:5px 0 8px;
+}
+.writer-v10-trash-widget .writer-v10-trash-widget-tools button{
+ min-height:30px;border-radius:var(--basic-ui-radius-small,var(--radius-s));
+}
 .writer-v10-trash-widget-rows{
  display:flex;flex-direction:column;gap:4px;max-height:350px;overflow:auto;
  overscroll-behavior:contain;min-width:0;

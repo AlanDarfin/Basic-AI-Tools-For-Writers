@@ -288,7 +288,7 @@ async function writerV11SearchableFile(plugin,file,cache,limit=240){
  if(Number.isFinite(stamp)&&stored?.mtime===stamp&&stored.size===size)return stored.searchable;
  const text=await plugin.app.vault.cachedRead(file);
  const metadata=plugin.app.metadataCache.getFileCache?.(file)?.frontmatter||{};
- const searchable=file.path+'\\n'+Object.entries(metadata).slice(0,50).map(([key,value])=>key+': '+String(value)).join('\\n')+'\\n'+String(text||'');
+ const searchable=file.path+'\n'+Object.entries(metadata).slice(0,50).map(([key,value])=>key+': '+String(value)).join('\n')+'\n'+String(text||'');
  if(Number.isFinite(stamp)){
   const max=Math.max(1,Math.min(1000,Number(limit)||240));
   if(cache.size>=max&&!cache.has(file.path))cache.delete(cache.keys().next().value);

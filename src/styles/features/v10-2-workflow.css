@@ -901,8 +901,8 @@ body.is-mobile .writer-v9-format-toolbar.writer-v1048-format-toolbar.is-top{
 .writer-v10-vault-open small{font-size:var(--font-ui-smaller);color:var(--basic-ui-muted,var(--text-muted));white-space:normal;overflow-wrap:anywhere;}
 .writer-v10-vault-icon{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:34px;height:34px;padding:7px;background:transparent;border:0;}
 .writer-v10-vault-icon svg{width:18px;height:18px;}
-.writer-v10-vault-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
-.writer-v10-vault-actions button{min-height:30px;max-width:100%;}
+.writer-v10-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+.writer-v10-actions button{min-height:30px;max-width:100%;}
 .writer-v10-trash-path{flex:1;min-width:0;overflow-wrap:anywhere;font-size:var(--font-ui-small);}
 .writer-v10-reading-stats{display:flex;flex-direction:column;gap:6px;min-width:0;}
 .writer-v10-reading-stats strong{overflow-wrap:anywhere;}
@@ -910,8 +910,8 @@ body.is-mobile .writer-v9-format-toolbar.writer-v1048-format-toolbar.is-top{
 @media (max-width:600px){
  .writer-v10-vault-pane{padding:8px;}
  .writer-v10-vault-row{gap:5px;padding:6px 0;}
- .writer-v10-vault-row .writer-v10-vault-actions{flex-shrink:0;}
- .writer-v10-vault-row .writer-v10-vault-actions button{min-width:32px;}
+ .writer-v10-vault-row .writer-v10-actions{flex-shrink:0;}
+ .writer-v10-vault-row .writer-v10-actions button{min-width:32px;}
 }
 
 /* Basic v10.6 — desktop-only Dragger handle styling */
@@ -987,8 +987,8 @@ body.is-mobile .writer-v9-format-toolbar.writer-v1048-format-toolbar.is-top{
  flex:1;min-width:0;white-space:normal;overflow-wrap:anywhere;
  font-size:var(--font-ui-smaller);line-height:1.4;
 }
-.writer-v10-trash-widget-rows .writer-v10-vault-actions{flex:0 0 auto;}
-.writer-v10-trash-widget-rows .writer-v10-vault-actions button{min-width:30px;}
+.writer-v10-trash-widget-rows .writer-v10-actions{flex:0 0 auto;}
+.writer-v10-trash-widget-rows .writer-v10-actions button{min-width:30px;}
 .writer-v10-trash-widget .writer-v10-trash-expand{margin-block-start:8px;min-height:30px;}
 
 /* Longform library – responsive reading cards, never a cramped form table. */

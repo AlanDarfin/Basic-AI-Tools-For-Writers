@@ -1121,7 +1121,7 @@ class DictionarySettings extends PluginSettingTab{
    smartInsert:'wand-sparkles',typing:'type',clickClack:'keyboard',cursor:'mouse-pointer-2',snapshots:'history',
    projectTasks:'list-check',bookNavigation:'book-open-check',virtualContent:'panels-top-left',abbreviations:'text-cursor-input',
    anotherName:'tag',viewMode:'eye',templates:'files',unicode:'omega',toc:'list-tree',
-   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',graph:'network',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
+   typewriter:'focus',images:'image',media:'film',quickActions:'zap',tasks:'list-check',databases:'table-2',numbering:'list-ordered',study:'graduation-cap',editorAdvanced:'text-cursor-input',speech:'audio-lines',compatibility:'shield-check',privacy:'lock-keyhole',
    tts:'volume-2',v6Reading:'clock',v6Linter:'spell-check',review:'check-check',
    reviewAI:'scan-eye',providers:'key-round',models:'cpu',prompts:'scroll-text',v9Pretty:'list-tree',v9Flow:'slash'
   };

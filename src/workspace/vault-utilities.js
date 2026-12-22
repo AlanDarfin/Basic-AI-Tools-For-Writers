@@ -50,7 +50,7 @@ function writerV10Confirm(plugin,title,description,action){
  const modal=new Modal(plugin.app);modal.setTitle(title);
  modal.onOpen=()=>{
   modal.contentEl.createEl('p',{text:description});
-  const buttons=modal.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+  const buttons=modal.contentEl.createDiv({cls:'writer-v10-vault-actions'});
   buttons.createEl('button',{text:writerUi('Cancelar','Cancel')}).addEventListener('click',()=>modal.close());
   const ok=buttons.createEl('button',{text:writerUi('Excluir definitivamente','Delete permanently'),cls:'mod-warning'});
   ok.addEventListener('click',async()=>{ok.disabled=true;try{await action();modal.close();}catch(error){new Notice(String(error.message||error));ok.disabled=false;}});
@@ -79,9 +79,9 @@ function writerV10TrashRows(plugin,host,limit=40){
   if(!files.length&&!folders.length)return;
   for(const path of [...folders.map(path=>({path,isFolder:true})),...files.map(path=>({path,isFolder:false}))].slice(0,limit).map(x=>x)){ 
    const isFolder=path.isFolder,entry=path.path;
-   const row=host.createDiv({cls:'writer-v10-discovery-row'});
+   const row=host.createDiv({cls:'writer-v10-vault-row'});
    row.createEl('span',{text:entry.slice(7)+(isFolder?'/':''),cls:'writer-v10-trash-path'});
-   const actions=row.createDiv({cls:'writer-v10-discovery-actions'});
+   const actions=row.createDiv({cls:'writer-v10-vault-actions'});
    const restore=actions.createEl('button',{attr:{title:writerUi('Restaurar','Restore'),'aria-label':writerUi('Restaurar','Restore')}});writerV10VaultSetIcon(restore,'undo-2');
    restore.addEventListener('click',async()=>{
     restore.disabled=true;
@@ -105,12 +105,12 @@ class WriterV10TrashView extends ItemView{
  getIcon(){return 'trash-2';}
  async onOpen(){this.refresh();}
  refresh(){
-  this.contentEl.empty();this.contentEl.addClass('writer-v10-discovery-pane');
-  const top=this.contentEl.createDiv({cls:'writer-v10-discovery-top'});
+  this.contentEl.empty();this.contentEl.addClass('writer-v10-vault-pane');
+  const top=this.contentEl.createDiv({cls:'writer-v10-vault-top'});
   top.createEl('h3',{text:writerUi('Lixeira do Obsidian','Obsidian trash')});
   const refresh=top.createEl('button',{attr:{'aria-label':writerUi('Atualizar','Refresh')}});writerV10VaultSetIcon(refresh,'refresh-cw');refresh.addEventListener('click',()=>this.refresh());
   this.contentEl.createEl('p',{cls:'writer-v8-home-muted',text:writerUi('A restauração usa o caminho preservado na lixeira; o Obsidian pode descartar as pastas originais.','Restore uses the path preserved in trash; Obsidian may discard original parent folders.')});
-  const actions=this.contentEl.createDiv({cls:'writer-v10-discovery-actions'});
+  const actions=this.contentEl.createDiv({cls:'writer-v10-vault-actions'});
   actions.createEl('button',{text:writerUi('Esvaziar lixeira…','Empty trash…')}).addEventListener('click',()=>writerV10Confirm(this.plugin,writerUi('Esvaziar lixeira?','Empty trash?'),writerUi('Esta ação não pode ser desfeita.','This action cannot be undone.'),async()=>{
    const count=await writerV10TrashEmpty(this.plugin);new Notice(count+' '+writerUi('arquivos apagados.','files deleted.'));this.refresh();
   }));
@@ -164,7 +164,7 @@ function writerV10RenderZoteroWidget(view,parent,markdownFiles=view.app.vault.ge
  const cite=host.createEl('button',{text:writerUi('Inserir citação…','Insert citation…')});
  cite.addEventListener('click',()=>writerV10ZoteroPicker(view.plugin));
  for(const file of files.slice(0,4)){
-  const button=host.createEl('button',{cls:'writer-v10-discovery-open',text:file.basename});
+  const button=host.createEl('button',{cls:'writer-v10-vault-open',text:file.basename});
   button.addEventListener('click',()=>void view.app.workspace.getLeaf('tab').openFile(file));
  }
  host.createEl('small',{cls:'writer-v8-home-muted',text:writerUi('Fontes: notas importadas e arquivo BibTeX opcional do cofre.','Sources: imported notes and an optional vault BibTeX file.')});
@@ -191,7 +191,7 @@ function writerV10ZoteroPicker(plugin){
    const filtered=references.filter(ref=>[ref.key,ref.title,ref.author,ref.doi].some(value=>value.toLocaleLowerCase().includes(query))).slice(0,40);
    if(!filtered.length){results.createEl('p',{text:writerUi('Nenhuma referência encontrada.','No reference found.')});return;}
    for(const ref of filtered){
-    const button=results.createEl('button',{cls:'writer-v10-discovery-open',attr:{type:'button'}});
+    const button=results.createEl('button',{cls:'writer-v10-vault-open',attr:{type:'button'}});
     button.createSpan({text:ref.title});button.createEl('small',{text:[ref.author,ref.year,ref.key?'@'+ref.key:'',ref.doi].filter(Boolean).join(' · ')});
     button.addEventListener('click',()=>{
      const view=plugin.app.workspace.getActiveViewOfType?.(require('obsidian').MarkdownView);

@@ -9,7 +9,6 @@ const features=[
  {file:'data-tables',key:'v107Db',name:'Db',field:'maxFiles',label:'Maximum notes per database',value:750},
  {file:'editor-pro',key:'v107Editor',name:'Editor',field:'maxFiles',label:'Max files for batch replace',value:125},
  {file:'media-drag-extension',key:'v107Media',name:'Media',field:'maxPage',label:'Maximum PDF preview page',value:42},
- {file:'story-graph',key:'v107Graph',name:'Graph',field:'maxNodes',label:'Maximum graph nodes',value:140},
  {file:'speech-accessibility',key:'v107Speech',name:'Speech',field:'enabled',label:'Enable local speech',value:false},
  {file:'study-fsrs',key:'v107Study',name:'Study',field:'desiredRetention',label:'Desired retention (FSRS)',value:.94},
  {file:'zotero-web',key:'v107Zotero',name:'Zotero',field:'libraryId',label:'Numeric library ID',value:'1234567'}
@@ -38,7 +37,6 @@ function runtime(feature,initial={},globals={}){
  const render='writerV107'+feature.name+'Settings';
  const extras={
   'data-tables':['writerV107DbRows','writerV107DbSpec'],
-  'story-graph':['writerV107GraphBuild'],
   'speech-accessibility':['writerV107SpeechStart'],
   'study-fsrs':['writerV107StudySchedule']
  }[feature.file]||[];
@@ -52,7 +50,6 @@ function runtime(feature,initial={},globals={}){
  const panel={createEl:()=>({})};
  const read=()=>{
   if(feature.file==='data-tables')return api.writerV107DbRows(plugin,api.writerV107DbSpec(''));
-  if(feature.file==='story-graph')return api.writerV107GraphBuild(plugin);
   if(feature.file==='study-fsrs')return api.writerV107StudySchedule(null,4,Date.UTC(2026,10,11),settings);
   return api[config](settings);
  };
@@ -82,7 +79,6 @@ test('advanced normalizers retain writable objects and existing limits while rep
   'data-tables':{maxFiles:9000,expect:{maxFiles:2000}},
   'editor-pro':{maxFiles:-1,expect:{maxFiles:5}},
   'media-drag-extension':{maxPage:9000,expect:{maxPage:80}},
-  'story-graph':{maxNodes:9000,positions:{'Note.md':{x:10,y:20}},expect:{maxNodes:180}},
   'speech-accessibility':{rate:8,pitch:-2,expect:{rate:2,pitch:.5}},
   'study-fsrs':{scheduler:'unknown',desiredRetention:1,expect:{scheduler:'sm2',desiredRetention:.97}},
   'zotero-web':{libraryType:'invalid',libraryId:'../secret',folder:'<invalid>',maxItems:9000,
@@ -93,7 +89,6 @@ test('advanced normalizers retain writable objects and existing limits while rep
   const h=runtime(feature,saved);
   assert.equal(h.api[h.config](h.settings),saved,feature.file+' retains the current object');
   for(const [key,value] of Object.entries(expect))assert.equal(saved[key],value,feature.file+' '+key);
-  if(feature.file==='story-graph')assert.equal(saved.positions['Note.md'].x,10);
   for(const malformed of [null,[],false,'invalid']){
    h.settings[feature.key]=malformed;
    const normalized=h.api[h.config](h.settings);

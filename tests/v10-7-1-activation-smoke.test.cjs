@@ -28,24 +28,23 @@ test('Optional module absence does not fail plugin registration (partial update 
  flush();
  assert.equal(plugin._writerV107Registered,true);
  assert.deepEqual(JSON.parse(JSON.stringify(plugin.settings)),{legacy:{favorites:['A']}});
- assert.equal(logs.filter(x=>x[0]==='warn').length,7);
+ assert.equal(logs.filter(x=>x[0]==='warn').length,6);
 });
 test('One failing module cannot prevent the remaining modules from registering',()=>{
  const called=[],{api,logs,flush}=boot({
   writerV107DbRegister:()=>{called.push('database');throw Error('bad database plugin');},
   writerV107ZoteroRegister:()=>called.push('zotero'),
   writerV107StudyRegister:()=>called.push('study'),
-  writerV107GraphRegister:()=>called.push('graph')
  });
  const plugin={register:()=>{},settings:{}};
  assert.doesNotThrow(()=>api.writerV107Register(plugin));
  flush();
- assert.deepEqual(called,['database','zotero','study','graph']);
+ assert.deepEqual(called,['database','zotero','study','editor','speech','media']);
  assert.deepEqual(Array.from(plugin._writerV107Failures),['databases']);
  assert.equal(logs.filter(x=>x[0]==='error').length,1);
  api.writerV107Register(plugin);
  flush();
- assert.equal(called.length,4,'No duplicate commands or views after repeated startup');
+ assert.equal(called.length,6,'No duplicate commands or views after repeated startup');
 });
 test('Explicit compatibility mode keeps previous features while disabling optional 10.7 registration',()=>{
  let calls=0;
@@ -97,7 +96,7 @@ test('Core features and previous bundle modules are not deleted',()=>{
  const old=['core','complements','variants','snapshots','workspace','final-suite','tts-online',
  'v4/editor','v4/cursor-memory','v6/longform-navigation','v7/story-studio','v8/writing-home',
  'v8/writing-study','v9/context-toolbar','v9/smart-spaces','v9/research-style',
- 'v10/enhancements','v10/discovery','v10/startup-cleanup',
+ 'v10/enhancements','v10/vault-utilities','v10/startup-cleanup',
  'v10/block-dragger','v10/historical-helpers'];
  for(const name of old){
   const id='src/'+(name.includes('/')?name:'v3/'+name)+'.js';

@@ -7,7 +7,7 @@
 .writer-story-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
 .writer-story-actions>button{
  display:inline-flex;align-items:center;justify-content:center;gap:5px;
- min-width:0;max-width:100%;min-height:34px;height:auto;padding:5px 8px;
+ min-width:0;max-width:100%;min-height:var(--basic-ui-control-height);height:auto;padding:5px 8px;
  color:var(--text-normal);background:transparent;box-shadow:none;
  border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);
 }
@@ -21,7 +21,7 @@
  width:100%;min-width:0;max-width:100%;box-sizing:border-box;
 }
 .writer-story-plan textarea,.writer-story-modal textarea{min-height:110px;resize:vertical}
-.writer-story-plan input{min-height:36px}
+.writer-story-plan input{min-height:var(--basic-ui-control-height)}
 .writer-story-modal label{display:grid;gap:4px}
 .writer-story-reference,.writer-story-card{
  padding:8px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);

@@ -80,7 +80,7 @@
  justify-content:center;
  gap:var(--basic-ui-space-2,8px);
  box-sizing:border-box;
- min-height:36px;
+ min-height:var(--basic-ui-control-height);
  padding:7px 11px;
  min-width:0;
  max-width:none;

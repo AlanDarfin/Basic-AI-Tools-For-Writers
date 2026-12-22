@@ -217,7 +217,7 @@ body:not(.is-mobile) .writer-v93-mobile-spaces-entry{display:none;}
  display:inline-flex;
  align-items:center;
  justify-content:flex-start;
- min-height:36px;
+ min-height:var(--basic-ui-control-height);
  flex:0 0 auto;
  scroll-snap-align:start;
 }
@@ -660,7 +660,7 @@ body.is-mobile .writer-v9-format-toolbar.writer-v1048-format-toolbar.is-top{
 .dictionary-settings-subtabs.dictionary-settings-subtabs>button{
  box-sizing:border-box;
  display:inline-flex;align-items:center;justify-content:center;
- flex:0 0 auto;min-height:34px;
+ flex:0 0 auto;min-height:var(--basic-ui-control-height);
  padding:6px 11px;
  background:transparent;
  border:1px solid transparent;

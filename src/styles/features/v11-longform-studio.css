@@ -3,7 +3,7 @@
 .writer-v11-studio{display:flex;flex-direction:column;gap:var(--size-4-3,12px);min-width:0}
 .writer-v11-studio-intro{font-size:var(--font-ui-small);color:var(--basic-ui-muted,var(--text-muted))}
 .writer-v11-studio-actions,.writer-v11-chapter-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.writer-v11-studio-actions button,.writer-v11-chapter-actions button{min-height:34px}
+.writer-v11-studio-actions button,.writer-v11-chapter-actions button{min-height:var(--basic-ui-control-height)}
 .writer-v11-chapters{display:flex;flex-direction:column;gap:8px;min-width:0}
 .writer-v11-chapter{border:1px solid var(--basic-ui-border,var(--background-modifier-border));border-radius:var(--basic-ui-radius,var(--radius-m));overflow:hidden;background:var(--basic-ui-surface,var(--background-secondary))}
 .writer-v11-chapter summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;overflow-wrap:anywhere;list-style:inside}
@@ -32,7 +32,7 @@
 .writer-v135-compile .setting-item-control{flex-shrink:1}
 .writer-v135-compile .setting-item-description{font-size:var(--font-ui-small);line-height:1.35}
 .writer-v135-compile select{max-width:180px}
-.writer-v135-compile button{min-height:36px;white-space:normal}
+.writer-v135-compile button{min-height:var(--basic-ui-control-height);white-space:normal}
 .writer-v135-compile details>summary{cursor:pointer;padding:6px 0;font-size:var(--font-ui-small)}
 .writer-v135-compile details>ol{max-height:200px;overflow:auto;padding-inline-start:24px;font-size:var(--font-ui-small)}
 .writer-v135-compile .writer-v11-compile-preview{min-height:80px;max-height:clamp(100px,20vh,180px);margin:8px 0;overflow-wrap:anywhere}

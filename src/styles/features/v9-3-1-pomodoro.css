@@ -63,7 +63,7 @@
 }
 .writer-v931-pomodoro-task input{
  width:100%;min-width:0;max-width:100%;box-sizing:border-box;
- min-height:34px;padding:6px 9px;
+ min-height:var(--basic-ui-control-height);padding:6px 9px;
  background:var(--basic-ui-surface,var(--background-secondary));color:var(--basic-ui-text,var(--text-normal));
  border:1px solid var(--basic-ui-border,var(--background-modifier-border));border-radius:var(--basic-ui-radius-small,var(--radius-s));
 }
